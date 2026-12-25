@@ -2,12 +2,19 @@
 // site's own: a check whose verdict could depend on it couldn't measure, `refused`.
 import { afterAll, expect, test } from 'bun:test'
 import { Item, type LoadedItem, type Outcome } from 'just-standards/sdk'
-import { readPages } from 'just-standards/sdk/links'
+import { answering, legalPages, reachable, readPages } from 'just-standards/sdk/links'
+import { ld } from 'just-standards/sdk/testing/places'
 import { fakeJudge } from 'just-standards/sdk/testing/judge'
 import { html, site } from 'just-standards/sdk/testing/web'
 import answers from './ai-visibility/items/answers/check.ts'
 import llmsTxt from './ai-visibility/items/llms-txt/check.ts'
 import markdown from './ai-visibility/items/markdown/check.ts'
+import facts from './content/items/facts/check.ts'
+import localesReachable from './i18n/items/locales-reachable/check.ts'
+import unknownLocale from './i18n/items/unknown-locale/check.ts'
+import locationPages from './local-business/items/location-pages/check.ts'
+import mapLink from './local-business/items/map-link/check.ts'
+import notFound from './content/items/not-found/check.ts'
 import icons from './brand/items/icons/check.ts'
 import manifest from './brand/items/manifest/check.ts'
 import brokenImages from './content/items/broken-images/check.ts'
@@ -187,4 +194,108 @@ test('sitemap: a refused robots.txt is not one that disallows nothing', async ()
 test('broken-images: a refused image is not a broken one', async () => {
   const fixture = serve({ '/': html('', '<img src="/a.png">'), '/a.png': () => new Response('no', { status: 403 }) }, ['/'])
   unread(await brokenImages(fixture.ctx()))
+})
+
+const no = () => new Response('no', { status: 403 })
+const failed = (outcome: Outcome, said: string) => {
+  expect(outcome.state).toBe('fail')
+  expect(outcome.evidence).toContain(said)
+}
+
+test('company: a VAT number wrong on the home page stays not met beside a refused page, and only what is wrong is named', async () => {
+  const fixture = serve({
+    '/': html('<title>Acme</title>', `<p>${'We rent cars in the city. '.repeat(20)}</p><p>VAT ID: DE1234567</p><a href="/agb">AGB</a>`),
+    '/agb': no,
+  })
+  const outcome = await company(fixture.ctx('/', await itemOf('lawful-eu/items/company')))
+  failed(outcome, 'VAT number DE1234567')
+  expect(outcome.evidence).not.toContain('no e-mail')
+})
+
+const address = { '@type': 'PostalAddress', streetAddress: 'Hafenstraße 1', postalCode: '20095', addressLocality: 'Hamburg', addressCountry: 'DE' }
+const branch = (origin: string, name: string, path: string) => ({ '@type': 'AutoRental', name, url: `${origin}${path}`, address })
+const branchPage = html('', '<p>Hafenstraße 1, 20095 Hamburg</p><p>Monday – Friday 08:00 – 18:00</p>')
+const shop = (pages: Parameters<typeof site>[0] = {}) =>
+  serve({
+    '/': o => html(ld(branch(o, 'Hamburg', '/hamburg')), '<p>Hamburg</p><a href="/kontakt">Kontakt</a>'),
+    '/hamburg': branchPage,
+    '/kontakt': no,
+    ...pages,
+  })
+
+test('locations-schema and map-link: a refused contact page never hides what a read page lacks', async () => {
+  const fixture = shop()
+  failed(await locationsSchema(fixture.ctx()), 'lacks telephone')
+  failed(await mapLink(fixture.ctx()), 'has no map link')
+})
+
+test('location-pages is met when each location’s page was read, whatever other page was refused', async () => {
+  expect((await locationPages(shop().ctx())).state).toBe('pass')
+})
+
+test('contact-reachable: a refused contact page never hides a number that is no tel: link', async () => {
+  const footer = '<footer><a href="/kontakt">Kontakt</a></footer>'
+  const fixture = serve({ '/': html('', `<p>+421 900 200 200</p>${footer}`), '/other': html('', footer), '/kontakt': no }, ['/', '/other'])
+  failed(await contactReachable(fixture.ctx('/', await itemOf('content/items/contact-reachable'))), 'is written out but not a tel: link')
+})
+
+test('broken-images: a refused image never hides a missing one', async () => {
+  const fixture = serve({ '/': html('', '<img src="/a.png"><img src="/gone.png">'), '/a.png': no }, ['/'])
+  failed(await brokenImages(fixture.ctx()), 'gone.png answered 404')
+})
+
+test('locales-reachable: a refused locale home never hides a broken one', async () => {
+  const fixture = serve({ '/': html('', '<a href="/sk" hreflang="sk">SK</a><a href="/de" hreflang="de">DE</a>', 'en'), '/sk': no })
+  failed(await localesReachable(fixture.ctx()), '/de')
+})
+
+test('facts asks no judge when a page it reads was refused', async () => {
+  const judge = await fakeJudge({ state: 'fail', evidence: 'x', quote: '' })
+  try {
+    const fixture = serve({ '/': html('', '<p>info@acme.sk</p><a href="/kontakt">Kontakt</a>'), '/kontakt': no })
+    unread(await facts(fixture.ctx('/', await itemOf('content/items/facts'))))
+    await expect(judge.prompt()).rejects.toThrow()
+  } finally {
+    await judge.done()
+  }
+})
+
+test('reachable and answering leave out a challenge answered with 200', async () => {
+  const fixture = serve({ '/': html('', '<a href="/terms">Terms</a>'), '/terms': walled })
+  expect(await reachable([`${fixture.url}/`, `${fixture.url}/terms`])).toEqual([`${fixture.url}/`])
+  const found = await legalPages(`${fixture.url}/`)
+  expect(await answering(found!, ['terms'])).toEqual([`${fixture.url}/`])
+})
+
+test('a 403 for an address that does not exist says a 404 would be right', async () => {
+  const fixture = serve({ '/': html('', '<a href="/sk" hreflang="sk">SK</a>', 'en'), '/sk': html('', '', 'sk') })
+  const shut = Bun.serve({
+    port: 0,
+    fetch(request) {
+      const { pathname } = new URL(request.url)
+      if (pathname === '/') return answer(html('', '<a href="/sk" hreflang="sk">SK</a>', 'en'))
+      return pathname === '/sk' ? answer(html('', '', 'sk')) : no()
+    },
+  })
+  servers.push(shut)
+  const at = { ...fixture.ctx(), asset: { id: 'site', kind: 'website' as const, url: `http://localhost:${shut.port}` } }
+  for (const check of [notFound, unknownLocale, llmsTxt]) expect((await check(at)).evidence).toContain('404 would be right')
+  expect((await markdown({ ...at, item: await itemOf('ai-visibility/items/markdown') })).evidence).toContain('404 would be right')
+})
+
+test('sitemap: a refused robots.txt never hides what is wrong in the sitemap', async () => {
+  const server = Bun.serve({
+    port: 0,
+    fetch(request) {
+      const { origin, pathname } = new URL(request.url)
+      if (pathname === '/robots.txt') return no()
+      if (pathname === '/sitemap.xml')
+        return new Response(`<urlset><url><loc>${origin}/</loc></url><url><loc>https://other.test/a</loc></url></urlset>`, {
+          headers: { 'content-type': 'application/xml' },
+        })
+      return pathname === '/' ? answer(html('', 'Hi')) : new Response('nope', { status: 404 })
+    },
+  })
+  servers.push(server)
+  failed(await sitemap({ ...serve({}).ctx(), asset: { id: 'site', kind: 'website', url: `http://localhost:${server.port}` } }), 'on another host')
 })

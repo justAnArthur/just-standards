@@ -152,7 +152,7 @@ export default async function cookieFlags({ asset }: Context): Promise<Outcome> 
   }
   const read = `${answered.length} pages${logins.length ? ` and ${logins.length} login pages` : ''}, redirect hops included; cookies set by script after consent need a browser and are not read`
   // a refused page may set the cookie that lacks a flag
-  if (seen.size === 0) return unlessUnread({ state: 'pass', evidence: `no cookies set on ${read}` }, unread)
+  if (seen.size === 0) return unlessUnread({ state: 'pass', evidence: `no cookies set on ${read}` }, unread, 'missing')
 
   const failures = [...seen.values()].flatMap(({ cookie, where }) => {
     const missing = cookieProblems(cookie)
@@ -160,7 +160,7 @@ export default async function cookieFlags({ asset }: Context): Promise<Outcome> 
   })
   const names = [...seen.values()].map(({ cookie }) => `${cookie.name}${roleOf(cookie) === 'session' ? ' (session)' : ''}`).join(', ')
   if (failures.length === 0)
-    return unlessUnread({ state: 'pass', evidence: `${seen.size} cookies (${names}) carry the flags their role needs (${read})` }, unread)
+    return unlessUnread({ state: 'pass', evidence: `${seen.size} cookies (${names}) carry the flags their role needs (${read})` }, unread, 'missing')
   const more = failures.length > SHOWN ? `; and ${failures.length - SHOWN} more` : ''
   return { state: 'fail', evidence: `${failures.slice(0, SHOWN).join('; ')}${more} (${read})` }
 }

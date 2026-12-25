@@ -46,6 +46,6 @@ export default async function answers(ctx: Context): Promise<Outcome> {
   }
   if (problems.length) return { state: 'fail', evidence: problems.join('; ') }
   const urls = pages.map(page => page.url)
-  if (refused.length) return unlessUnread({ state: 'na', evidence: `read ${urls.map(pathOf).join(', ')}` }, refused)
+  if (refused.length) return unlessUnread({ state: 'na', evidence: `read ${urls.map(pathOf).join(', ')}` }, refused, 'missing')
   return askAbout(ctx, urls)
 }

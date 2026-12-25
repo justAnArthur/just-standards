@@ -1,3 +1,4 @@
+import { unlessUnread } from 'just-standards/sdk/links'
 import { type Context, get, type Outcome, sameUrl, streamed } from 'just-standards/sdk'
 import { refusal } from 'just-standards/sdk/firewall'
 import { DETECTABLE, detectLanguage } from 'just-standards/sdk/language'
@@ -62,8 +63,7 @@ export default async function localesReachable(ctx: Context): Promise<Outcome> {
   if (single) return single
   const answers = await Promise.all(site.locales.map(locale => homeOf(locale, site.locales)))
   const notes = answers.flatMap(answer => ('note' in answer ? [answer.note] : []))
-  const blocked = answers.find(answer => 'blocked' in answer)
-  if (blocked && 'blocked' in blocked) return { state: 'error', reason: 'refused', evidence: blocked.blocked }
+  const refused = answers.flatMap(answer => ('blocked' in answer ? [answer.blocked] : []))
 
   const problems = answers.flatMap(answer => ('problem' in answer ? [answer.problem] : []))
   const languages = site.locales.map(locale => locale.language)
@@ -85,9 +85,10 @@ export default async function localesReachable(ctx: Context): Promise<Outcome> {
   })
   const codes = site.locales.map(locale => locale.code).join(', ')
   const also = notes.length ? `; to improve: ${notes.join('; ')}` : ''
-  if (problems.length > 0) return { state: 'fail', evidence: `${problems.join('; ')} (declared: ${codes})${also}` }
-  return {
+  if (problems.length > 0) return unlessUnread({ state: 'fail', evidence: `${problems.join('; ')} (declared: ${codes})${also}` }, refused, 'wrong')
+  const met: Outcome = {
     state: 'pass',
     evidence: `${site.locales.map(locale => `${locale.code} ${new URL(locale.home).pathname}`).join(', ')}: each answers 200 in its language, with its own copy${also}`,
   }
+  return unlessUnread(met, refused, 'missing')
 }

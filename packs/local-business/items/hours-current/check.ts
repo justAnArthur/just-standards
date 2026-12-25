@@ -1,6 +1,6 @@
 import type { Context, Outcome } from 'just-standards/sdk'
-import { askAbout, hostOf, pathOf } from 'just-standards/sdk/links'
-import { allLocations, brandOf, jsonLd, locationPage, page, survey, textOf, unreachable, surveyed } from 'just-standards/sdk/places'
+import { askAbout, hostOf, pathOf, unlessUnread } from 'just-standards/sdk/links'
+import { allLocations, brandOf, jsonLd, locationPage, page, survey, textOf, unreachable } from 'just-standards/sdk/places'
 
 /** Links that announce hours: opening hours, holidays, Christmas, Easter, summer or winter hours. */
 export const NOTICE =
@@ -37,15 +37,17 @@ export async function staleNotices(html: string, today: string) {
 }
 
 /** The home page, the contact page, a few location pages, and the notices about hours the home page links. */
-export async function pagesFor(ctx: Context) {
+export async function pagesFor(ctx: Context, refused: string[] = []) {
   const found = await survey(ctx)
   if (!found) return undefined
   const brand = brandOf(ctx)
+  if (found.unreadContact) refused.push(found.unreadContact)
   const urls = [found.home.final, ...(found.contact ? [found.contact.final] : [])]
   for (const place of allLocations(found, brand)) {
     if (urls.length >= 2 + MAX_LOCATION_PAGES) break
-    const { page } = await locationPage(place, found, brand)
-    if (page && !urls.includes(page.final)) urls.push(page.final)
+    const own = await locationPage(place, found, brand)
+    if (!own.page) refused.push(...own.refused)
+    else if (!urls.includes(own.page.final)) urls.push(own.page.final)
   }
   const host = hostOf(found.home.final)
   const notices = found.links.filter(link => hostOf(link.href) === host && (NOTICE.test(link.text) || NOTICE.test(pathOf(link.href))))
@@ -59,17 +61,17 @@ export async function pagesFor(ctx: Context) {
 /** Dated notices that ended fail at once; the rest an AI reads with today's date. */
 export default async function hoursCurrent(ctx: Context): Promise<Outcome> {
   if (!ctx.asset.url) return { state: 'error', evidence: `asset ${ctx.asset.id} has no url` }
-  const pages = await pagesFor(ctx)
-  const found = await survey(ctx)
-  if (!pages || !found) return unreachable(ctx)
+  const refused: string[] = []
+  const pages = await pagesFor(ctx, refused)
+  if (!pages) return unreachable(ctx)
   const today = new Date().toISOString().slice(0, 10)
   const stale: string[] = []
   for (const url of pages) {
     const read = await page(url)
-    if (read.refused) found.unread.add(pathOf(url))
+    if (read.refused) refused.push(`${pathOf(url)} was refused`)
     if (read.html) for (const notice of await staleNotices(read.html, today)) stale.push(`${pathOf(read.final)}: ${notice}`)
   }
   if (stale.length) return { state: 'fail', evidence: `notices of changed hours whose dates have passed (today is ${today}): ${stale.slice(0, 4).join('; ')}` }
-  if (found.unread.size) return surveyed(found, { state: 'na', evidence: `read ${pages.map(pathOf).join(', ')}` })
+  if (refused.length) return unlessUnread({ state: 'na', evidence: `read ${pages.map(pathOf).join(', ')}` }, refused, 'missing')
   return askAbout(ctx, pages, `Today is ${today}.`)
 }

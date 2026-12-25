@@ -28,10 +28,13 @@ challenge) now gets "couldn't measure" instead of "not met", and the checks that
 ### For pack authors
 
 - `just-standards/sdk/links`: `readPage(url)` and `readPages(urls)` read pages as `htmlOf` does and say which the host refused
-  the checker; `unlessUnread(outcome, refused)` turns an outcome that could depend on one into couldn't measure, `refused`.
-  Use them wherever a missing page decides a verdict: `htmlOf`, `reachable` and `answering` leave such a page out silently.
-- `just-standards/sdk/places`: a refused page carries `refused: true` and no HTML, `Survey.unread` lists them, and
-  `surveyed(survey, outcome)` is `unlessUnread` for a check on the survey.
+  the checker. `unlessUnread(outcome, refused, kind)` turns an outcome that could depend on one into couldn't measure,
+  `refused`; `kind` is `'missing'` (not found, or met) or `'wrong'` (wrong on a page read: a fail stands). `standing(findings,
+  refused)` picks the findings a fail may name. `htmlOf`, `reachable` and `answering` leave a refused page out silently, a
+  challenge answered with 200 too.
+- `just-standards/sdk/places`: a refused page carries `refused: true` and no HTML. `Survey.unread` lists the ones refused
+  while the survey was built, `Survey.unreadContact` the contact page's, and `locationPage` returns its own `refused`. The
+  survey is shared by a run's checks and is read-only: each check collects what it was refused.
 - `just-standards/sdk/dom`: `DomFetch`'s response has `headers`.
 - `just-standards/sdk`: `checker()`, the name the checker sends, and `withChecker(userAgent)`. Send a user agent of your own
   through `withChecker`. `sameForUa` takes the site's home page as a third argument, for a page of the site that isn't it.

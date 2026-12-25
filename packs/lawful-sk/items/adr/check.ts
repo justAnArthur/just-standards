@@ -71,7 +71,7 @@ export default async function adrInfo(ctx: Context): Promise<Outcome> {
     }
   const sentences = await adrSentences(pages)
   if (sentences.length === 0)
-    return unlessUnread({ state: 'fail', evidence: `no page says anything about out-of-court dispute resolution${odr} ${read}` }, refused)
+    return unlessUnread({ state: 'fail', evidence: `no page says anything about out-of-court dispute resolution${odr} ${read}` }, refused, 'missing')
   const plain = plainNotice(sentences, pages)
   if (plain) return { state: 'pass', evidence: `${plain.page}: "${plain.sentence}"${odr} ${read}` }
 
@@ -80,5 +80,5 @@ export default async function adrInfo(ctx: Context): Promise<Outcome> {
   const block = `\`\`\`json\n${JSON.stringify(sentences, null, 1).replaceAll('```', "'''")}\n\`\`\``
   const outcome = await ai({ kind: 'ai', model: 'haiku', prompt: `${prompt}\n\n${block}`, pages: [] }, ctx)
   const judged = { ...outcome, evidence: `${outcome.evidence}${odr} ${read}` }
-  return judged.state === 'pass' ? judged : unlessUnread(judged, refused)
+  return judged.state === 'pass' ? judged : unlessUnread(judged, refused, 'missing')
 }

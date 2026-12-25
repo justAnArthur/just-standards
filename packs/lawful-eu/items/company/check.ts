@@ -1,5 +1,5 @@
 import { ai, type Context, type Outcome } from 'just-standards/sdk'
-import { legalPages, pathOf, readPages, unlessUnread } from 'just-standards/sdk/links'
+import { legalPages, pathOf, readPages, unlessUnread, standing } from 'just-standards/sdk/links'
 import { jsonLdNodes, nodesOfType, propertyText, visibleText } from 'just-standards/sdk/text'
 import { companyIds, emailsOf, legalNameBefore, legalNames, publicBody, rendersInBrowser, validId, validVat, vatCandidate } from 'just-standards/sdk/legal'
 import { unreadHome } from 'just-standards/sdk/site'
@@ -189,11 +189,19 @@ export default async function companyIdentity(ctx: Context): Promise<Outcome> {
       evidence: `the operator "${operator}" shows no legal form and no register ID: Directive 2000/31/EC Art. 5(1)(a) asks every provider for its name, Art. 5(1)(d) for the register only where it is registered; whether this one is needs a person ${read}`,
     }
   // what a page says may be on one the checker wasn't given
-  if (gaps.length) return unlessUnread({ state: 'fail', evidence: `${gaps.join('; ')} ${read}` }, refused)
+  if (gaps.length) {
+    // a gap that says "no …" is something not found; the others are written on a page, and wrong there
+    const { named, kind } = standing(
+      gaps.map(text => ({ text, kind: text.startsWith('no ') ? 'missing' : 'wrong' })),
+      refused,
+    )
+    return unlessUnread({ state: 'fail', evidence: `${named.join('; ')} ${read}` }, refused, kind)
+  }
 
   // the judge sees the extracted facts only: text on a page can't reach it as instructions
   const prompt = (await Bun.file(`${ctx.item.dir}/prompt.md`).text()).trim()
   const outcome = await ai({ kind: 'ai', model: 'haiku', prompt: `${prompt}\n\n${factsBlock(facts)}`, pages: [] }, ctx)
   const judged = { ...outcome, evidence: `${outcome.evidence} ${read}` }
-  return judged.state === 'pass' ? judged : unlessUnread(judged, refused)
+  // a met answer stands on what was read, so the judge is still asked when a page was refused
+  return judged.state === 'pass' ? judged : unlessUnread(judged, refused, 'missing')
 }

@@ -15,7 +15,7 @@ changelog:
   - version: 10
     date: 2026-12-25
     change: [fixed-false-positive, tightened]
-    notes: "A challenge answered with 200 on the home page no longer reads as a site without places (not applicable): the items are couldn't measure, refused. A refusal is 401, 403, 429, 454, 455, 466 or a firewall's challenge, and on the home page 405 or 406 too. A refused contact or location page is not a page of the site: locations-schema, location-pages, map-link and hours-current are couldn't measure, refused, where the verdict could depend on it."
+    notes: "A challenge answered with 200 on the home page no longer reads as a site without places (not applicable): the items are couldn't measure, refused. A refusal is 401, 403, 429, 454, 455, 466 or a firewall's challenge, and on the home page 405 or 406 too. A refused contact or location page is not a page of the site: locations-schema, location-pages, map-link and hours-current are couldn't measure, refused, where the verdict could depend on it. Each item counts only the refused pages it asked for, and a refused page never hides what is wrong on a page that was read."
   - version: 9
     date: 2026-12-12
     change: tightened

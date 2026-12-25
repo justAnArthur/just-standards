@@ -1,3 +1,4 @@
+import { type Kind, standing, unlessUnread } from 'just-standards/sdk/links'
 import type { Context, Outcome } from 'just-standards/sdk'
 import {
   brandOf,
@@ -14,7 +15,6 @@ import {
   textOf,
   typesOf,
   unreachable,
-  surveyed,
   type Survey,
 } from 'just-standards/sdk/places'
 
@@ -99,44 +99,54 @@ async function judge(ctx: Context, found: Survey): Promise<Outcome> {
     const near = places.length
       ? `; ${places.length} schema.org Place node${places.length > 1 ? 's' : ''} with an address (${some(places.map(describe), 3, ', ')}) on ${[...new Set(places.map(p => p.source))].join(', ')}: make each a LocalBusiness subtype such as AutoRental`
       : ''
-    return { state: 'fail', evidence: `no LocalBusiness JSON-LD (AutoRental or another subtype)${near}${broken} (${read})` }
+    const none: Outcome = { state: 'fail', evidence: `no LocalBusiness JSON-LD (AutoRental or another subtype)${near}${broken} (${read})` }
+    return unlessUnread(none, found.unread, 'missing')
   }
 
-  const problems: string[] = []
+  const findings: { text: string; kind: Kind }[] = []
+  const refused = [...found.unread]
   for (const place of businesses) {
     const missing = missingOf(place.node as Node)
-    if (missing.length) problems.push(`${describe(place)} on ${place.source} lacks ${missing.join(', ')}`)
+    if (missing.length) findings.push({ text: `${describe(place)} on ${place.source} lacks ${missing.join(', ')}`, kind: 'wrong' })
   }
   const urls = [...new Set(businesses.map(place => place.url).filter((url): url is string => Boolean(url)))]
   for (const answer of await Promise.all(urls.map(page))) {
-    if (answer.status !== 200) problems.push(`its url ${answer.url} answers ${answer.status || 'nothing'}`)
+    if (answer.refused) refused.push(`${pathOf(answer.url)} was refused`)
+    else if (answer.status !== 200) findings.push({ text: `its url ${answer.url} answers ${answer.status || 'nothing'}`, kind: 'wrong' })
   }
   // the address in the markup is one a visitor reads: on the page that carries the node, or on the location's own page
   for (const place of businesses) {
     if (!place.street) continue
-    const shown = [found.read.find(p => pathOf(p.final) === place.source), place.url ? await page(place.url) : undefined]
+    const own = place.url ? await page(place.url) : undefined
+    const shown = [found.read.find(p => pathOf(p.final) === place.source), own]
     const texts = await Promise.all(shown.flatMap(p => (p?.html ? [textOf(p.html)] : [])))
     if (!texts.some(text => hasAddress(text, place)))
-      problems.push(`${describe(place)}: its street isn't written on ${place.source}${place.url ? ` nor on ${pathOf(place.url)}` : ''}`)
+      findings.push({
+        text: `${describe(place)}: its street isn't written on ${place.source}${place.url ? ` nor on ${pathOf(place.url)}` : ''}`,
+        kind: own?.refused ? 'missing' : 'wrong',
+      })
   }
   const unlisted = found.listed.filter(place => !businesses.some(other => samePlace(place, other, brand)))
   if (unlisted.length) {
-    problems.push(
-      `${unlisted.length} of the ${found.listed.length} locations in the business context have no LocalBusiness: ${some(unlisted.map(describe), 4, ', ')}`,
-    )
+    const text = `${unlisted.length} of the ${found.listed.length} locations in the business context have no LocalBusiness: ${some(unlisted.map(describe), 4, ', ')}`
+    findings.push({ text, kind: 'missing' })
   }
 
   const count = `${businesses.length} LocalBusiness node${businesses.length > 1 ? 's' : ''} (${some([...new Set(businesses.map(p => typesOf(p.node ?? {})[0]))], 3, ', ')})`
-  if (problems.length) return { state: 'fail', evidence: `${some(problems, 4)}${broken} (${count}; ${read})` }
-  return {
+  if (findings.length) {
+    const { named, kind } = standing(findings, refused)
+    return unlessUnread({ state: 'fail', evidence: `${some(named, 4)}${broken} (${count}; ${read})` }, refused, kind)
+  }
+  const met: Outcome = {
     state: 'pass',
     evidence: `${count}, each with a name, a full PostalAddress written on its page, a telephone, geo, opening hours in schema.org's form and a url that answers${broken} (${read})`,
   }
+  return unlessUnread(met, refused, 'missing')
 }
 
 export default async function locationsSchema(ctx: Context): Promise<Outcome> {
   if (!ctx.asset.url) return { state: 'error', evidence: `asset ${ctx.asset.id} has no url` }
   const found = await survey(ctx)
   if (!found) return unreachable(ctx)
-  return surveyed(found, await judge(ctx, found))
+  return judge(ctx, found)
 }

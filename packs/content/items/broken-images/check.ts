@@ -1,3 +1,4 @@
+import { unlessUnread } from 'just-standards/sdk/links'
 import { type Context, get, type Outcome, pathOf, select } from 'just-standards/sdk'
 import { refusal } from 'just-standards/sdk/firewall'
 import { imageSize, sniff } from 'just-standards/sdk/image'
@@ -133,12 +134,11 @@ export default async function brokenImages(ctx: Context): Promise<Outcome> {
   const urls = [...firstSeen.keys()].slice(0, LIMIT)
   if (urls.length === 0) return { state: 'pass', evidence: `no images on ${pages.length} pages` }
   const problems = await pool(urls, CONCURRENCY, problemOf)
-  const blocked = problems.findIndex(problem => typeof problem === 'object')
-  if (blocked >= 0) return { state: 'error', evidence: `${urls[blocked]}: ${(problems[blocked] as { blocked: string }).blocked}`, reason: 'refused' }
+  const refused = urls.flatMap((url, i) => (typeof problems[i] === 'object' ? [`${url}: ${problems[i].blocked}`] : []))
   // one source resized to several widths is one broken image
-  const broken = [...new Set(urls.flatMap((url, i) => (problems[i] ? [`${shown(url)} ${problems[i]} (on ${firstSeen.get(url)})`] : [])))]
+  const broken = [...new Set(urls.flatMap((url, i) => (typeof problems[i] === 'string' ? [`${shown(url)} ${problems[i]} (on ${firstSeen.get(url)})`] : [])))]
   const skipped = firstSeen.size - urls.length
   const sample = `${urls.length} images on ${pages.length} pages${skipped > 0 ? `; ${skipped} more not fetched, the sample limit` : ''}`
-  if (broken.length === 0) return { state: 'pass', evidence: `every image answers 200 with a picture's bytes (${sample})` }
-  return { state: 'fail', evidence: `${broken.length} broken: ${some(broken)} (${sample})` }
+  if (broken.length === 0) return unlessUnread({ state: 'pass', evidence: `every image answers 200 with a picture's bytes (${sample})` }, refused, 'missing')
+  return unlessUnread({ state: 'fail', evidence: `${broken.length} broken: ${some(broken)} (${sample})` }, refused, 'wrong')
 }

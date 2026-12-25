@@ -166,6 +166,7 @@ export default async function hreflang(ctx: Context): Promise<Outcome> {
     return unlessUnread(
       { state: 'fail', evidence: `the site is in ${declared}, but none of ${pages.length} pages carries hreflang alternates (HTML, Link header or sitemap)` },
       unread,
+      'missing',
     )
 
   const problems: string[] = []

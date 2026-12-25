@@ -1,3 +1,4 @@
+import { unlessUnread } from 'just-standards/sdk/links'
 import type { Context, Outcome } from 'just-standards/sdk'
 import { askAbout, jsonLdSection } from 'just-standards/sdk/pages'
 import {
@@ -15,19 +16,19 @@ import {
   type Survey,
   typesOf,
   unreachable,
-  surveyed,
 } from 'just-standards/sdk/places'
 import { visibleText } from 'just-standards/sdk/text'
 
 const ORGANIZATIONS = /^(Organization|Corporation|LocalBusiness)$/
 
 /** What a visitor reads of the pages where a business states its facts: home, contact, each location's page. Hidden text doesn't count. */
-async function statedText(found: Survey, ctx: Context) {
+async function statedText(found: Survey, ctx: Context, refused: string[]) {
   const brand = brandOf(ctx)
   const pages = [found.home, ...(found.contact ? [found.contact] : [])]
   for (const place of found.locations) {
-    const { page } = await locationPage(place, found, brand)
-    if (page && !pages.some(other => other.final === page.final)) pages.push(page)
+    const own = await locationPage(place, found, brand)
+    if (!own.page) refused.push(...own.refused)
+    else if (!pages.some(other => other.final === own.page?.final)) pages.push(own.page)
   }
   return (await Promise.all(pages.map(page => visibleText(page.html)))).join('\n')
 }
@@ -36,7 +37,7 @@ async function statedText(found: Survey, ctx: Context) {
  * Where the JSON-LD and the visible text disagree: the business's name, phone and addresses from Organization and
  * LocalBusiness nodes on the home and contact pages must be written in the text a visitor reads (not in a hidden element).
  */
-export async function napProblems(found: Survey, ctx: Context) {
+export async function napProblems(found: Survey, ctx: Context, refused: string[] = []) {
   const names = new Set<string>()
   const phones: { phone: string; whose: string }[] = []
   for (const source of [found.home, found.contact]) {
@@ -53,7 +54,7 @@ export async function napProblems(found: Survey, ctx: Context) {
   const compared = `${names.size} name${names.size === 1 ? '' : 's'}, ${distinct.length} phone${distinct.length === 1 ? '' : 's'}, ${found.locations.length} address${found.locations.length === 1 ? '' : 'es'} from JSON-LD`
   if (names.size === 0 && phones.length === 0 && found.locations.length === 0) return { problems: [], compared: 'no JSON-LD facts to compare' }
 
-  const text = await statedText(found, ctx)
+  const text = await statedText(found, ctx, refused)
   const shown = phonesIn(text)
   const folded = ` ${fold(text)} `
   const problems: string[] = []
@@ -88,10 +89,15 @@ export function contactProblem(text: string) {
 
 async function judge(ctx: Context, found: Survey): Promise<Outcome> {
   const read = [found.home, ...(found.contact ? [found.contact] : [])]
-  const { problems, compared } = await napProblems(found, ctx)
-  const unreachableBy = contactProblem(await statedText(found, ctx))
+  const refused: string[] = found.unreadContact ? [found.unreadContact] : []
+  const { problems, compared } = await napProblems(found, ctx, refused)
+  const unreachableBy = contactProblem(await statedText(found, ctx, refused))
   if (unreachableBy) problems.push(unreachableBy)
-  if (problems.length) return { state: 'fail', evidence: `${some(problems, 4)} (${compared}, against ${read.map(page => pathOf(page.final)).join(', ')})` }
+  const against = read.map(page => pathOf(page.final)).join(', ')
+  // every finding here is something not found in the text, which a refused page may hold
+  if (problems.length) return unlessUnread({ state: 'fail', evidence: `${some(problems, 4)} (${compared}, against ${against})` }, refused, 'missing')
+  // no answer of the judge's would count, so it isn't asked
+  if (refused.length) return unlessUnread({ state: 'pass', evidence: `${compared}, against ${against}` }, refused, 'missing')
   const outcome = await askAbout(
     ctx,
     read.map(page => page.final),
@@ -110,5 +116,5 @@ export default async function facts(ctx: Context): Promise<Outcome> {
   if (!ctx.asset.url) return { state: 'error', evidence: `asset ${ctx.asset.id} has no url` }
   const found = await survey(ctx)
   if (!found) return unreachable(ctx)
-  return surveyed(found, await judge(ctx, found))
+  return judge(ctx, found)
 }

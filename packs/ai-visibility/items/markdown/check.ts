@@ -1,6 +1,6 @@
 import { type Context, get, type Outcome, type Page, pathOf, sameUrl, select } from 'just-standards/sdk'
 import { unlessUnread } from 'just-standards/sdk/links'
-import { refusal } from 'just-standards/sdk/firewall'
+import { refusal, challenged } from 'just-standards/sdk/firewall'
 import { sniff } from 'just-standards/sdk/image'
 import { htmlPages, some } from 'just-standards/sdk/seo'
 import { visibleText } from 'just-standards/sdk/text'
@@ -115,7 +115,9 @@ async function twinOf(page: Page): Promise<Twin | { problem: string } | { unread
   if (response?.status === 200 && !/html/i.test(response.headers.get('content-type') ?? '')) return { url: md, via: '.md', response }
   await response?.body?.cancel()
   const turnedAway = response && refusal(response)
-  return turnedAway ? { unread: `${pathOf(md)}: ${turnedAway}` } : undefined
+  if (!turnedAway) return undefined
+  const plain = (response.status === 401 || response.status === 403) && !challenged(response)
+  return { unread: plain ? `${pathOf(md)} answers ${response.status} to an address that may not exist; 404 would be right` : `${pathOf(md)}: ${turnedAway}` }
 }
 
 /** What is wrong with a page's Markdown version: it is HTML, or says something else than the page, or is a stub. */
@@ -173,6 +175,6 @@ export default async function markdown(ctx: Context): Promise<Outcome> {
       `${pathOf(sample[0]?.final ?? '/')} has no Markdown version: not by Accept: text/markdown, a rel="alternate" link, nor ${pathOf(dotMd(sample[0]?.final ?? '/'))}`,
     )
   if (problems.length) return { state: 'fail', evidence: `${some(problems)} (${sample.length} pages read)` }
-  if (unread.length) return unlessUnread({ state: 'pass', evidence: `${sample.length} pages read` }, unread)
+  if (unread.length) return unlessUnread({ state: 'pass', evidence: `${sample.length} pages read` }, unread, 'missing')
   return { state: 'pass', evidence: `Markdown versions that say what their page says: ${some(found, 4, ', ')} (${sample.length} pages read)` }
 }

@@ -127,5 +127,5 @@ export default async function ogTags(ctx: Context): Promise<Outcome> {
   const warned = [...notes].map(([text, on]) => `${text} (${some(on, 3, ', ')})`)
   const also = warned.length ? `; to improve: ${some(warned)}` : ''
   if (problems.length) return { state: 'fail', evidence: `${some(problems)} (${pages.length} pages)${also}` }
-  return unlessUnread({ state: 'pass', evidence: `every page's Open Graph names that page (${pages.length} pages)${also}` }, unread)
+  return unlessUnread({ state: 'pass', evidence: `every page's Open Graph names that page (${pages.length} pages)${also}` }, unread, 'missing')
 }

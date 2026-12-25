@@ -1,6 +1,6 @@
 import { type Context, get, type Outcome, pathOf, resolve, select } from 'just-standards/sdk'
 import { unlessUnread } from 'just-standards/sdk/links'
-import { refusal } from 'just-standards/sdk/firewall'
+import { refusal, challenged } from 'just-standards/sdk/firewall'
 import { sniff } from 'just-standards/sdk/image'
 import { homePage, pool, short, some } from 'just-standards/sdk/site'
 
@@ -155,7 +155,11 @@ export default async function llmsTxt(ctx: Context): Promise<Outcome> {
     for (const candidate of candidates) {
       const answer = await get(candidate)
       const blocked = refusal(answer)
-      if (blocked) return { state: 'error', reason: 'refused', evidence: `${candidate}: ${blocked}` }
+      if (blocked) {
+        const plain = (answer.status === 401 || answer.status === 403) && !challenged(answer)
+        const said = plain ? `${candidate} answers ${answer.status} to an address that may not exist; 404 would be right` : `${candidate}: ${blocked}`
+        return { state: 'error', reason: 'refused', evidence: said }
+      }
       if (answer.status === 200) {
         url = candidate
         response = answer
@@ -220,7 +224,7 @@ export default async function llmsTxt(ctx: Context): Promise<Outcome> {
     problems.push(`it links ${covered.length} of the ${sections.length} sections the home page's navigation has (missing ${some(missing, 4, ', ')})`)
   }
   if (problems.length) return { state: 'fail', evidence: `${url}: ${problems.join('; ')}` }
-  if (unread.length) return unlessUnread({ state: 'pass', evidence: url }, unread)
+  if (unread.length) return unlessUnread({ state: 'pass', evidence: url }, unread, 'missing')
   return {
     state: 'pass',
     evidence: `${url}: "${short(title ?? '')}", ${own.length} links to the site's pages, all answering; it links ${covered.length} of the ${sections.length} sections the home page's navigation has`,

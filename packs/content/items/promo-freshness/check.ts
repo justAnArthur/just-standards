@@ -82,7 +82,7 @@ export default async function promoFreshness(ctx: Context, now = new Date()): Pr
   if (stale.length) return { state: 'fail', evidence: `${some(stale)} (read ${pages.map(pathOf).join(', ')})` }
 
   // an offer on a page the checker wasn't given may have expired
-  if (offers.refused.length) return unlessUnread({ state: 'na', evidence: `read ${pages.map(pathOf).join(', ')}` }, offers.refused)
+  if (offers.refused.length) return unlessUnread({ state: 'na', evidence: `read ${pages.map(pathOf).join(', ')}` }, offers.refused, 'missing')
 
   const today = now.toISOString().slice(0, 10)
   const weekday = now.toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' })

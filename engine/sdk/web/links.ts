@@ -27,11 +27,24 @@ export async function linksOf(html: string, base: string): Promise<Link[]> {
   })
 }
 
-/** The distinct `urls` that answer 200, in order; undefined ones are skipped. */
+/**
+ * The distinct `urls` that answer 200 with their own page, in order; undefined ones are skipped, and so is one the host
+ * refused the checker (a challenge can carry 200).
+ */
 export async function reachable(urls: (string | undefined)[]) {
   const distinct = [...new Set(urls.filter((url): url is string => Boolean(url)))]
-  const statuses = await Promise.all(distinct.map(statusOf))
-  return distinct.filter((_, i) => statuses[i] === 200)
+  const answering = await Promise.all(
+    distinct.map(async url => {
+      try {
+        const response = await get(url)
+        await response.body?.cancel()
+        return response.status === 200 && !refusal(response)
+      } catch {
+        return false
+      }
+    }),
+  )
+  return distinct.filter((_, i) => answering[i])
 }
 
 /** The primary language subtag of `<html lang>`: `sk` for `sk-SK`; undefined when there is none. */
@@ -189,12 +202,29 @@ export async function htmlOf(url: string) {
 }
 
 /**
- * `outcome`, unless the host refused the checker a page it could depend on (`refused`, from `readPages`): then couldn't
- * measure, `refused`. An outcome that is already an error keeps its own.
+ * What an outcome rests on when a page was refused. `missing`: something wasn't found (or all is met), which the refused
+ * page could change. `wrong`: something on a page that was read is wrong, which no other page can change.
  */
-export function unlessUnread(outcome: Outcome, refused: string[]): Outcome {
-  if (!refused.length || outcome.state === 'error') return outcome
-  return { state: 'error', reason: 'refused', evidence: `not every page could be read: ${refused.join('; ')}; without it: ${outcome.evidence}` }
+export type Kind = 'missing' | 'wrong'
+
+/**
+ * `outcome`, unless the host refused the checker a page it could depend on (`refused`, from `readPages`): then couldn't
+ * measure, `refused`. A `wrong` fail stands. An outcome that is already an error keeps its own.
+ */
+export function unlessUnread(outcome: Outcome, refused: readonly string[], kind: Kind): Outcome {
+  if (!refused.length || outcome.state === 'error' || (kind === 'wrong' && outcome.state === 'fail')) return outcome
+  const named = [...new Set(refused)].join('; ')
+  return { state: 'error', reason: 'refused', evidence: `not every page could be read: ${named}; without it: ${outcome.evidence}` }
+}
+
+/**
+ * The findings a fail may name, and its kind for `unlessUnread`: with a page refused, only what is wrong on the pages read
+ * when there is any, since what is missing from them may be on that page.
+ */
+export function standing(findings: { text: string; kind: Kind }[], refused: readonly string[]) {
+  const wrong = findings.filter(finding => finding.kind === 'wrong')
+  const named = (refused.length && wrong.length ? wrong : findings).map(finding => finding.text)
+  return { named, kind: (wrong.length ? 'wrong' : 'missing') as Kind }
 }
 
 /**

@@ -193,7 +193,7 @@ export default async function manifest({ asset }: Context): Promise<Outcome> {
   const tags = (await select(html, 'meta[name="theme-color" i]')).map(tag => ({ content: tag.attrs.content, media: tag.attrs.media }))
   problems.push(...themeProblems(tags, parsed.theme_color))
   if (problems.length > 0) return { state: 'fail', evidence: `the manifest ${url}: ${[...new Set(problems)].join(', ')}` }
-  if (unread.length) return unlessUnread({ state: 'pass', evidence: url }, unread)
+  if (unread.length) return unlessUnread({ state: 'pass', evidence: url }, unread, 'missing')
   return {
     state: 'pass',
     evidence: `${url}: "${parsed.name ?? parsed.short_name}", start_url ${parsed.start_url}, theme ${parsed.theme_color} (and the page's theme-color), 192 and 512 px icons decoded at size`,

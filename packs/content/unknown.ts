@@ -71,7 +71,11 @@ export async function askUnknown(site: string): Promise<Answer[] | Unread> {
     const blocked = refusal(response)
     if (blocked) {
       await response.body?.cancel()
-      return { reason: 'refused', error: `${url}: ${blocked}` }
+      const plain = (response.status === 401 || response.status === 403) && !challenged(response)
+      return {
+        reason: 'refused',
+        error: plain ? `${url} answers ${response.status} to an address that doesn't exist; 404 would be right` : `${url}: ${blocked}`,
+      }
     }
     const final = response.url && response.url !== url ? response.url : undefined
     answers.push({ url, status: response.status, final, type: response.headers.get('content-type') ?? '', html: streamed(await response.text()) })

@@ -152,7 +152,7 @@ export default async function canonicalSelf(ctx: Context): Promise<Outcome> {
   const sample = `${pages.length} pages, ${probed.length} asked for again with ?${PROBE}`
   const also = notes.size ? `; to improve: ${[...notes].map(([note, on]) => `${note} on ${some(on, 3, ', ')}`).join('; ')}` : ''
   if (problems.length) return { state: 'fail', evidence: `${some(problems)} (${sample})${also}` }
-  if (unread.length) return unlessUnread({ state: 'pass', evidence: sample }, unread)
+  if (unread.length) return unlessUnread({ state: 'pass', evidence: sample }, unread, 'missing')
   if (!clean.length) return { state: 'pass', evidence: `no page names a canonical, so search engines pick one themselves (${sample})${also}` }
   return { state: 'pass', evidence: `every page that names a canonical names its own clean URL (${sample})${also}` }
 }

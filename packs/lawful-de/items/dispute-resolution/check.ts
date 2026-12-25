@@ -62,6 +62,7 @@ export default async function disputeResolution({ asset }: Context): Promise<Out
     return unlessUnread(
       { state: 'fail', evidence: `no page says whether the operator takes part in consumer dispute resolution (Verbraucherstreitbeilegung)${stale} ${read}` },
       refused,
+      'missing',
     )
   return { state: 'pass', evidence: `${first.page}: "${first.sentence}"${stale} ${read}` }
 }
