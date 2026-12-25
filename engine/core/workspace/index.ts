@@ -27,6 +27,7 @@ export {
   StackName,
   Strength,
   Tag,
+  REVIEW_SHARE,
 } from './schema.ts'
 export type {
   Asset,

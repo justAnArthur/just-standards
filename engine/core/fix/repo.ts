@@ -7,10 +7,12 @@ import { ghBin, run, RunError } from '../shell/index.ts'
 import { type Asset, expandHome, type Preview, type Review, type RunRecord, type Workspace } from '../workspace/index.ts'
 import { labelPr } from './labels.ts'
 import { hasPreviews, previewUrl, readsSite } from './preview.ts'
+import { PULL_REQUEST } from './prompt.ts'
+import { review } from './review.ts'
 import { createWorktree, previewOf } from './runs.ts'
 import { type Delivered, type FixTarget, stillFails } from './target.ts'
 
-type RepoAsset = Asset & { path: string; repo: string }
+export type RepoAsset = Asset & { path: string; repo: string }
 
 const PR_URL = /https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/(\d+)/g
 /** The label a PR gets when two reviews rejected it: kept for reference while a person decides. */
@@ -61,11 +63,11 @@ async function markDraft(pr: NonNullable<RunRecord['pr']>, cwd: string) {
   if (undone.ok || /already.*draft/i.test(undone.stderr)) pr.draft = true
 }
 
-/** The message that sends a worker back: what still fails on the preview, and what to do. */
-function failingBack(preview: Preview, missing: string[] = []) {
+/** The message that sends a worker back: what still fails, `where`, and how it hands over what it does `next`. */
+export function failingBack(preview: Preview, where: string, next: string, missing: string[] = []) {
   const failing = preview.results.filter(stillFails)
   return [
-    `These standards still fail on the PR's preview (${preview.url ?? 'its worktree'}, commit ${preview.sha.slice(0, 7)}):`,
+    `These standards still fail on ${where} (${preview.url ?? 'its worktree'}, commit ${preview.sha.slice(0, 7)}):`,
     '',
     ...failing.map(r => `- \`${r.item}\`: ${r.evidence}`),
     '',
@@ -75,22 +77,22 @@ function failingBack(preview: Preview, missing: string[] = []) {
           '',
           ...missing.map(line => `- ${line}`),
           '',
-          '`missing` is only for what a person must give: a secret, a paid account, a legal fact that is neither on the site nor in the business context. A change that is large, touches many files, needs a framework detail looked up, or "deserves a PR of its own" is work, not missing: do it now, in this PR.',
+          '`missing` is only for what a person must give: a secret, a paid account, a legal fact that is neither on the site nor in the business context. A change that is large, touches many files, needs a framework detail looked up, or "deserves a PR of its own" is work, not missing: do it now, in this change.',
           '',
         ]
       : []),
-    'Fix them on the same branch, push, wait for the checks again, and call `finish` again with the same PR URL. If only a person can fix one, say exactly what they must give in `missing`.',
+    `${next} If only a person can fix one, say exactly what they must give in \`missing\`.`,
   ].join('\n')
 }
 
 /** The message that sends a rejected fix back to its worker: the reviewer's reasons, once. */
-function rejectedBack(review: Review) {
+export function rejectedBack(review: Review, next: string) {
   return [
     `An independent reviewer rejected the change (attempt ${review.attempt}). The check passes, but the change has to be a real solution. Its reasons:`,
     '',
     ...review.reasons.map(reason => `- ${reason.rule}${reason.file ? ` in \`${reason.file}${reason.line ? `:${reason.line}` : ''}\`` : ''}: ${reason.why}`),
     '',
-    'Fix it on the same branch, push, wait for the checks, and call `finish` again with the same PR URL. This is the last attempt: a second reject turns the pull request into a proposal for a person. If the right fix is not yours to make (another layer owns it), call `propose` instead.',
+    `${next} This is the last attempt: a second reject turns the change into a proposal for a person. If the right fix is not yours to make (another layer owns it), call \`propose\` instead.`,
   ].join('\n')
 }
 
@@ -107,14 +109,16 @@ async function revParse(what: string, checkout: string) {
   return said.stdout.trim()
 }
 
-export function repoTarget(ws: Workspace, asset: RepoAsset): FixTarget {
+/** A worktree of the asset's checkout, and its dependencies: what a fix in a repo starts from, wherever its change goes. */
+export function repoFiles(asset: RepoAsset, { fetch = true }: { fetch?: boolean } = {}) {
   const checkout = expandHome(asset.path)
   return {
-    async open(name, { base, signal, accept }) {
+    checkout,
+    open: (async (name, { base, signal, accept }) => {
       const app_dir = (existsSync(checkout) && (await appDirOf(checkout))) || undefined
       // the worktree is of the whole repo, beside the others of its root
       const root = app_dir ? await topOf(checkout) : checkout
-      const { branch, worktree } = await createWorktree(root, name, base, signal)
+      const { branch, worktree } = await createWorktree(root, name, base, signal, fetch)
       const folder = join(worktree, app_dir ?? '')
       try {
         if (!statSync(folder, { throwIfNoEntry: false })?.isDirectory()) throw new RunError(`${asset.repo} has no folder ${app_dir} where the run starts from`)
@@ -125,16 +129,34 @@ export function repoTarget(ws: Workspace, asset: RepoAsset): FixTarget {
       }
       const base_sha = (await run(['git', 'rev-parse', 'HEAD'], worktree)).stdout.trim() || undefined
       return { checkout: root, worktree, branch, base_sha, ...(app_dir ? { app_dir } : {}) }
-    },
+    }) satisfies FixTarget['open'],
 
     // Without dependencies the worker can't run the repo's typecheck or tests, and finds out only from CI. Its install
     // scripts run: the worker gets the repo as its developers have it (a generated client, a built workspace package).
-    async prepare(worktree, signal) {
+    async install(worktree: string, signal?: AbortSignal) {
       const at = installFolder(join(worktree, await appDirOf(checkout)), worktree) ?? worktree
       const setup = await installDeps(at, { scripts: true, signal })
       const dir = relative(worktree, at)
-      return { setup: setup && dir ? { ...setup, dir } : setup, session: { allow: [...PR_TOOLS, ...(managerOf(at)?.tools ?? [])] } }
+      return { at, setup: setup && dir ? { ...setup, dir } : setup }
     },
+  }
+}
+
+export function repoTarget(ws: Workspace, asset: RepoAsset): FixTarget {
+  const files = repoFiles(asset)
+  const { checkout } = files
+  return {
+    delivery: PULL_REQUEST,
+    open: files.open,
+
+    async prepare(worktree, signal) {
+      const { at, setup } = await files.install(worktree, signal)
+      return { setup, session: { allow: [...PR_TOOLS, ...(managerOf(at)?.tools ?? [])] } }
+    },
+
+    finished: finish => !!finish?.pr_url,
+
+    review: (record, options) => review(ws, record, options),
 
     async deliver(record, { finish, said, proposed, check, judges, signal }) {
       // A PR given to `finish` wins over one in the text; a run that proposes may still have opened one for another item.
@@ -146,7 +168,15 @@ export function repoTarget(ws: Workspace, asset: RepoAsset): FixTarget {
       return deliveredAs(await verify(ws, asset, record, judges, signal))
     },
 
-    sendBack: why => ('review' in why ? rejectedBack(why.review) : failingBack(why.preview, why.missing)),
+    sendBack: why =>
+      'review' in why
+        ? rejectedBack(why.review, 'Fix it on the same branch, push, wait for the checks, and call `finish` again with the same PR URL.')
+        : failingBack(
+            why.preview,
+            "the PR's preview",
+            'Fix them on the same branch, push, wait for the checks again, and call `finish` again with the same PR URL.',
+            why.missing,
+          ),
 
     kept: ({ pr }) => `The pull request ${pr?.url ?? ''} stays as a draft for reference.`,
 

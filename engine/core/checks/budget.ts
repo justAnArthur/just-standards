@@ -4,6 +4,7 @@
 import { appendFile, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { env } from '../env/index.ts'
+import { REVIEW_SHARE } from '../workspace/index.ts'
 
 /** The AI judge was asked when the daily AI budget is spent, or when none is set. */
 export class AiBudgetSpent extends Error {}
@@ -191,12 +192,6 @@ export function commandBudget({ usd, callUsd = CALL_USD, beyond }: { usd: number
 
 /** The most of a fix run's cap that the AI-judged checks of all rounds may take, out of the reviews' part: a run without a review shows less. */
 export const JUDGE_SHARE = 0.1
-/**
- * The part of a run's cost cap that is kept for its reviews: measured on small fixes, a review costs about two thirds of
- * what the worker did. The worker's process gets its limit once, when it starts, for all its rounds.
- */
-export const REVIEW_SHARE = 0.4
-
 /**
  * STANDARDS_AI_RUN_USD for one item's check right before a fix run with a cap of `maxUsd`, of which `spentUsd` went to the
  * items before it: the judges' part of the cap, as in the run itself. The last call may take a little more than is free of it: a check in code asks one for each language, say, on Haiku.

@@ -101,13 +101,14 @@ describe('standards worker', () => {
       id: 'haiku',
       runtime: 'claude-code',
       profile: '~/.claude',
+      auth: 'profile',
       model: 'haiku',
       permission_mode: 'manual',
       allow: [],
       // the defaults a worker preset gets: a cost cap per run and its reviewer's models
       max_cost_usd: 10,
       context_window: 200_000,
-      review: { must_model: 'claude-opus-5-5', model: 'claude-sonnet-5-5', effort: 'high' },
+      review: { must_model: 'claude-opus-5-5', model: 'claude-sonnet-5-5', effort: 'high', share: 0.4 },
     })
 
     const replaced = await standards([

@@ -95,10 +95,12 @@ async function defaultBranch(checkout: string) {
  * `commit`, from that one: the caller has seen whose it is, and origin may have moved on or lead elsewhere since. `signal`
  * stops it, what it downloads included.
  */
-export async function createWorktree(checkout: string, itemId: string, commit?: string, signal?: AbortSignal) {
+export async function createWorktree(checkout: string, itemId: string, commit?: string, signal?: AbortSignal, fetch = true) {
   if (!existsSync(checkout)) throw new RunError(`${checkout} does not exist`)
-  const fetched = await run(['git', 'fetch', 'origin'], checkout, signal)
-  if (!fetched.ok) throw new RunError(`git fetch origin in ${checkout}: ${fetched.stderr}`)
+  if (fetch) {
+    const fetched = await run(['git', 'fetch', 'origin'], checkout, signal)
+    if (!fetched.ok) throw new RunError(`git fetch origin in ${checkout}: ${fetched.stderr}`)
+  }
   const base = commit ?? (await defaultBranch(checkout))
   for (let n = 1; ; n++) {
     const name = n === 1 ? itemId : `${itemId}-${n}`

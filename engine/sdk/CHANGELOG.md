@@ -24,14 +24,18 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
 ### For hosts
 
 - **A worker's `max_cost_usd` is the most a whole fix run may cost**: worker, reviews, AI-judged checks and every round together. Before,
-  each review could take half of it on top, so a run could cost up to twice as much. 60% is the worker's own limit now, and no round starts
-  that wouldn't fit, taken to cost what the last one did. An item judged by AI needs a cap of $0.20 (Haiku), $1 (Sonnet) or $2 (Opus) at least, or the run is refused. Upgrade step: raise
+  each review could take half of it on top, so a run could cost up to twice as much. 60% is the worker's own limit now (`review.share` of a worker says how much is
+  kept for the reviews, 0.4 unless set), and no further round starts unless half of the first and a review like the last still fit. An item judged by AI needs a cap of $0.20 (Haiku), $1 (Sonnet) or $2 (Opus) at least, or the run is refused. Upgrade step: raise
   `max_cost_usd` where runs now end at their maximum.
 - **A look before a fix is part of its cap**: `standards fix --spent <usd>` takes what a check right before it cost. The runner says it, and refuses a
   fix without a `max_cost_usd`. `standards fix --dry-run` says whether a fix could start, before that check is paid for. `just-standards/budget` has the budgets of the AI judge for a host that starts checks itself.
 - **A command's AI budget lets a call wait for those under way** instead of refusing it: a check that asks a judge for each language gets all its answers.
 - **What a run may still spend is in `run.json` before it is spent** (`uncounted_usd`), so one that is killed has told of it. It is the most, not what was spent. A fix whose `max_cost_usd` can't pay for its review, or of which the
   check before it left too little (`--spent`), is refused: $0.25 for a `must` item with the default reviewer.
+- **A fix can hand its change over instead of opening a pull request**: `standards fix --hand-over <folder> --base <commit>` writes each round's commits as a git bundle, says so with a `change` line, and waits on
+  its input for a `checked` and, after `review_wanted`, a `reviewed` line. It starts no `gh` and pushes nothing.
+- **`standards review <business> <asset> <item…> --base <commit> --head <commit> --worker <id> --max-usd <usd>`** reviews any commits of a checkout, without a run.
+- **A worker can sign in with an API key**: `auth: api_key` in `workers.yml` gives it and its reviewer `ANTHROPIC_API_KEY`. Whatever the worker runs can read that key: only for a machine made for one run.
 - **`run.json` says what a run cost and where it is** (additive): `spent` per round, `check_cost_usd`, `uncounted_usd`, `max_cost_reached`,
   `stage`, `app_dir`. `standards fix --json` tells each change with a `run` line whose `event` is `changed`, between `started` and
   `finished`. Upgrade step: a reader that takes any `run` line for the end looks at `event`.

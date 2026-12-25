@@ -694,10 +694,21 @@ export type Business = z.infer<typeof Business>
 export const PermissionMode = z.enum(['manual', 'acceptEdits', 'auto', 'dontAsk', 'plan', 'bypassPermissions'])
 export type PermissionMode = z.infer<typeof PermissionMode>
 
+/**
+ * The part of a run's cost cap that is kept for its reviews unless its worker says otherwise: measured on small fixes, a review costs about
+ * two thirds of what the worker did. The worker's process gets its limit once, when it starts, for all its rounds.
+ */
+export const REVIEW_SHARE = 0.4
+
 export const Worker = z.object({
   id: z.string(),
   runtime: z.literal('claude-code'),
   profile: z.string().default('~/.claude'),
+  /**
+   * `api_key`: the worker and its reviewer sign in with ANTHROPIC_API_KEY, and all that they run can read it: for a machine that is made for
+   * one run. `profile`: with the profile's own login, and the key is kept from them.
+   */
+  auth: z.enum(['profile', 'api_key']).default('profile'),
   model: z.string(),
   effort: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).optional(),
   // Claude Code renamed `default` to `manual`; older workers.yml files still say `default`.
@@ -722,8 +733,10 @@ export const Worker = z.object({
       must_model: z.string().default('claude-opus-5-5'),
       model: z.string().default('claude-sonnet-5-5'),
       effort: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).default('high'),
+      /** The part of `max_cost_usd` that is kept for the reviews: more where the reviewer is much dearer than the worker. */
+      share: z.number().min(0.1).max(0.9).default(REVIEW_SHARE),
     })
-    .default({ must_model: 'claude-opus-5-5', model: 'claude-sonnet-5-5', effort: 'high' }),
+    .prefault({}),
 })
 export type Worker = z.infer<typeof Worker>
 

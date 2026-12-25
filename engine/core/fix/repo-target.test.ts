@@ -515,8 +515,8 @@ test('the worker is given 60% of the cap, the reviews 40%, and spent has what ea
   expect('app_dir' in run).toBe(false)
 }, 20_000)
 
-test('no round follows a failing check when one like it does not fit: the pull request is kept and the run fails', async () => {
-  const { run, heard, reviewers, gh } = await capped({ FAKE_COSTS: '0.07' })
+test('no round follows a failing check when half of the first does not fit: the pull request is kept and the run fails', async () => {
+  const { run, heard, reviewers, gh } = await capped({ FAKE_COSTS: '0.09' })
   expect(heard).toEqual([])
   expect(reviewers).toEqual([])
   expect(run).toMatchObject({ state: 'failed', max_cost_reached: true, pr: { url: PR, draft: true }, verified: false, unverified: ['kit/ignores'] })

@@ -12,6 +12,7 @@ import { reviewableDiff, run } from '../shell/index.ts'
 import { expandHome, type Review, type RunRecord, type Worker, type Workspace } from '../workspace/index.ts'
 import { ReviewInput, reviewFile, toolName } from './mcp.ts'
 import { shown } from './shown.ts'
+import { signIn } from './signIn.ts'
 
 /** A diff longer than this is cut: a reviewer can't judge a diff it can't read, and the cut says so. */
 const MAX_DIFF = 150_000
@@ -92,7 +93,7 @@ export const reviewerModel = (worker: Worker, cells: Cell[]) =>
   // never weaker than the worker: an Opus or Fable worker is reviewed by the stronger model too
   cells.some(cell => cell.item.severity === 'must') || /opus|fable/i.test(worker.model) ? worker.review.must_model : worker.review.model
 
-interface ReviewOptions {
+export interface ReviewOptions {
   worker: Worker
   cells: Cell[]
   /** the asset's checkout, for a worktree of the base commit */
@@ -108,24 +109,38 @@ interface ReviewOptions {
   onLine?: (line: string) => void
 }
 
-/** Runs the reviewer on the run's diff; its verdict, or `error` when it gave none. */
+/** A change to review: the commits from `base` to `head`, both in `worktree`. */
+interface Change {
+  /** The run whose folder takes the verdict. */
+  id: string
+  base: string | undefined
+  head: string
+  /** The commit whose checks passed. */
+  checked?: string
+}
+
+/** Runs the reviewer on a run's diff; its verdict, or `error` when it gave none. */
 export async function review(ws: Workspace, record: RunRecord, options: ReviewOptions): Promise<Review> {
+  const head = (await run(['git', 'rev-parse', 'HEAD'], options.worktree)).stdout.trim()
+  return reviewChange(ws, { id: record.id, base: record.base_sha, head, checked: record.preview?.sha }, options)
+}
+
+/** Runs the reviewer on a change, whoever made it; its verdict, or `error` when it gave none. */
+export async function reviewChange(ws: Workspace, { id, base: from, head, checked: pushed }: Change, options: ReviewOptions): Promise<Review> {
   const { worker, cells, checkout, worktree, attempt } = options
   const model = reviewerModel(worker, cells)
   const at = () => new Date().toISOString()
-  const head = (await run(['git', 'rev-parse', 'HEAD'], worktree)).stdout.trim()
   /** `why` is the engine's own words; what something else `said` comes after it, as others may read it (`shown`). */
   const failed = async (why: string, said?: string, max?: number): Promise<Review> => {
     const error = said?.trim() ? `${why}: ${await shown(ws, said, max)}` : why
     return { attempt, model, verdict: 'error', reasons: [], sha: head, at: at(), error }
   }
-  if (!record.base_sha) return failed('the run has no base commit to diff against')
+  if (!from) return failed('the run has no base commit to diff against')
   // the PR's head as the preview checked it: a commit that isn't pushed isn't what merges
-  const pushed = record.preview?.sha
   if (pushed && /^[0-9a-f]{40}$/.test(pushed) && pushed !== head)
     return failed(`the worktree's HEAD ${head.slice(0, 7)} isn't the PR's head ${pushed.slice(0, 7)}: push first`)
   // lockfiles are long and say little: left out so the cut never hides the code
-  const diff = await reviewableDiff(`${record.base_sha}...HEAD`, worktree)
+  const diff = await reviewableDiff(`${from}...${head}`, worktree)
   if (!diff.ok) return failed('git diff', diff.stderr)
   if (!diff.stdout.trim()) return failed('the run changed nothing')
   const claude = await judgeBin()
@@ -133,10 +148,10 @@ export async function review(ws: Workspace, record: RunRecord, options: ReviewOp
 
   // outside the run's folder: the reviewer mustn't reach the worker's transcript or context note by a relative path
   const base = join(await mkdtemp(join(tmpdir(), 'standards-review-')), 'base')
-  const added = await run(['git', 'worktree', 'add', '--detach', '--end-of-options', base, record.base_sha], checkout, options.signal)
+  const added = await run(['git', 'worktree', 'add', '--detach', '--end-of-options', base, from], checkout, options.signal)
   if (!added.ok) return failed('git worktree add', added.stderr)
-  await unlink(reviewFile(ws.dir, record.id)).catch(() => {})
-  const [command, ...args] = ownBun(CLI, 'mcp', '--run', record.id, '--role', 'reviewer', '--workspace', ws.dir)
+  await unlink(reviewFile(ws.dir, id)).catch(() => {})
+  const [command, ...args] = ownBun(CLI, 'mcp', '--run', id, '--role', 'reviewer', '--workspace', ws.dir)
   const mcp = JSON.stringify({ mcpServers: { standards: { type: 'stdio', command, args } } })
   let started = false
   let cost: number | undefined
@@ -157,8 +172,11 @@ export async function review(ws: Workspace, record: RunRecord, options: ReviewOp
         // steer it
         extraArgs: ['--tools', 'Read,Grep,Glob', '--strict-mcp-config', '--restricted', '--max-budget-usd', String(options.max_usd)],
       }),
-      // it only reads, so it gets no token; an `@path` in the diff stays text
-      env: cleanEnv(withoutTokens(hostEnv()), { profile: resolve(expandHome(worker.profile)), extra: { CLAUDE_CODE_DISABLE_FILE_MENTIONS: '1' } }),
+      // it only reads, so it gets no token but the key it signs in with, if any; an `@path` in the diff stays text
+      env: cleanEnv(withoutTokens(hostEnv()), {
+        profile: resolve(expandHome(worker.profile)),
+        extra: { ...signIn(worker), CLAUDE_CODE_DISABLE_FILE_MENTIONS: '1' },
+      }),
       cwd: base,
     })
     started = true
@@ -189,7 +207,7 @@ export async function review(ws: Workspace, record: RunRecord, options: ReviewOp
     await run(['git', 'worktree', 'prune'], checkout)
   }
   const written = ReviewInput.safeParse(
-    await Bun.file(reviewFile(ws.dir, record.id))
+    await Bun.file(reviewFile(ws.dir, id))
       .json()
       .catch(() => undefined),
   )

@@ -1,18 +1,25 @@
 import type { AiBudget, Setup } from '../checks/index.ts'
 import type { Preview, Result, Review, RunRecord } from '../workspace/index.ts'
 import type { Finish } from './mcp.ts'
+import type { ReviewOptions } from './review.ts'
 
 /**
- * Where a run's files come from and how its change is delivered. How a worker is told to work there is in the prompt
- * (prompt.ts), which reads it from the asset.
+ * Where a run's files come from, how its change is delivered, and who reviews it. How a worker is told to work there is in the prompt
+ * (prompt.ts), which reads it from the asset and from here.
  */
 export interface FixTarget {
+  /** The prompt's lines on how the worker hands its change over, and how it ends. */
+  delivery: string
   /** `accept` is asked once the files are there, with the asset's folder: when it throws, they go again. */
   open(name: string, options: { base?: string; signal?: AbortSignal; accept: (folder: string) => Promise<void> }): Promise<Opened>
   /** Once the run is recorded: what the worktree needs before the worker starts, and what the worker may use. */
   prepare(worktree: string, signal?: AbortSignal): Promise<{ setup?: Setup; session: Session }>
   /** After each round of a run that fixes; one that only proposes delivers nothing. With a proposal filed, nothing is checked. */
   deliver(record: RunRecord, round: Round): Promise<Delivered>
+  /** Whether what the worker said at the end shows that it was done, though its limit ended it. */
+  finished(finish: Finish | undefined): boolean
+  /** The independent verdict on a change that passed its checks. */
+  review(record: RunRecord, options: ReviewOptions): Promise<Review>
   /** The message that sends the worker back: items still failing, or the reviewer's reject. */
   sendBack(why: { preview: Preview; missing?: string[] } | { review: Review }): string
   /** What stays of a change two reviews rejected, in a sentence for the proposal. */

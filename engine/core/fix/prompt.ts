@@ -5,17 +5,20 @@ import engine from '../../../package.json' with { type: 'json' }
 
 export class PromptError extends Error {}
 
-const RULES = (branch: string) => `## How to work
+const RULES = (branch: string, delivery: string) => `## How to work
 
 - You are in a git worktree of this asset, on the branch \`${branch}\`. Change files only here.
-- Do every standard below in this pull request. Size is not a reason to leave one out: a change that touches many files, needs a framework detail looked up, or seems to deserve a pull request of its own still belongs here.
+- Do every standard below in this change. Size is not a reason to leave one out: a change that touches many files, needs a framework detail looked up, or seems to deserve a pull request of its own still belongs here.
 - Before any edit, write your context note: call \`context\` (\`mcp__standards__context\`) with the failing evidence in your own words, the layer that owns the fix (this site's code, a shared toolkit, the UI library, CMS content, infrastructure, a person) and whether that is this repo, the files you will touch and their callers, the existing helpers you will reuse (search by name and by behaviour), and a plan in at most five lines. Edits, commits and pull requests are refused until it exists. If this repo doesn't own the fix, don't edit: call \`propose\` instead.
 - A pass must be a real solution: an independent reviewer reads your diff against each standard's rubric and its Forbidden shortcuts before the run counts. Never take one of those shortcuts, never satisfy the check only for the pages or user agent it reads, and keep the diff to the standard.
 - Make the smallest change that makes each check pass. Follow the repo's own conventions (AGENTS.md, CLAUDE.md, linters) over the recipe where they differ.
 - Make what a standard needs from what the repo has: its design system, brand assets, content and docs. Don't leave a file for a person to add when you can make it.
 - Run the repo's own checks (typecheck, lint, tests) before committing, when it has them.
 - Commit with Conventional Commits (\`feat:\`, \`fix:\`, \`docs:\`, \`chore:\`). No \`Co-Authored-By\` trailer and no tool or AI credit in commits or the pull request.
-- Push the branch and open a pull request with \`gh pr create\`. Its body says what changed and how to verify each standard, including any check to run after merging.
+${delivery}`
+
+/** How a change is handed over as a pull request: where every fix goes that nobody takes otherwise. */
+export const PULL_REQUEST = `- Push the branch and open a pull request with \`gh pr create\`. Its body says what changed and how to verify each standard, including any check to run after merging.
 - When a standard needs something only a person can give (a secret, a paid account, a legal fact that is neither on the site nor in the business context), do the rest, open the pull request as a draft (\`gh pr create --draft\`), and say what is missing in its body.
 - Then wait for the pull request's checks: \`gh pr checks <number> --watch\`, with a 10-minute timeout on the command. When it reports no checks, go on. When one fails, read why (\`gh run view <run-id> --log-failed\` for a GitHub Actions run), fix it, push, and wait again. After two rounds of fixes, or when a failing check has no log you can read (a deploy preview), stop and say in the summary what still fails.
 - Never push to the default branch, never force-push, never merge.
@@ -92,6 +95,8 @@ interface Background {
   /** `propose`: investigate and file a proposal; change nothing. */
   mode?: 'fix' | 'propose'
   setup?: Setup
+  /** How the worker hands its change over; a pull request, unless the run's target says otherwise. */
+  delivery?: string
   /** The asset's folder in the worktree, when it isn't all of it. */
   app_dir?: string
   /** Programs the items need, checked to be installed. */
@@ -162,7 +167,7 @@ export async function fixPrompt(ws: Workspace, business: Business, assetId: stri
     ...(await intro(ws, business, cells, background)),
     `The standards below fail on this asset. Make them pass.`,
     ...sections,
-    RULES(branch),
+    RULES(branch, background.delivery ?? PULL_REQUEST),
   ].join('\n\n')
 }
 

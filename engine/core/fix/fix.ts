@@ -1,19 +1,21 @@
 import { existsSync } from 'node:fs'
-import { mkdir, unlink, writeFile } from 'node:fs/promises'
+import { mkdir, rm, unlink, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { blockersOf, callShare, type Cell, cellsOf, cleanEnv, JUDGE_SHARE, readResults, REVIEW_SHARE } from '../checks/index.ts'
+import { blockersOf, callShare, type Cell, cellsOf, cleanEnv, JUDGE_SHARE, readResults } from '../checks/index.ts'
 import { lines, run, RunError } from '../shell/index.ts'
 import { type Business, expandHome, type ProposalRef, resolveKey, type Review, type RunRecord, type Worker, type Workspace } from '../workspace/index.ts'
 import { leastReview, runBudget, workerPart } from './budget.ts'
 import { contextFile, type Finish, finishFile, type Propose, proposalFile, toolName } from './mcp.ts'
-import { review, reviewerModel } from './review.ts'
+import { review, reviewChange, reviewerModel } from './review.ts'
 import { cellsOfRun, placedAt } from './preview.ts'
 import { fixPrompt } from './prompt.ts'
 import { readRecord, recordWriter, runsDir, writeRecord } from './runs.ts'
 import { shown } from './shown.ts'
 import { type Delivered, stillFails } from './target.ts'
 import { targetOf } from './targetOf.ts'
+import { signIn } from './signIn.ts'
+import { type HandOver, partInput } from './handOver.ts'
 import { env as settings, ownBun, which } from '../env/index.ts'
 
 export type RunEvent =
@@ -21,6 +23,7 @@ export type RunEvent =
   | { type: 'claude'; line: string }
   | { type: 'reviewer'; attempt: number; line: string }
   | { type: 'review'; review: Review }
+  | HandOver
 
 export interface FixOptions {
   worker: string
@@ -28,6 +31,8 @@ export interface FixOptions {
   /** With `interactive`, lines for Claude Code's stdin: the app's control responses. */
   input?: AsyncIterable<string>
   signal?: AbortSignal
+  /** The change isn't pushed: it goes out as bundles into `folder`, and `input` says what became of it (handOver.ts). Needs `base`, which has to be there. */
+  handOver?: { folder: string }
   /** The commit the worktree starts from, in place of origin's default branch as it is fetched. */
   base?: string
   /** What a look at the items right before the run cost (USD): it counts in the worker's `max_cost_usd`, and in the run's record. */
@@ -148,7 +153,7 @@ const packDirsOf = (ws: Workspace, items: string[]) => [
 
 function env(worker: Worker) {
   const profile = resolve(expandHome(worker.profile))
-  return profile === join(homedir(), '.claude') ? cleanEnv() : { ...cleanEnv(), CLAUDE_CONFIG_DIR: profile }
+  return { ...cleanEnv(), ...(profile === join(homedir(), '.claude') ? {} : { CLAUDE_CONFIG_DIR: profile }), ...signIn(worker) }
 }
 
 /** Two runs of one item started in the same second would share an id. */
@@ -175,13 +180,14 @@ async function validate(
   assetId: string,
   items: string[],
   workerId: string,
-  { beforeUsd, asking }: { beforeUsd?: number; asking?: boolean } = {},
+  { beforeUsd, asking, handOver }: { beforeUsd?: number; asking?: boolean; handOver?: Parameters<typeof targetOf>[3] } = {},
 ) {
   const worker = ws.workers.find(w => w.id === workerId)
   if (!worker) throw new RunError(`no worker ${workerId} in workers.yml`)
   const asset = business.assets.find(a => a.id === assetId)
   if (!asset) throw new RunError(`${business.id} has no asset ${assetId}`)
-  const target = targetOf(ws, business, asset)
+  signIn(worker)
+  const target = targetOf(ws, business, asset, handOver)
   // which stacks the asset has is read from the files the run opens (applies)
   const cells = cellsOf(business, ws, { anyStack: true }).filter(cell => cell.asset.id === assetId)
   const stray = items.find(key => !cells.some(cell => cell.item.key === key))
@@ -198,8 +204,9 @@ async function validate(
   const lookUsd = mode === 'fix' ? payable(worker, picked) : 0
   const reviewUsd = mode === 'fix' ? leastReview(reviewerModel(worker, picked)) : 0
   const cap = worker.max_cost_usd
+  const { share } = worker.review
   // with less than half of its part, a worker is paid for work that its limit cuts off
-  if (beforeUsd && workerPart(cap, mode, { lookUsd, beforeUsd, reviewUsd }) < workerPart(cap, mode, {}) / 2)
+  if (beforeUsd && workerPart(cap, mode, { lookUsd, beforeUsd, reviewUsd, share }) < workerPart(cap, mode, { share }) / 2)
     throw new RunError(`the check before the fix cost $${beforeUsd.toFixed(2)} of ${worker.id}'s max_cost_usd of $${cap}: too little is left for the fix`)
   return { worker, target, tools, picked, mode, lookUsd, reviewUsd }
 }
@@ -245,7 +252,7 @@ function payable(worker: Worker, cells: Cell[]): number {
   const look = judged.reduce((sum, { item }) => sum + callShare('model' in item.check ? item.check.model : 'haiku', callUsd), 0)
   const reviewer = reviewerModel(worker, cells)
   const forJudges = capFor(look, JUDGE_SHARE)
-  const forReview = capFor(leastReview(reviewer) + look, REVIEW_SHARE)
+  const forReview = capFor(leastReview(reviewer) + look, worker.review.share)
   const needed = Math.max(forJudges, forReview)
   if (worker.max_cost_usd < needed) {
     const why = [
@@ -295,7 +302,19 @@ interface Begun {
 async function runFix(ws: Workspace, business: Business, assetId: string, keys: string[], options: FixOptions, begun: Begun) {
   const items = keys.map(key => resolveKey(ws, key))
   const { beforeUsd } = options
-  const { worker, target, tools: needed, picked, mode, lookUsd, reviewUsd } = await validate(ws, business, assetId, items, options.worker, { beforeUsd })
+  if (options.handOver && !(options.input && options.base))
+    throw new RunError('a change can be handed over only from a given commit, and to somebody who answers')
+  const parted = options.handOver && partInput(options.input!, options.interactive)
+  const handOver = options.handOver && parted && { folder: options.handOver.folder, emit: options.emit, answers: parted.answers }
+  const {
+    worker,
+    target,
+    tools: needed,
+    picked,
+    mode,
+    lookUsd,
+    reviewUsd,
+  } = await validate(ws, business, assetId, items, options.worker, { beforeUsd, handOver })
   // The asset in the name: several sites can share one repo, and each gets its own worktree and branch.
   const name = `${assetId}-${items[0]!.split('/')[1]!}`
   const { checkout, branch, worktree, base_sha, app_dir } = await target.open(name, {
@@ -327,6 +346,7 @@ async function runFix(ws: Workspace, business: Business, assetId: string, keys: 
     lookUsd,
     beforeUsd,
     reviewUsd,
+    share: worker.review.share,
     // a check says of any error only that it couldn't measure: the run says why (`written`)
     keep: () => save().catch(error => Promise.reject((unwritten ??= error))),
     signal: options.signal,
@@ -375,7 +395,7 @@ async function runFix(ws: Workspace, business: Business, assetId: string, keys: 
   // in the record before a cent of it is spent
   budget.turnBegins()
   await save()
-  const prompt = await fixPrompt(ws, here, assetId, items, branch, { setup, tools: needed, mode, packFiles: 'local', app_dir })
+  const prompt = await fixPrompt(ws, here, assetId, items, branch, { setup, tools: needed, mode, packFiles: 'local', app_dir, delivery: target.delivery })
   // What the target gives the worker, and the programs the items need.
   const tools = [...session.allow, ...needed.map(tool => `Bash(${tool} *)`)]
 
@@ -421,9 +441,10 @@ async function runFix(ws: Workspace, business: Business, assetId: string, keys: 
     }
   }
   send(JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: prompt }] }, parent_tool_use_id: null }))
-  if (options.interactive && options.input) {
+  const toClaude = parted?.others ?? options.input
+  if (options.interactive && toClaude) {
     void (async () => {
-      for await (const line of options.input!) if (line.trim()) send(line)
+      for await (const line of toClaude) if (line.trim()) send(line)
     })()
   }
 
@@ -538,7 +559,7 @@ async function runFix(ws: Workspace, business: Business, assetId: string, keys: 
     const proposal = await readProposal()
     const told = { finish: finished, said: result.result ?? '', proposed: !!proposal, judges: budget.judges, signal: options.signal }
     // its limit ended it after it had said that it was finished, or had proposed: it had done what it had to
-    const complete = result.subtype === OVER_BUDGET && (!!proposal || (mode === 'fix' && !!finished?.pr_url))
+    const complete = result.subtype === OVER_BUDGET && (!!proposal || (mode === 'fix' && target.finished(finished)))
     if (result.subtype === OVER_BUDGET && !complete) {
       atMaximum(OVER)
       // what it opened so far is kept with the run
@@ -603,7 +624,7 @@ async function runFix(ws: Workspace, business: Business, assetId: string, keys: 
     attempt++
     budget.reviewBegins(max_usd)
     await save('reviewing')
-    const verdict = await review(ws, record, {
+    const verdict = await target.review(record, {
       worker,
       cells: picked,
       checkout,
@@ -728,7 +749,7 @@ export async function reviewRun(ws: Workspace, id: string, options: { worker?: s
     checkout: expandHome(asset.path),
     worktree: record.worktree,
     attempt,
-    max_usd: worker.max_cost_usd * REVIEW_SHARE,
+    max_usd: worker.max_cost_usd * worker.review.share,
     evidence,
     onLine: line => options.emit?.({ type: 'reviewer', attempt, line }),
   })
@@ -739,4 +760,53 @@ export async function reviewRun(ws: Workspace, id: string, options: { worker?: s
   if (verdict.verdict === 'reject') record.outcome = 'rejected'
   await writeRecord(ws, record)
   return record
+}
+
+/** The review of the commits from `base` to `head` in the asset's checkout, which has both, without a run that made them. */
+export async function reviewCommit(
+  ws: Workspace,
+  business: Business,
+  assetId: string,
+  keys: string[],
+  options: {
+    worker: string
+    base: string
+    head: string
+    max_usd: number
+    evidence?: Record<string, string>
+    signal?: AbortSignal
+    emit?: (event: RunEvent) => void
+  },
+): Promise<Review> {
+  const { base, head, max_usd, evidence = {}, signal } = options
+  const asset = business.assets.find(a => a.id === assetId)
+  if (!asset?.path) throw new RunError(`${business.id}/${assetId} is no asset with a checkout`)
+  const worker = ws.workers.find(w => w.id === options.worker)
+  if (!worker) throw new RunError(`no worker ${options.worker} in workers.yml`)
+  const items = keys.map(key => resolveKey(ws, key))
+  const cells = cellsOf(business, ws, { anyStack: true }).filter(cell => cell.asset.id === assetId && items.includes(cell.item.key))
+  const stray = items.find(key => !cells.some(cell => cell.item.key === key))
+  if (stray) throw new RunError(`${stray} does not apply to ${business.id}/${assetId}`)
+  const checkout = expandHome(asset.path)
+  // its verdict comes through a file in a folder like a run's, which is over with it: no run has it
+  const id = await newRunDir(ws, `review-${head.slice(0, 12)}`)
+  try {
+    return await reviewChange(
+      ws,
+      { id, base, head },
+      {
+        worker,
+        cells,
+        checkout,
+        worktree: checkout,
+        attempt: 1,
+        max_usd,
+        evidence,
+        signal,
+        onLine: line => options.emit?.({ type: 'reviewer', attempt: 1, line }),
+      },
+    )
+  } finally {
+    await rm(join(runsDir(ws), id), { recursive: true, force: true })
+  }
 }

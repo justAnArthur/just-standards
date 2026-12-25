@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { AiBudgetSpent, commandBudget, lookUsd } from '../checks/index.ts'
 import type { RunRecord } from '../workspace/index.ts'
-import { leastReview, runBudget } from './budget.ts'
+import { leastReview, runBudget, workerPart } from './budget.ts'
 
 /** A run's record so far, as far as its budget reads it, and the budget over it. */
 function run(maxUsd: number, mode: 'fix' | 'propose' = 'fix', looks?: Parameters<typeof runBudget>[3]) {
@@ -55,13 +55,39 @@ test('a cost that isn’t reported changes nothing that was counted', () => {
   expect(budget.another()).toBe('unsaid')
 })
 
-test('another round fits up to the worker’s own limit, and not past it', () => {
+test('another round fits as long as half of the first one does in the worker’s own part', () => {
   const fits = run(10).budget
-  fits.worked(3)
+  fits.worked(4)
   expect(fits.another()).toBe('fits')
   const over = run(10).budget
-  over.worked(3.5)
+  over.worked(4.1)
   expect(over.another()).toBe('too_big')
+  // of the first one, however little the last one cost
+  const later = run(10).budget
+  later.worked(3.8)
+  expect(later.another()).toBe('fits')
+  later.worked(4.3)
+  expect(later.another()).toBe('too_big')
+})
+
+test('a review that none came before is taken to cost at least what one starts with', () => {
+  const at = (reviewUsd: number) => {
+    const { budget } = run(1, 'fix', { reviewUsd })
+    budget.worked(0.03)
+    budget.reviewed({ cost_usd: 0.2 })
+    budget.worked(0.06)
+    return budget.another()
+  }
+  expect(at(0.19)).toBe('fits')
+  expect(at(0.21)).toBe('too_big')
+})
+
+test('the part for the reviews is the worker’s to say', () => {
+  const { budget } = run(0.2, 'fix', { share: 0.8, reviewUsd: 0.05 })
+  expect(budget.workerUsd).toBeCloseTo(0.04, 10)
+  expect(budget.reviewLeft()).toBeCloseTo(0.16, 10)
+  expect(workerPart(10, 'fix', {})).toBe(6)
+  expect(workerPart(10, 'propose', { share: 0.8 })).toBe(10)
 })
 
 test('another round fits while a review like the last one fits in the reviews’ part, and not past it', () => {
