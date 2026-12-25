@@ -29,7 +29,7 @@ describe('what a comparison table says of another company is not this site’s o
   test('rows headed by companies and linking their sites: neither their prices nor their price lists', async () => {
     expect(await sign(table(HEADS, OH, LITTLE, FATHOM))).toBeUndefined()
     // under a title across the table, and in a table without headings
-    expect(await sign(`<table><tr><th colspan="3">Tools</th></tr>${OH}${LITTLE}</table>`)).toBeUndefined()
+    expect(await sign(`<h2>Alternatives</h2><table><tr><th colspan="3">Tools</th></tr>${OH}${LITTLE}</table>`)).toBeUndefined()
   })
 
   test('on a page that compares, the lines beside this site’s own, by its domain or its og:site_name', async () => {
@@ -40,17 +40,17 @@ describe('what a comparison table says of another company is not this site’s o
     expect(await sign(body('Watcher'), '<meta property="og:site_name" content="Watcher">')).toBeUndefined()
     // without this site's name in it, the table isn't known to be about others
     expect(await sign(body('Basic'))).toBe('the price "$20"')
-    const spans = `<h2>Compare</h2><table><tr><th colspan="2">Plan</th><th>Acme Watch</th><th>PageSpeed</th></tr>
+    const spans = `<h2>Acme Watch vs PageSpeed</h2><table><tr><th colspan="2">Plan</th><th>Acme Watch</th><th>PageSpeed</th></tr>
       <tr><td rowspan="2">Price</td><td>month</td><td>0</td><td>$20</td></tr><tr><td>year</td><td>0</td><td>$200</td></tr></table>`
     expect(await sign(spans)).toBeUndefined()
   })
 
   test('this site’s own price still counts: in its line of the table, beside the table, and in a table of its plans', async () => {
-    expect(await sign(`<h2>Compare</h2>${table(['', 'Acme Watch', 'PageSpeed'], row('Price', '9 € a month', '$20 a month'))}`)).toBe('the price "9 €"')
+    expect(await sign(`<h2>Alternatives</h2>${table(['', 'Acme Watch', 'PageSpeed'], row('Price', '9 € a month', '$20 a month'))}`)).toBe('the price "9 €"')
     expect(await sign(`${table(HEADS, OH, LITTLE)}<p>Watch a site for 9 € a month.</p>`)).toBe('the price "9 €"')
     expect(await sign(`<h2>Compare plans</h2>${table(['', 'Acme Watch Basic', 'Acme Watch Pro'], row('Price', '9 €', '29 €'))}`)).toBe('the price "9 €"')
     // rows and cells whose end tags are left out, as HTML allows
-    const unclosed = '<h2>Compare</h2><table><tr><th>Tool<th>Price<tr><td>PageSpeed<td>$20<tr><td>Acme Watch<td>9 €</table>'
+    const unclosed = '<h2>Alternatives</h2><table><tr><th>Tool<th>Price<tr><td>PageSpeed<td>$20<tr><td>Acme Watch<td>9 €</table>'
     expect(await sign(unclosed)).toBe('the price "9 €"')
     const inner = table(HEADS, OH, LITTLE)
     expect(await sign(`<table><tr><td>${inner}</td><td>Our watch: 9 €</td></tr></table>`)).toBe('the price "9 €"')
@@ -60,6 +60,13 @@ describe('what a comparison table says of another company is not this site’s o
     const goods = ['Výrobok', 'Cena', 'Viac']
     expect(await sign(table(goods, row('Garmin', '99 €', ''), row('Acme Watch', 'vypredané', '')))).toBe('the price "99 €"')
     expect(await sign(table(goods, row('<a href="https://www.bosch.com">Bosch</a>', '99 €', '')))).toBe('the price "99 €"')
+    const linked = [row('<a href="https://www.bosch.com">Bosch</a>', '99 €', ''), row('<a href="https://www.makita.com">Makita</a>', '89 €', '')]
+    expect(await sign(`<h2>Compare our drills</h2>${table(goods, ...linked)}`)).toBe('the price "99 €"')
+    expect(await sign(`<h2>Porovnanie</h2>${table(goods, row('Garmin', '99 €', ''), row('Acme Watch', 'vypredané', ''))}`)).toBe('the price "99 €"')
+    expect(await sign(`<h2>Compare plans</h2>${table(['Acme Watch', 'Basic', 'Pro'], row('Price', '9 €', '29 €'))}`)).toBe('the price "9 €"')
+    expect(await sign(`<h2>Compare plans</h2>${table(['', 'Acme Watch', 'Pro'], row('Price', 'Free', '29 €'))}`)).toBe('the price "29 €"')
+    // the corner titles the table, also under a heading that names rivals
+    expect(await sign(`<h2>Alternatives</h2>${table(['Acme Watch', 'Basic', 'Pro'], row('Price', '9 €', '29 €'))}`)).toBe('the price "9 €"')
     const buy = '<button>Add</button>'
     const makers = [row('<a href="https://www.bosch.com">Bosch</a>', '99 €', buy), row('<a href="https://www.makita.com">Makita</a>', '89 €', buy)]
     expect(await sign(`<h2>Compare our drills</h2>${table(goods, ...makers)}`)).toBe('the price "99 €"')
@@ -99,73 +106,91 @@ test('an offer that costs nothing is no sale; one with a price anywhere, or that
     { '@type': 'Offer', priceSpecification: [{ price: 0 }, { price: 9 }] },
     { '@type': 'Offer', price: 0, priceSpecification: [{ price: '0,90' }] },
     { '@type': 'Offer', price: ' ' },
+    { '@type': 'AggregateOffer', lowPrice: '0', offerCount: 3 },
+    { '@type': 'Offer', price: '0 - 49' },
     { '@type': 'Product', name: 'Shoes' },
   ])
     expect(await offer(sold)).toBe('Product or Offer JSON-LD')
 })
 
-test('a plain statement that the whole offer is for businesses only, in four languages', () => {
+test('a plain statement that the whole offer is for businesses only, in four languages, apart from the heading before it', async () => {
   for (const said of [
-    'the paid plans are for businesses only',
-    'We sell exclusively to business customers',
+    'The paid plans are for businesses only.',
+    'The signed-in app and the paid plans are for businesses only, such as studios and product teams.',
+    'We sell exclusively to business customers.',
     'We do not sell to consumers',
-    'The platform is only available to businesses',
-    'Our services are offered solely to businesses',
-    'Unser Angebot richtet sich ausschließlich an Unternehmer',
-    'Unsere Lieferungen und Leistungen erfolgen ausschließlich an Unternehmer',
-    'Wir verkaufen nicht an Verbraucher',
-    'Diese AGB gelten nur gegenüber Unternehmern',
-    'platené plány sú len pre podnikateľov',
-    'Predávame výhradne podnikateľom',
-    'služby jsou určeny pouze pro podnikatele',
-    'Neprodáváme spotřebitelům',
+    'The platform is only available to businesses.',
+    'Our services are offered solely to businesses.',
+    'Unser Angebot richtet sich ausschließlich an Unternehmer im Sinne des § 14 BGB.',
+    'Unsere Lieferungen und Leistungen erfolgen ausschließlich an Unternehmer (§ 14 BGB).',
+    'Wir verkaufen nicht an Verbraucher.',
+    'Aplikácia po prihlásení a platené plány sú len pre podnikateľov, napríklad štúdiá a produktové tímy.',
+    'Predávame výhradne podnikateľom.',
+    'Naše služby jsou určeny pouze pro podnikatele.',
+    'Neprodáváme spotřebitelům.',
   ])
-    expect(businessesOnly(`Home Pricing Shipping Contact ${said} (§ 14 BGB). Bye.`)?.toLowerCase()).toEndWith(said.toLowerCase().split(' ').slice(-3).join(' '))
+    expect(await businessesOnly(`<nav>Shop</nav><h2>Terms</h2><p>Welcome. ${said}</p><p>Bye.</p>`)).toBe(said.replace(/\.$/, ''))
 })
 
-test('a part of the offer, a negation, a question or other words near each other say nothing of the kind', () => {
+test('a part of the offer, businesses among others, a negation, a question or a clause say nothing of the kind', async () => {
   for (const text of [
     'Plans for businesses of every size.',
     'Naše produkty nie sú len pre firmy, ale aj pre domácnosti.',
     'Naše produkty nejsou jen pro firmy, ale i pro domácnosti.',
-    'Unser Angebot ist nicht nur für Geschäftskunden, sondern auch für Privatkunden.',
     'Unser Angebot richtet sich nicht nur an Unternehmer.',
     'Our products are not only for businesses but for families too.',
     'Our products are only for businesses, but also for families.',
-    'We never sell your data and share it only with companies that help us run our platform.',
+    'Our products are only for businesses, and for families too.',
+    'Our products are only available to businesses and individuals in Germany.',
+    'Wir verkaufen nur an Unternehmen und Privatkunden in Deutschland.',
+    'Predávame len firmám a domácnostiam na Slovensku.',
+    'Produkty sú len pre firmy, no predávame aj domácnostiam.',
+    'Our products are for businesses only, such as shops, and private customers.',
+    'We share your data only with companies that help us run our platform.',
     'Our products are made only by companies we trust.',
-    'Is the shop only for businesses? No.',
+    'Our products are only for businesses?',
     'The Pro plan is for businesses only.',
+    'The Team and Enterprise plans are for businesses only.',
+    'Our business plans are for companies only.',
+    'Our enterprise software is only available to businesses.',
     'Our wholesale shop is for businesses only.',
+    'Our leasing offer is for businesses only.',
+    'Firemné plány sú len pre podnikateľov.',
     'Velkoobchodní e-shop je pouze pro podnikatele.',
+    'Dieses Angebot richtet sich nur an Gewerbekunden.',
+    'Zľavy na produkty sú len pre firmy.',
+    'Slevy na zboží jsou pouze pro firmy.',
+    'Discounts on all products are for business customers only.',
+    'Invoice payment for our services is available only to business customers.',
+    'Nie je pravda, že naše služby sú len pre firmy.',
+    'Many people think our services are only for companies.',
+    'Diese Geschäftsbedingungen gelten nur gegenüber Unternehmern.',
     'Der Kauf auf Raten ist in unserem Shop nur für Geschäftskunden möglich.',
-    'Die folgenden Bedingungen gelten nur gegenüber Unternehmern.',
-    'Dieser Absatz der AGB gilt nur gegenüber Unternehmern.',
-    'Ustanovenia o zmluvnej pokute v tejto časti platia len pre podnikateľov, ktorí si tovar objednali na IČO.',
-    'Discount on all products: for business customers only.',
-    'Lieferung unserer Produkte auf Rechnung nur für Geschäftskunden.',
   ])
-    expect({ text, said: businessesOnly(text) }).toEqual({ text, said: undefined })
+    expect({ text, said: await businessesOnly(`<p>${text}</p>`) }).toEqual({ text, said: undefined })
 })
 
-test('a consumer’s right to withdraw is heard in its usual words, and a consent taken back or a right denied is none', () => {
+test('a consumer’s right to withdraw is heard in its usual words, and a consent taken back or a right denied is none', async () => {
   for (const text of [
     'You have the right to withdraw from this contract within 14 days.',
-    'If you are a consumer, you may withdraw from the contract within 14 days.',
-    'Sie haben das Recht, binnen vierzehn Tagen diesen Vertrag zu widerrufen.',
+    'If you are a consumer, you may withdraw from the contract.',
+    'You may cancel your order within 14 days of delivery.',
+    'Sie können Ihre Bestellung innerhalb von 14 Tagen widerrufen.',
     'Verbraucher haben ein vierzehntägiges Widerrufsrecht.',
-    'Verbraucher können den Vertrag binnen 14 Tagen widerrufen.',
-    'Spotrebiteľ je oprávnený do 14 dní odstúpiť od zmluvy.',
-    'Kupující, je-li spotřebitelem, má v souladu s § 1829 právo od smlouvy odstoupit.',
+    'Verbraucher haben das Recht, den Vertrag zu widerrufen, wenn die Ware nicht benutzt wurde.',
+    'Spotrebiteľ je oprávnený odstúpiť od zmluvy.',
+    'Kupujúci má právo do 14 dní odstúpiť od zmluvy.',
+    'Tovar môžete vrátiť do 14 dní bez udania dôvodu.',
+    'Kupující má právo od kupní smlouvy odstoupit do 14 dnů.',
   ])
-    expect({ text, heard: speaksToConsumers(text) }).toEqual({ text, heard: true })
+    expect({ text, heard: await speaksToConsumers(`<p>${text}</p>`) }).toEqual({ text, heard: true })
   for (const text of [
     'You have the right to withdraw your consent at any time.',
     'Sie haben das Recht, innerhalb der Laufzeit zu kündigen.',
     'Verbrauchern steht kein Widerrufsrecht zu.',
     'If you use the free scan as a consumer, nothing here limits the rights your law gives you.',
   ])
-    expect({ text, heard: speaksToConsumers(text) }).toEqual({ text, heard: false })
+    expect({ text, heard: await speaksToConsumers(`<p>${text}</p>`) }).toEqual({ text, heard: false })
 })
 
 describe('a site that sells to businesses only', () => {

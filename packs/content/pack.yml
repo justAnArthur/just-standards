@@ -27,7 +27,7 @@ changelog:
   - version: 18
     date: 2026-12-25
     change: fixed-false-positive
-    notes: "no-placeholder v8: a line that names a planned thing after 'Coming soon:', 'Pripravujeme:', 'Čoskoro:', 'Kommer snart:' or 'Demnächst:' is an announcement, not an unfinished section ('Pripravujeme: opravy ako pull requesty' on norma.site/sk; the same line in English, 'Coming: fixes as pull requests', was never held against the site). It names it in two words or more, and it isn't the page, the site, a section or its content: 'Coming soon', 'Pripravujeme: novú stránku' and 'Under construction' are not met as before. In a report: a site that was not met only because of such a line is met now, without a change on the site, so a score may go up; results of v7 and v8 of this check can't be compared."
+    notes: "no-placeholder v8: a line that names a planned thing after 'Coming soon:', 'Pripravujeme:', 'Čoskoro:', 'Kommer snart:' or 'Demnächst:' is an announcement, not an unfinished section ('Pripravujeme: opravy ako pull requesty' on norma.site/sk; the same line in English, 'Coming: fixes as pull requests', was never held against the site). It names it in two words or more, and it is neither the site, a usual part of it (a page, a shop, a gallery, a price list) nor a plea for patience: 'Coming soon', 'Pripravujeme: novú stránku', 'Coming soon: stay tuned' and 'Under construction' are not met as before. In a report: a site that was not met only because of such a line is met now, without a change on the site, so a score may go up; results of v7 and v8 of this check can't be compared."
   - version: 17
     date: 2026-12-24
     change: [fixed-false-positive, tightened]

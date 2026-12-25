@@ -39,7 +39,12 @@ describe('leftovers', () => {
 
   // norma.site/sk, 2026-12-25: a list of what an account does names what isn't there yet
   test('a named thing that is not there yet is an announcement; a page, a section or nothing named is unfinished', async () => {
-    for (const said of ['Pripravujeme: opravy ako pull requesty.', 'Coming soon: fixes as pull requests', 'Demnächst: Prüfungen auf jeder Vorschau'])
+    for (const said of [
+      'Pripravujeme: opravy ako pull requesty.',
+      'Coming soon: fixes as pull requests',
+      'Demnächst: Prüfungen auf jeder Vorschau',
+      'Coming soon: page speed reports',
+    ])
       expect(await leftovers(html('', `<ul><li>${said}</li></ul>`))).toEqual([])
     for (const said of [
       'Pripravujeme',
@@ -47,6 +52,18 @@ describe('leftovers', () => {
       'Pripravujeme: novú stránku',
       'Pripravujeme: obsah tejto sekcie',
       'Stránku pripravujeme.',
+      'Pripravujeme: novú webstránku',
+      'Pripravujeme: nový e-shop',
+      'Pripravujeme: ďakujeme za trpezlivosť',
+      'Demnächst: unsere neue Internetseite',
+      'Demnächst: hier entsteht etwas Neues',
+      'Kommer snart: vår nya webbplats',
+      'Coming soon: watch this space',
+      'Coming soon: stay tuned!',
+      'Coming soon: this area is under construction',
+      'Coming soon: our photo gallery',
+      'Coming soon: product descriptions',
+      'Coming soon: ... ...',
       'Coming soon: more information',
       'Coming soon: our new website',
       'Coming soon!',

@@ -32,9 +32,14 @@ const MIN_INSIDE = 5
 /** A company's name and its domain's: the same, or the name inside it (Fathom, usefathom.com). */
 const sameName = (name: string, domain: string) => name === domain || (name.length >= MIN_INSIDE && domain.includes(name))
 
-/** The words a page heads a comparison with. */
-const COMPARISON =
-  /(?<!\p{L})(?:vs\.?|versus|alternatives?|compar\p{L}*|vergleich\p{L}*|porovnan\p{L}*|srovnán\p{L}*|other tools|competitors?|konkuren\p{L}*)(?!\p{L})/iu
+/**
+ * The words a page heads a comparison with other companies with. "Compare" alone is no such word: a shop compares its own
+ * plans and models.
+ */
+const RIVALS =
+  /(?<!\p{L})(?:vs\.?|versus|alternatives?|alternativen|alternatívy|alternativy|competitors?|konkuren\p{L}*|wettbewerber|(?:other|iné|jiné|andere) (?:tools|nástroje))(?!\p{L})/iu
+/** A table that names where it has each line from is about others: nobody cites a source for their own price. */
+const SOURCE = /^(?:sources?|zdroje?|quellen?)$/i
 
 /**
  * Runs through the page's tables. An end tag of a row or a cell may be left out in HTML, and the rewriter then never
@@ -140,34 +145,37 @@ async function tablesOf(html: string, base: string) {
 }
 
 /**
- * The cells of a comparison table that are about another company's offer. A line of the table (a row by its first cell,
- * a column by its heading) is another company's when it is headed by that company's name and links that company's site,
- * and nothing of ours. On a page that heads a comparison, it is also when another line is headed by this site's own name,
- * so that the table sets it against the rest. A table with a button or a form in it sells, and is left as it is, and so is
- * one that names a single company this way with nothing to compare it to (a shop's row for a maker's goods).
+ * The cells of a comparison table that are about another company's offer. Only a table that says it compares companies is
+ * read: under a heading that names rivals, or with a column of sources. In it, a line (a row by its first cell, a column
+ * by its heading) is another company's when it is headed by that company's name and links that company's site, and
+ * nothing of ours; under a heading that names rivals also when another line is headed by this site's own name. A table
+ * with a button or a form in it sells, and is left as it is.
  */
-function othersCells(grid: Grid, own: Set<string>, home: string, compares: boolean) {
+function othersCells(grid: Grid, own: Set<string>, home: string, rivals: boolean) {
   if (grid.flat().some(cell => cell?.acts)) return []
-  const ours = (href: string) => siteOf(new URL(href).hostname) === siteOf(new URL(home).hostname)
-  const others = (lines: Cell[][]) => {
-    const headed = lines.map(line => ({ line, name: plain(line[0]?.text ?? '') })).filter(({ name }) => name)
-    const mine = ({ name }: { name: string }) => [...own].some(us => name.includes(us))
-    const linked = headed.filter(entry => {
-      const hrefs = entry.line.flatMap(cell => cell.hrefs)
-      return !mine(entry) && !hrefs.some(ours) && hrefs.some(href => sameName(entry.name, domainName(href)))
-    })
-    const against = compares && headed.some(({ name }) => own.has(name))
-    const theirs = against ? headed.filter(entry => !mine(entry)) : compares || linked.length > 1 ? linked : []
-    return theirs.flatMap(({ line }) => line)
-  }
   const cells = (line: Grid[number]) => [...new Set(line.filter(cell => cell !== undefined))]
   // a title across the whole table heads nothing: the headings are the first row with cells of its own
   const from = grid.findIndex(row => cells(row).length > 1)
   if (from < 0) return []
   const rows = grid.slice(from)
+  if (!rivals && !cells(rows[0] ?? []).some(cell => SOURCE.test(cell.text.trim()))) return []
+  const ours = (href: string) => siteOf(new URL(href).hostname) === siteOf(new URL(home).hostname)
+  const others = (lines: Cell[][], headings?: Cell[]) => {
+    const headed = lines.map(line => ({ line, name: plain(line[0]?.text ?? '') })).filter(({ name }) => name)
+    const mine = ({ name }: { name: string }) => [...own].some(us => name.includes(us))
+    // the site's name in the corner titles the table, and heads no line of it
+    const against = rivals && headed.some(({ line, name }) => line !== headings && own.has(name))
+    const theirs = headed.filter(entry => {
+      if (mine(entry) || entry.line === headings) return false
+      const hrefs = entry.line.flatMap(cell => cell.hrefs)
+      return against || (!hrefs.some(ours) && hrefs.some(href => sameName(entry.name, domainName(href))))
+    })
+    return theirs.flatMap(({ line }) => line)
+  }
   const width = Math.max(...rows.map(row => row.length))
   const columns = Array.from({ length: width - 1 }, (_, x) => cells(rows.map(row => row[x + 1])))
-  const byRow = others(rows.map(cells))
+  const lines = rows.map(cells)
+  const byRow = others(lines, lines[0])
   // the first column heads the rows, and a table is set out one way: by rows, else by columns
   return byRow.length ? byRow : others(columns)
 }
@@ -180,8 +188,8 @@ export async function withoutOthersOffers(html: string, home: string) {
   if (!/<table/i.test(html)) return html
   const siteName = (await select(html, 'meta[property="og:site_name" i]'))[0]?.attrs.content ?? ''
   const own = new Set([domainName(home), plain(siteName)].filter(name => name.length > 1))
-  const compares = (await select(html, 'h1, h2, h3, h4, caption')).some(heading => COMPARISON.test(heading.text))
-  const others = new Set((await tablesOf(html, home)).flatMap(grid => othersCells(grid, own, home, compares)).map(cell => cell.index))
+  const rivals = (await select(html, 'h1, h2, h3, h4, caption')).some(heading => RIVALS.test(heading.text))
+  const others = new Set((await tablesOf(html, home)).flatMap(grid => othersCells(grid, own, home, rivals)).map(cell => cell.index))
   if (!others.size) return html
   let index = 0
   const open: boolean[] = []

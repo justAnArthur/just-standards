@@ -55,14 +55,23 @@ export const RULES: Rule[] = [
 
 /**
  * "Coming soon: fixes as pull requests" says of a named thing that it isn't there yet: a plan told honestly, not a section
- * left empty. After the colon it names it in two words or more, and that isn't the page, the site or its content.
+ * left empty. After the colon it names it in two words or more; the site itself, a part of it, or only a plea for
+ * patience is no such thing.
  */
-const ANNOUNCEMENT = /^(?:coming soon|pripravujeme|čoskoro(?: k dispozícii)?|kommer snart|demnächst):\s+(?=\S+\s+\S)(.+)$/i
-const THE_PAGE_ITSELF =
-  /(?<!\p{L})(?:web|page|site|homepage|website|section|content|text|details|information|more|stránk\p{L}*|sekci\p{L}*|obsah\p{L}*|informáci\p{L}*|viac|seite|webseite|website|bereich|inhalt\p{L}*|informationen|mehr|sid\p{L}*|side\p{L}*|innehåll|innhold|indhold)(?!\p{L})/iu
+const ANNOUNCEMENT = /^(?:coming soon|pripravujeme|čoskoro(?: k dispozícii)?|kommer snart|demnächst):\s+(?=\p{L}+\s+\p{L})(.+)$/iu
+const PART_OF_THE_SITE = new RegExp(
+  [
+    String.raw`(?<!\p{L})(?:page|site|website|homepage|section|area|content|text|details|information|info|infos|shop|store|blog|gallery|price list|descriptions?|catalogue|catalog)(?!\p{L})(?! \p{L})`,
+    String.raw`stránk|sekci|obsah|informáci|(?<!\p{L})(?:web|e-?shop|obchod|blog)(?!\p{L})|galéri|cenník|popis|katalóg`,
+    String.raw`seiten?(?!\p{L})|website|webseite|bereich|inhalt|information|auftritt|onlineshop|galerie|preisliste|beschreibung|webbplats|webbsid|hemsid|hjemmeside|nettside|innehåll|innhold|indhold`,
+  ].join('|'),
+  'iu',
+)
+const PLEA =
+  /(?<!\p{L})(?:watch this|stay|check back|come back|thank|thanks|patience|something|surprise|sledujte|ďakujeme|trpezlivosť|niečo|prekvapenie|hier entsteht|etwas|geduld|under construction|vo výstavbe|in bearbeitung|todo|tbd)(?!\p{L})/iu
 const announces = (node: string) => {
   const named = ANNOUNCEMENT.exec(node.trim())?.[1]
-  return named !== undefined && !THE_PAGE_ITSELF.test(named)
+  return named !== undefined && !PART_OF_THE_SITE.test(named) && !PLEA.test(named)
 }
 
 /** URL attributes a broken expression leaves its mark in: `href="/cars/undefined"`. */

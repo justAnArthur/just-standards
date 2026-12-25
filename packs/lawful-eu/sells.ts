@@ -45,11 +45,11 @@ const SCALE_WORD =
 const SCALE = new RegExp(`^[\\d\\s.,]*\\s${SCALE_WORD.source}(?!\\p{L})|^[\\d.,]*(?:k|m|bn|mn)(?![\\p{L}\\d²³])`, 'iu')
 const OFFERS = ['Product', 'ProductGroup', 'Offer', 'AggregateOffer']
 
-/** A price as JSON-LD writes it, "9,00" and "0 €" too; undefined when it names no number. */
+/** A price as JSON-LD writes it, by all its digits: "9,00", "0 €" and "0 - 49" too; undefined when it has none. */
 function amount(price: unknown) {
-  const digits = /\d[\d.,\s]*/.exec(typeof price === 'number' ? String(price) : typeof price === 'string' ? price : '')?.[0]
   // only whether it is zero counts, so separators don't matter
-  return digits === undefined ? undefined : Number(digits.replace(/\D/g, ''))
+  const digits = typeof price === 'number' || typeof price === 'string' ? String(price).replace(/\D/g, '') : ''
+  return digits ? Number(digits) : undefined
 }
 
 /**
@@ -67,7 +67,8 @@ function isFree(node: JsonLdNode, nodes: JsonLdNode[]) {
     const part = value as JsonLdNode
     // a reference to an offer written elsewhere on the page
     if (!part['@type'] && part['@id']) return read(nodes.find(other => other['@id'] === part['@id']))
-    for (const key of ['price', 'lowPrice', 'highPrice', 'minPrice', 'maxPrice']) if (part[key] !== undefined) amounts.push(amount(part[key]))
+    // a lowest price of 0 says only that something is free
+    for (const key of ['price', 'highPrice', 'maxPrice']) if (part[key] !== undefined) amounts.push(amount(part[key]))
     read(part.offers)
     read(part.priceSpecification)
   }

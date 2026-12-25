@@ -10,66 +10,93 @@ export const NOT_TERMS = new RegExp(
 )
 
 /**
- * The plain statements that a site's whole offer is for businesses only, per language, on lowercased text: "our plans are
- * for businesses only", "unser Angebot richtet sich ausschließlich an Unternehmer", "predávame len podnikateľom". Each is
- * a whole claim with its subject and its verb, never the words "only" and "businesses" near each other: a plan, a
- * discount, a clause or a "not only" for businesses is part of an offer for everybody.
+ * The plain statements that a site's whole offer is for businesses only, per language, on a lowercased sentence. Each is
+ * the sentence from its first word: its subject is the offer (never a discount, one plan, a clause), and after the
+ * businesses it ends or explains who they are. A wording that isn't listed is not understood, which leaves the checks
+ * asking as before; a shop for everybody must never be read as one for businesses.
  */
 const STATEMENTS = (() => {
+  const list = (item: string, and: string) => `${item}(?:(?:,| ${and}) ${item})*`
   const en = '(?:businesses|companies|business (?:customers|users|clients)|traders)'
   const de = '(?:unternehmern?|unternehmen|gewerbetreibenden?|gewerbliche kunden|geschäftskunden|gewerbekunden|firmenkunden)'
-  const sk = '(?:podnikateľ(?:ov|om|ské subjekty)?|firm(?:y|ám|ách)|živnostník(?:ov|om))'
-  const cs = '(?:podnikatel(?:e|ům|ské subjekty)?|firm(?:y|ám)|živnostník(?:y|ům))'
-  return [
-    `(?:our|all|the|these|and) (?:[\\p{L}-]+ ){0,3}?(?:plans|products|services|goods|offers?|shop|store|platform|software|app|terms(?: and conditions)?) (?:is|are|apply|applies) (?:available |intended |offered |sold )?(?:(?:only|solely|exclusively) (?:available |intended |offered |sold )?(?:for|to) ${en}|(?:for|to) ${en} only)`,
-    `we (?:only|solely|exclusively) (?:sell|supply|contract) (?:to|with) ${en}|we (?:sell|supply|contract) (?:only|solely|exclusively) (?:to|with) ${en}|we (?:do not|don['’]t) (?:sell|supply) to (?:consumers|private (?:customers|individuals))`,
-    `(?:unser|das|dieses) (?:[\\p{L}-]+ ){0,2}?(?:angebot|online-?shop|shop|sortiment) richtet sich (?:ausschließlich|nur) an ${de}`,
-    `(?:wir (?:ver)?(?:kaufen|liefern)|(?:der|unser) verkauf erfolgt|(?:unsere|alle) lieferungen und leistungen erfolgen) (?:ausschließlich|nur) an ${de}|wir (?:ver)?(?:kaufen|liefern) nicht an (?:verbraucher|privat)`,
-    `(?:diese|unsere) (?:agb|(?:allgemeinen )?(?:geschäfts|verkaufs|nutzungs)bedingungen) gelten (?:ausschließlich|nur) (?:gegenüber|für) ${de}`,
-    `(?:plány|produkty|služby|ponuka|tovar|e-?shop|aplikácia|podmienky) (?:je|sú|platia|platí) (?:určen(?:é|á|ý) )?(?:len|iba|výlučne|výhradne) (?:pre )?${sk}`,
-    `(?:predávame|dodávame) (?:tovar |produkty )?(?:len|iba|výlučne|výhradne) ${sk}|nepredávame (?:spotrebiteľom|súkromným osobám)`,
-    `(?:plány|produkty|služby|nabídka|zboží|e-?shop|aplikace|podmínky) (?:je|jsou|platí) (?:určen(?:y|a|é|o)? )?(?:jen|pouze|výhradně|výlučně) (?:pro )?${cs}`,
-    `(?:prodáváme|dodáváme) (?:zboží |produkty )?(?:jen|pouze|výhradně|výlučně) ${cs}|neprodáváme (?:spotřebitelům|soukromým osobám)`,
-  ].map(words => new RegExp(`(?<!\\p{L})(?:${words})(?!\\p{L})`, 'u'))
+  const sk = '(?:podnikateľ(?:ov|om)|podnikateľské subjekty|firm(?:y|ám)|živnostník(?:ov|om))'
+  const cs = '(?:podnikatel(?:e|ům)|podnikatelské subjekty|firm(?:y|ám)|živnostník(?:y|ům))'
+  const offerEn = '(?:the |our |all |all our )?(?:paid |signed-in )?(?:plans|products|services|goods|offer|shop|store|platform|software|app)'
+  const offerSk = '(?:naše |všetky |všetky naše )?(?:platené )?(?:plány|produkty|služby|ponuka|tovar|e-?shop|platforma|aplikácia(?: po prihlásení)?)'
+  const offerCs = '(?:naše |všechny |všechny naše )?(?:placené )?(?:plány|produkty|služby|nabídka|zboží|e-?shop|platforma|aplikace(?: po přihlášení)?)'
+  const meant = '(?:available |intended |offered |sold )?'
+  const ends = [
+    [
+      `${list(offerEn, 'and')} (?:is|are) (?:(?:only|solely|exclusively) ${meant}(?:for|to) ${en}|${meant}(?:(?:only|solely|exclusively) (?:for|to) ${en}|(?:for|to) ${en} only))`,
+      `we (?:(?:only|solely|exclusively) sell|sell (?:only|solely|exclusively)) to ${en}`,
+      "we (?:do not|don['’]t) sell to (?:consumers|private (?:customers|individuals))",
+    ],
+    [
+      `unser (?:gesamtes )?(?:angebot|online-?shop|shop|sortiment) richtet sich (?:ausschließlich|nur) an ${de}`,
+      `(?:wir verkaufen|(?:der|unser) verkauf erfolgt|(?:unsere|alle) lieferungen und leistungen erfolgen) (?:ausschließlich|nur) an ${de}`,
+      'wir verkaufen nicht an (?:verbraucher|privatkunden|privatpersonen)',
+    ],
+    [
+      `${list(offerSk, 'a')} (?:je|sú) (?:určen(?:é|á|ý) )?(?:len|iba|výlučne|výhradne) pre ${sk}`,
+      `predávame (?:len|iba|výlučne|výhradne) ${sk}`,
+      'nepredávame (?:spotrebiteľom|súkromným osobám)',
+    ],
+    [
+      `${list(offerCs, 'a')} (?:je|jsou) (?:určen(?:y|a|é|o)? )?(?:jen|pouze|výhradně|výlučně) pro ${cs}`,
+      `prodáváme (?:jen|pouze|výhradně|výlučně) ${cs}`,
+      'neprodáváme (?:spotřebitelům|soukromým osobám)',
+    ],
+  ].flat()
+  const who = '(?:such as|as defined|within the meaning|for example|im sinne|gemäß|zum beispiel|napríklad|v zmysle|například|ve smyslu)'
+  return new RegExp(`^(?:${ends.join('|')})(?:,? ${who} (?<who>[^?]+)| \\((?<note>[^?]+)\\))?[.!]?$`, 'u')
 })()
-/** What makes the statement one about a part of the offer, or of the terms, in it or in the few words before it. */
-const BEFORE = 30
-const PART = /wholesale|großhandel|veľkoobchod|velkoobchod|folgende|following|b2b/u
-/** What follows and takes the claim back: "…, but also for families", or the question mark of a FAQ. */
-const TAKEN_BACK = /^[^.!?]*(?:\?|but also|as well as|sondern auch|aber auch|ale aj|ale i |ale také)/u
+/** Someone who is no business, named where the statement explains who the businesses are. */
+const ANYONE_ELSE = /consumer|individual|famil|famíli|household|privat|súkrom|soukrom|domácnos|verbraucher|haushalt|spotreb|spotřeb/u
 
-const CONSUMER = /consumer|verbraucher|spotrebiteľ|spotřebitel/u
-const WITHDRAW = /withdraw|cancel|widerruf|odstúpi|odstúpen|odstoupi|odstoupen/u
+const CONSUMER = /consumer|verbraucher|spotrebiteľ|spotřebitel|kupujúc|kupujíc/u
+const TAKE_BACK = /withdraw|cancel|return|widerruf|zurückgeb|zurücksend|odstúp|odstoup|vráti|vráten|vrátit|vrácen/u
+/** The time the law gives a consumer: "within 14 days", "binnen vierzehn Tagen", "do 14 dní". */
+const FORTNIGHT = /(?:14|fourteen|vierzehn|štrnástich|čtrnácti)[ -](?:calendar |kalendárnych |kalendářních )?(?:day|tag|täg|dn)/u
 /** "you have the right to withdraw from the contract", said to the reader. */
 const YOUR_RIGHT = /(?:you have|sie haben|máte)[^.!?]{0,80}(?:right to (?:withdraw|cancel)|recht[^.!?]{0,80}widerruf|právo[^.!?]{0,80}(?:odstúpi|odstoupi))/u
 /** Taking back a consent to cookies or a newsletter, which any site offers. */
 const CONSENT = /consent|einwilligung|cookie|newsletter|súhlas|souhlas/u
-/** The right denied: "Verbrauchern steht kein Widerrufsrecht zu". */
-const DENIED = /(?<!\p{L})(?:no|not|kein\p{L}*|nicht|nemá\p{L}*|neposkyt\p{L}*)(?!\p{L})/u
+/** The right itself denied: "Verbrauchern steht kein Widerrufsrecht zu". */
+const DENIED = /kein (?:\S+ )?widerrufsrecht|no (?:\S+ )?right (?:to|of) (?:withdraw|cancel)|nemá(?:te)? právo|not have (?:a|the) (?:\S+ )?right/u
 /** The same as a link's text: withdrawal instructions, returns. */
 const WITHDRAWAL_LINK = /widerruf|withdrawal|returns|rückgabe|odstúpen|vrátenie|odstoupen|vrácení/u
 
-const sentences = (text: string) => text.toLowerCase().split(/(?<=[.!?])\s/)
+const BLOCK =
+  'address, article, blockquote, br, caption, dd, div, dt, figcaption, footer, h1, h2, h3, h4, h5, h6, header, li, main, nav, p, section, summary, table, td, th, tr'
 
-/** Whether a text tells consumers of a right to withdraw from the contract: whoever tells it sells to them too. */
-export const speaksToConsumers = (text: string) =>
-  sentences(text).some(said => ((CONSUMER.test(said) && WITHDRAW.test(said)) || YOUR_RIGHT.test(said)) && !CONSENT.test(said) && !DENIED.test(said))
+/** The sentences a page shows, each within its own block: a heading or a menu before a sentence is no part of it. */
+async function sentences(html: string) {
+  const marked = new HTMLRewriter()
+    .on(BLOCK, {
+      element(element) {
+        element.before('¶')
+        element.after('¶')
+      },
+    })
+    .transform(new Response(html))
+  return (await visibleText(await marked.text())).split(/\s*¶\s*|(?<=[.!?])\s+(?=[\p{Lu}\d])/u).filter(Boolean)
+}
 
-/** The words that say the whole offer is for businesses only, as written; undefined when `text` has none. */
-export function businessesOnly(text: string) {
-  // lowercasing can change a text's length (İ), and the quote is cut by place
-  const lower = text.toLowerCase()
-  const source = lower.length === text.length ? text : lower
-  for (const statement of STATEMENTS) {
-    const found = statement.exec(lower)
-    if (
-      !found ||
-      PART.test(lower.slice(Math.max(0, found.index - BEFORE), found.index + found[0].length)) ||
-      TAKEN_BACK.test(lower.slice(found.index + found[0].length))
-    )
-      continue
-    return source.slice(found.index, found.index + found[0].length)
-  }
+/** Whether a page tells consumers they can withdraw from the contract or send goods back: whoever does sells to them too. */
+export const speaksToConsumers = async (html: string) =>
+  (await sentences(html)).some(sentence => {
+    const said = sentence.toLowerCase()
+    const told = (TAKE_BACK.test(said) && (CONSUMER.test(said) || FORTNIGHT.test(said))) || YOUR_RIGHT.test(said)
+    return told && !CONSENT.test(said) && !DENIED.test(said)
+  })
+
+/** The sentence of a page that says the whole offer is for businesses only; undefined when none does. */
+export async function businessesOnly(html: string) {
+  const said = (await sentences(html)).find(sentence => {
+    const statement = STATEMENTS.exec(sentence.toLowerCase())
+    return statement && !ANYONE_ELSE.test(statement.groups?.who ?? statement.groups?.note ?? '')
+  })
+  return said?.replace(/[.!]$/, '')
 }
 
 /** The most terms pages read for it. */
@@ -88,11 +115,11 @@ export async function sellsToBusinessesOnly(html: string, links: Link[], home: s
   const terms = [...new Set(links.filter(link => named(link) && !NOT_TERMS.test(link.text)).map(link => link.href))]
   if (terms.length > MAX_TERMS) return undefined
   const baseline = await baselineOf(home)
-  const texts = [await visibleText(html)]
+  const pages = [html]
   for (const page of await Promise.all(terms.map(url => readLegalPage(url, baseline)))) {
-    if (!('text' in page)) return undefined
-    texts.push(page.text)
+    if (!('html' in page)) return undefined
+    pages.push(page.html)
   }
-  if (texts.some(speaksToConsumers)) return undefined
-  return texts.map(businessesOnly).find(said => said)
+  if ((await Promise.all(pages.map(speaksToConsumers))).includes(true)) return undefined
+  return (await Promise.all(pages.map(businessesOnly))).find(said => said)
 }
