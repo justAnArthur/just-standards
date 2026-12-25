@@ -4,6 +4,7 @@ import { setEnv } from '../../env/index.ts'
 import { loopback } from 'just-standards/sdk/testing/loopback'
 import { noBudget } from '../budget.ts'
 import { scan, type ScanOptions } from '../scan.ts'
+import { placedOn } from './crawl-map.ts'
 
 /** What the site answers by path: a page's title and links, or an answer of its own. */
 type Site = Record<string, { title?: string; links?: string[] } | (() => Response)>
@@ -156,4 +157,35 @@ test('the title is the page’s own, not an icon’s, and no half character come
   expect((await scanned())!.pages[0]).not.toHaveProperty('title')
   site = { '/': page('<title>A &#xD83D; B</title>') }
   expect((await scanned())!.pages[0]!.title).toBe('A \uFFFD B')
+})
+
+test('a page that is missing with a slash and there without one is two, each with its own links', async () => {
+  listed = ['/a/', '/a', '/kid']
+  site = { '/': { links: ['/a'] }, '/a/': () => new Response('no', { status: 404 }), '/a': { links: ['/kid'] }, '/kid': {} }
+  const crawl = await scanned()
+  expect(
+    crawl!.pages
+      .filter(page => /\/a\/?$/.test(page.url))
+      .map(page => page.status)
+      .sort(),
+  ).toEqual([200, 404])
+  expect(tree(crawl)).toMatchObject({ '/a': '/', '/a/': undefined, '/kid': '/a' })
+})
+
+test('a finding names its pages as the map has them, each once', async () => {
+  listed = ['/en']
+  site = { '/': () => Response.redirect(`${base}/en/`, 302), '/en': () => Response.redirect(`${base}/en/`, 301), '/en/': { links: ['/gone'] } }
+  const { crawl, results } = await scan(`${base}/`, { budget: noBudget('none'), items: ['seo/internal-links', 'accessibility/viewport'] })
+  const of = (item: string) => results.find(result => result.item === item)!
+  expect(crawl!.pages.map(page => page.url)).toEqual([`${base}/`, `${base}/gone`])
+  expect(of('accessibility/viewport')).toMatchObject({ state: 'fail', pages: [`${base}/`] })
+  expect(of('accessibility/viewport')).not.toHaveProperty('pages_total')
+  expect(of('seo/internal-links').links).toMatchObject([{ href: `${base}/gone`, pages: [{ url: `${base}/` }], pages_total: 1 }])
+})
+
+test('the number of a finding’s pages goes down with those that were twice', () => {
+  const urls = new Map([['b', 'a']])
+  expect(placedOn({ pages: ['a', 'b', 'c'], pages_total: 30 }, urls)).toEqual({ pages: ['a', 'c'], pages_total: 29 })
+  expect(placedOn({ pages: ['a', 'b'] }, urls)).toEqual({ pages: ['a'] })
+  expect(placedOn({}, urls)).toEqual({})
 })

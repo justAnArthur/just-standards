@@ -26,7 +26,7 @@ import { jurisdictionOf, type JurisdictionFound } from './features.ts'
 import { scannable } from '../guard/index.ts'
 import { blankedAll, withBypass } from './bypass.ts'
 import { Bill, inScan, ScanRun } from './scan-run.ts'
-import { crawlMap, hostOf } from './web/index.ts'
+import { crawlMap, hostOf, placedOn } from './web/index.ts'
 
 /** The model AI-judged items run on in an anonymous scan (R6). */
 export const SCAN_MODEL = 'claude-haiku-5-5'
@@ -279,7 +279,8 @@ async function scanItemsOf(target: string, { partial, limit, packs, items, start
   await lanes(items.filter(item => item.intrusive))
 
   const read = await inScan(run, () => crawlMap(target))
-  const crawl = read && blankedAll(read)
+  const map = read && blankedAll(read)
+  const urls = new Map(map?.urlOf)
 
   // a stricter item that is met makes the looser ones it implies not applicable
   const met = new Set(results.filter(result => result.state === 'pass').map(result => result.item))
@@ -301,9 +302,9 @@ async function scanItemsOf(target: string, { partial, limit, packs, items, start
     paused: results.filter(result => result.reason === 'budget').map(result => result.item),
     unfinished,
     site_timing: run.site.timing,
-    ...(crawl ? { crawl } : {}),
+    ...(map ? { crawl: map.crawl } : {}),
     ...(jurisdiction ? { jurisdiction } : {}),
     ...(partial || options.coverage ? { coverage: true as const } : {}),
-    results,
+    results: results.map(result => placedOn(result, urls)),
   }
 }

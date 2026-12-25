@@ -16,8 +16,8 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
 
 ### Fixed
 
-- `seo/indexable` asks for a clean page as Googlebot also when another page whose path begins with its own and a colon (`/a` and `/a:b`) carries a
-  noindex: one more page in that sample, and in its count.
+- `seo/indexable` asks for a clean page as Googlebot also when another page with its path on the other host (`www`), or whose path begins with its own and
+  a colon (`/a` and `/a:b`), carries a noindex: one more page in that sample, and in its count.
 - A character reference to half a character (`&#xD83D;`) is read as U+FFFD, as browsers do, in every text a check quotes. Before, it came through as it
   was, and a database that takes only valid text (Postgres `jsonb`) refused the whole result.
 

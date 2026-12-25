@@ -62,12 +62,13 @@ from it, and `standards scan <url> --json` (row 7) outputs exactly this shape.
   - `from` is the `url` of the page in the list that links to it: the one with the fewest clicks from the home page, and of several the one that
     names it first. Absent for the home page and for a page that no page read links to. Pages that link only to one another hang on
     the first of them, which has no `from` either. A `url` is in the list once, so following `from` always ends.
-  - A page that two addresses lead to is there once, under the first (a home page that leads to `/en`, which the sitemap lists too).
+  - A page that two addresses lead to is there once, under the first (a home page that leads to `/en`, which the sitemap lists too), and so are
+    two whose addresses are the same once cut. A page that failed under one spelling and answered under another is two.
   - A page that refused the checker or failed stays in the list with its status. A home page that refuses it is a list of one.
     A page that wasn't asked for any more, after the site answered 429, isn't in it.
   - Absent when no check of the scan asked for that crawl, when the scan's time ended first, and in a joined result.
 - `pages` and `pages_total` (additive to v1, optional): on a `not_met` finding whose check says so, the pages it holds something against, by
-  the `url` they have in `crawl`, or the `final` of one there that stands for both (a page of a check's own smaller sample may not be there), those its evidence names first; at most 20.
+  the `url` they have in `crawl` (a page of a check's own smaller sample may not be there), those its evidence names first; at most 20.
   `pages_total` is there only when there are more, or alone when the pages of all findings together take over 32 KB. Both absent: the finding is
   about the whole site, or its check doesn't say yet.
 - `links` and `links_total` (additive to v1, optional): on a `not_met` `seo/internal-links`, the links that lead to no page, `{ href, status, pages:

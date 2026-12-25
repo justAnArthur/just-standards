@@ -1,5 +1,5 @@
 import { refused } from '../expect.ts'
-import { ADDRESS_MAX, type Crawl, TITLE_MAX } from '../../workspace/index.ts'
+import { ADDRESS_MAX, type Crawl, type Outcome, TITLE_MAX } from '../../workspace/index.ts'
 import { CRAWL_PAGES, crawled, keyOf, type Page, pageLinks } from './crawl.ts'
 import { select } from './html.ts'
 
@@ -27,43 +27,52 @@ export const wordsOf = (text: string, max: number) =>
 /** One key for a page by any spelling of its address, as `keyOf`, but with its query: `/?page_id=2` is another page than `/`. */
 const exactKeyOf = (url: string) => `${keyOf(url)}${new URL(url).search}`
 
-/** A page of the map, with every page of the crawl that is the same one. */
+/** A page of the map: the first of the crawl's that is this one, and all of them. */
 interface Place {
   url: string
   page: Page
+  all: Page[]
 }
 
 /**
- * The crawl's pages, each once: one that ended where an earlier one did is that page (a home page that leads to `/en`, which the sitemap lists
- * too), and so is one whose address is the same once cut. `at` finds a page by any address it has, the first one's before all others'.
+ * The crawl's pages, each once: one that ended where an earlier one did, with the same answer, is that page (a home page that leads to `/en`,
+ * which the sitemap lists too), and so is one whose address is the same once cut. `/a/` that is missing and `/a` that isn't are two.
  */
 function placesOf(pages: Page[]) {
   const places: Place[] = []
-  const at = new Map<string, Place>()
   const byUrl = new Map<string, Place>()
+  const byEnd = new Map<string, Place>()
   for (const page of pages) {
     const url = addressOf(page.url)
-    const same = byUrl.get(url) ?? at.get(exactKeyOf(page.final))
-    const place = same ?? { url, page }
-    if (!same) {
-      places.push(place)
-      byUrl.set(url, place)
-    }
-    for (const key of [exactKeyOf(page.url), exactKeyOf(page.final)]) if (!at.has(key)) at.set(key, place)
+    const end = `${page.status} ${exactKeyOf(page.final)}`
+    const place = byUrl.get(url) ?? byEnd.get(end) ?? { url, page, all: [] }
+    if (!place.all.length) places.push(place)
+    place.all.push(page)
+    byUrl.set(url, place)
+    if (!byEnd.has(end)) byEnd.set(end, place)
   }
-  return { places, at }
+  return places
+}
+
+/** What finds a place by an address on a page: as written, then by another spelling, then without the query, as the crawl asked for it. */
+function finderOf(places: Place[]) {
+  const at = new Map<string, Place>()
+  const all = places.flatMap(place => place.all.map(page => ({ place, page })))
+  const keys = [(page: Page) => new URL(page.url).href, (page: Page) => exactKeyOf(page.url), (page: Page) => exactKeyOf(page.final)]
+  for (const keyFor of keys) for (const { place, page } of all) if (!at.has(keyFor(page))) at.set(keyFor(page), place)
+  return (url: string) => at.get(url) ?? at.get(exactKeyOf(url)) ?? at.get(keyOf(url))
 }
 
 /**
  * Of each page, the one that links to it: the fewest clicks from the home page, and of several the one that names it first. That doesn't
  * depend on what the crawl happened to read first. Pages that only link to one another hang on the first of them, which hangs on none.
  */
-async function linkedFrom({ places, at }: ReturnType<typeof placesOf>, base: string) {
-  // the crawl asks for a link without its query, unless the sitemap lists it with one: a link means the page with its query first
-  const leadsTo = (url: string) => at.get(exactKeyOf(url)) ?? at.get(keyOf(url))
+async function linkedFrom(places: Place[], base: string) {
+  const find = finderOf(places)
   const links = new Map<Place, Place[]>()
   for (const place of places) {
-    const to = new Set((await pageLinks(place.page, base, { query: true })).flatMap(url => leadsTo(url) ?? []))
+    const named = await Promise.all(place.all.map(page => pageLinks(page, base, { query: true })))
+    const to = new Set(named.flat().flatMap(url => find(url) ?? []))
     to.delete(place)
     links.set(place, [...to])
   }
@@ -94,16 +103,22 @@ async function titleOf(page: Page) {
   return title && wordsOf(title.text, TITLE_MAX)
 }
 
+/** The map, and for the address of each page the crawl read, the `url` the map has it under. */
+export interface CrawlMap {
+  crawl: Crawl
+  urlOf: [address: string, url: string][]
+}
+
 /** The pages this run's shared crawl of `base` read, as the v1 result has them; undefined when none was asked for, or none ended. Asks the site nothing. */
-export async function crawlMap(base: string): Promise<Crawl | undefined> {
+export async function crawlMap(base: string): Promise<CrawlMap | undefined> {
   const pages = crawled(base)
   if (!pages) return undefined
-  const found = placesOf(pages)
-  const from = await linkedFrom(found, base)
-  return {
+  const places = placesOf(pages)
+  const from = await linkedFrom(places, base)
+  const crawl = {
     limit: CRAWL_PAGES,
     pages: await Promise.all(
-      found.places.map(async place => {
+      places.map(async place => {
         const { url, page } = place
         const final = addressOf(page.final)
         const parent = from.get(place)
@@ -119,4 +134,27 @@ export async function crawlMap(base: string): Promise<Crawl | undefined> {
       }),
     ),
   }
+  return { crawl, urlOf: places.flatMap(({ url, all }) => all.map((page): [string, string] => [addressOf(page.url), url])) }
+}
+
+/** An outcome's `pages` and `links` with each page under the `url` the map has for it, once. */
+export function placedOn<R extends Pick<Outcome, 'pages' | 'pages_total' | 'links'>>(result: R, urls: ReadonlyMap<string, string>): R {
+  const { pages, pages_total: total, links } = result
+  const urlOf = (address: string) => urls.get(address) ?? address
+  if (!pages && !links) return result
+  const { pages_total: _, ...rest } = result
+  const placed = { ...rest } as R
+  if (pages) {
+    placed.pages = [...new Set(pages.map(urlOf))]
+    // what was twice in the list was twice in the number too
+    const all = (total ?? pages.length) - (pages.length - placed.pages.length)
+    if (all > placed.pages.length) placed.pages_total = all
+  }
+  if (links)
+    placed.links = links.map(link => {
+      const on = link.pages.map(page => ({ ...page, url: urlOf(page.url) }))
+      const once = on.filter((page, n) => on.findIndex(other => other.url === page.url) === n)
+      return { ...link, pages: once, pages_total: link.pages_total - (on.length - once.length) }
+    })
+  return placed
 }
