@@ -7,6 +7,7 @@ import internalLinks, { MISSING } from './check.ts'
 afterAll(setEnv({ STANDARDS_RETRY_MS: '10' }))
 
 const links = (...hrefs: string[]) => hrefs.map(href => `<a href="${href}">x</a>`).join('')
+const originOf = ({ url }: { url: string }) => new URL(url).origin
 const redirect = (to: string) => () => new Response(null, { status: 301, headers: { location: to } })
 
 const ok = site(
@@ -59,6 +60,38 @@ test('names 404s, 500s and loops, with the page that links them; reports chains 
   expect(outcome.evidence).toContain('to improve: 1 links through a chain of redirects: /chain → /chain-2 → /a (on /)')
   expect(outcome.evidence).toContain('; not judged: 1 of 8 links answered 401, a login or a firewall: /account (on /); to improve:')
   expect(outcome.evidence).not.toContain('/jobs')
+  // the same three as data: neither what couldn't be judged nor what was only a chain
+  const home = `${originOf(broken)}/`
+  expect(outcome.links).toEqual([
+    { href: `${originOf(broken)}/missing`, status: 404, pages: [{ url: home, text: 'x' }], pages_total: 1 },
+    { href: `${originOf(broken)}/loop`, status: 301, pages: [{ url: home, text: 'x' }], pages_total: 1 },
+    { href: `${originOf(broken)}/error`, status: 500, pages: [{ url: home, text: 'x' }], pages_total: 1 },
+  ])
+  expect(outcome.links_total).toBe(3)
+})
+
+test('a dead link names every page it stands on, with its text there; one that a check passes, or fails for the whole site, has none', async () => {
+  const served = site(
+    {
+      '/': html('', '<a href="/gone#a"><img src="/x.png" alt=""></a><a href="/gone">Old\n price  list</a><a href="/a">a</a>'),
+      '/a': html('', '<a href="gone">See the prices</a>'),
+    },
+    ['/', '/a'],
+  )
+  afterAll(() => served.server.stop(true))
+  const { links } = await internalLinks(served.ctx())
+  expect(links).toEqual([
+    {
+      href: `${originOf(served)}/gone`,
+      status: 404,
+      pages: [
+        { url: `${originOf(served)}/`, text: 'Old price list' },
+        { url: `${originOf(served)}/a`, text: 'See the prices' },
+      ],
+      pages_total: 2,
+    },
+  ])
+  expect(await internalLinks(ok.ctx())).not.toHaveProperty('links')
 })
 
 test('junk: a catch-all route answering 200 for every path fails', async () => {

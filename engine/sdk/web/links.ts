@@ -5,6 +5,8 @@ import type { Outcome } from '../../core/workspace/index.ts'
 import { refusal } from './firewall.ts'
 import { anchorsOf } from './site.ts'
 
+export { type FoundLink, linksFound } from '../../core/checks/index.ts'
+
 export interface Link {
   /** absolute, without its fragment */
   href: string

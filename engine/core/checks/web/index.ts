@@ -38,6 +38,7 @@ export { isNested, jsonLdNodes, NESTED, nodesOfType, ownJsonLdNodes, normalize, 
 export type { JsonLdNode } from './text.ts'
 export type { Page } from './crawl.ts'
 export { addressOf, crawlMap, wordsOf } from './crawl-map.ts'
+export { type FoundLink, linksFound } from './found-links.ts'
 export { hidesByStyle, unseenDepth } from './hidden.ts'
 export { decode, select, streamed } from './html.ts'
 export { legalLinks as rankedLegalLinks } from './imprint.ts'

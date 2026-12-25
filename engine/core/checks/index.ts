@@ -96,6 +96,8 @@ export {
   clickConsent,
   consentButtons,
   crawl,
+  type FoundLink,
+  linksFound,
   unreadCrawlHome,
   decode,
   streamed,

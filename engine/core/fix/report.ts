@@ -128,6 +128,7 @@ export async function scanReport(summary: ScanSummary, packs: Map<string, Loaded
       evidence: result.evidence,
       ...(state === 'couldnt_measure' ? measureReason(result) : {}),
       ...(result.answer ? { answer: result.answer } : {}),
+      ...(state === 'not_met' && result.links ? { links: result.links, links_total: result.links_total } : {}),
       basis: basisOf(item),
       checked_at: result.checked_at,
       ...(state === 'not_met' ? { fix_prompt: await prompt(item.key) } : {}),

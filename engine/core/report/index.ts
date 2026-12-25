@@ -2,7 +2,7 @@
 // several scans joined into one. Nothing here runs a check or reads a file, so a host imports it wherever it runs
 // (`just-standards/report`), with or without Bun.
 import { z } from 'zod'
-import { Area, Basis, type CouldntMeasureReason, type Crawl, HomeAnswer, Interval, Severity, type SiteTiming } from 'just-standards/schema'
+import { Area, Basis, type CouldntMeasureReason, type Crawl, HomeAnswer, Interval, type LinkProblem, Severity, type SiteTiming } from 'just-standards/schema'
 
 /** The standard a result is checked against: fixed at v1 until releases. */
 const STANDARD = 'v1'
@@ -50,6 +50,12 @@ export interface Finding {
    * answered, and whether it is a refusal hosts are known to give. Additive to v1: absent on every other finding.
    */
   answer?: HomeAnswer
+  /**
+   * Only on a not met finding about links (seo/internal-links): those that lead to no page, with the pages they stand on, and how many there
+   * are in all. Additive to v1: absent on every other finding.
+   */
+  links?: LinkProblem[]
+  links_total?: number
   basis: Basis
   checked_at: string
   /** when not met: the brief to paste into a coding agent */

@@ -820,6 +820,25 @@ export const Crawl = z.strictObject({
 })
 export type Crawl = z.infer<typeof Crawl>
 
+/** How many links a finding names, how many pages of each, the most of a link's text, and what all of them together may take as JSON. */
+export const LINKS_MAX = 100
+export const LINK_PAGES_MAX = 20
+export const LINK_TEXT_MAX = 120
+export const LINKS_BYTES = 64 * 1024
+
+/** A link that doesn't lead to a page, and where it stands: the site's own text, to be shown as text. */
+export const LinkProblem = z.strictObject({
+  /** the whole address the link names, without its fragment; not where a redirect led */
+  href: z.string().max(ADDRESS_MAX),
+  /** what it came to in the end; 0: no answer; a 3xx: redirects without end */
+  status: z.number().int().nonnegative(),
+  /** the pages it stands on, by the `url` the crawl has them under, with its text there; the first ones */
+  pages: z.array(z.strictObject({ url: z.string().max(ADDRESS_MAX), text: z.string().max(LINK_TEXT_MAX) })).max(LINK_PAGES_MAX),
+  /** on how many pages it stands in all */
+  pages_total: z.number().int().positive(),
+})
+export type LinkProblem = z.infer<typeof LinkProblem>
+
 /**
  * Why a result is what it is, where its state alone doesn't say: for an `error`, why it couldn't be measured
  * (CouldntMeasureReason); `jurisdiction`, an `na` because the item's jurisdiction wasn't detected on the site.
@@ -858,6 +877,10 @@ export interface Outcome {
    * whether it is a refusal hosts are known to give (`knownRefusal`) or an error of the site's own.
    */
   answer?: HomeAnswer
+  /** On a failing check of links: those that lead to no page, the ones the evidence names first (`linksFound` holds them to their limits). */
+  links?: LinkProblem[]
+  /** How many there are, with those that `links` leaves out. */
+  links_total?: number
   /** For an item that names jurisdictions: where the site's business was detected, and from what (R3). */
   jurisdiction?: string
 }
