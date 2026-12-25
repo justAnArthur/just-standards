@@ -23,6 +23,8 @@ const RENDER_TIMEOUT_MS = 20_000
 // and a crawler that runs no script still reads that text.
 const HIDDEN = 'script, style, noscript, template, svg, iframe, head'
 const CHROME = 'header, nav, footer, aside, [role="banner"], [role="navigation"], [role="contentinfo"], dialog'
+/** A layer over the page, a consent notice above all: its heading isn't the page's own. */
+const DIALOG = 'dialog, [role="dialog"], [role="alertdialog"], [aria-modal="true"]'
 const FILLER = /\blorem ipsum\b|\bdolor sit amet\b|\bconsectetur adipiscing\b/i
 
 const words = (text: string) => text.split(/\s+/).filter(word => /[\p{L}\p{N}]/u.test(word)).length
@@ -111,7 +113,7 @@ export async function pageProblems(html: string) {
  * JSON blob never counts as text: only what the browser puts on the page does.
  */
 export async function renderedProblem(servedHtml: string, rendered: Rendered) {
-  const heading = (await textOf(rendered.html, 'h1', HIDDEN)).trim()
+  const heading = (await textOf(rendered.html, 'h1', `${HIDDEN}, ${DIALOG}`)).trim()
   if (heading && !(await textOf(servedHtml, 'h1', HIDDEN)).trim())
     return `a browser shows the h1 "${short(heading)}", which the HTML as served lacks: JavaScript draws the heading`
   // what the browser shows: its innerText, so a hidden consent panel or menu in the DOM doesn't count

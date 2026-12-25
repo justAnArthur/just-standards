@@ -76,6 +76,18 @@ describe('served against rendered', () => {
       'a browser shows the h1 "Fleet", which the HTML as served lacks: JavaScript draws the heading',
     )
   })
+  // dawn.com and rappler.com, 2026-12-25: a consent notice that a script adds has an h1 of its own
+  test('the h1 of a dialog a script adds is not the page’s heading; one the script adds to the page beside it is', async () => {
+    const headless = servedPage.replace('<h1>Fleet</h1>', '<div id="heading"></div>')
+    for (const open of ['<div role="dialog" aria-label="Consent">', '<div aria-modal="true">', '<dialog open>']) {
+      const notice = `${open}<h1>This site asks for consent to use your data</h1></${open.slice(1, 4) === 'div' ? 'div' : 'dialog'}>`
+      expect(await renderedProblem(headless, await renderedOf(headless.replace('</body>', `${notice}</body>`)))).toBeUndefined()
+      expect(await renderedProblem(headless, await renderedOf(servedPage.replace('</body>', `${notice}</body>`)))).toBe(
+        'a browser shows the h1 "Fleet", which the HTML as served lacks: JavaScript draws the heading',
+      )
+    }
+  })
+
   test('a server-rendered page with no h1 at all is no finding here (seo/one-h1 judges headings)', async () => {
     const page = `<html><body><main><h2>Fleet</h2><p>${words(130, 'intro')}</p></main></body></html>`
     expect((await pageProblems(page)).problems).toEqual([])
