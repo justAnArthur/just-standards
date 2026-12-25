@@ -72,14 +72,38 @@ test('another round fits as long as half of the first one does in the worker’s
 
 test('a review that none came before is taken to cost at least what one starts with', () => {
   const at = (reviewUsd: number) => {
-    const { budget } = run(1, 'fix', { reviewUsd })
+    const { record, budget } = run(1, 'fix', { reviewUsd })
+    record.review_cost_usd = 0.2
     budget.worked(0.03)
-    budget.reviewed({ cost_usd: 0.2 })
-    budget.worked(0.06)
     return budget.another()
   }
   expect(at(0.19)).toBe('fits')
   expect(at(0.21)).toBe('too_big')
+})
+
+test('a round that ended at a failing check still expects a review like the last there was', () => {
+  const { budget } = run(10)
+  budget.worked(1)
+  budget.reviewed({ cost_usd: 2.2 })
+  budget.worked(1.5)
+  expect(budget.another()).toBe('too_big')
+})
+
+test('checks that somebody else pays are held at the judges’ part until they say what they cost', async () => {
+  const kept: (number | undefined)[] = []
+  const record = {} as RunRecord
+  const budget = runBudget(record, 10, 'fix', { beforeUsd: 0.5, keep: async () => void kept.push(record.uncounted_usd) })
+  expect(await budget.outside.begins()).toBe(1)
+  expect(kept).toEqual([1])
+  await budget.outside.cost(0.3)
+  expect(record).toMatchObject({ uncounted_usd: undefined, check_cost_usd: 0.8 })
+  expect(await budget.outside.begins()).toBeCloseTo(0.7, 10)
+  // more than was given is written down as it is, and there is nothing for another
+  await budget.outside.cost(50)
+  expect(record.check_cost_usd).toBeCloseTo(50.8, 10)
+  expect(await budget.outside.begins()).toBe(0)
+  expect(budget.reviewLeft()).toBe(0)
+  expect(budget.another()).toBe('too_big')
 })
 
 test('the part for the reviews is the worker’s to say', () => {

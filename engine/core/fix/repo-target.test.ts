@@ -90,7 +90,7 @@ beforeAll(async () => {
   )
   await write(
     'workers.yml',
-    '- { id: w, runtime: claude-code, model: haiku }\n- { id: thrifty, runtime: claude-code, model: haiku, max_cost_usd: 0.3 }\n- { id: capped, runtime: claude-code, model: haiku, max_cost_usd: 0.2 }\n' +
+    '- { id: w, runtime: claude-code, model: haiku }\n- { id: careful, runtime: claude-code, model: haiku, review: { share: 0.7 } }\n- { id: thrifty, runtime: claude-code, model: haiku, max_cost_usd: 0.3 }\n- { id: capped, runtime: claude-code, model: haiku, max_cost_usd: 0.2 }\n' +
       [0.19, 0.39, 0.4, 0.99, 1, 1.99, 2]
         .map(usd => `- { id: at-${String(usd).replace('.', '-')}, runtime: claude-code, model: haiku, max_cost_usd: ${usd} }\n`)
         .join(''),
@@ -1019,3 +1019,14 @@ test('a send-back that Claude Code never takes up ends the run, with its reason'
   expect(run).toMatchObject({ state: 'failed', error: 'Claude Code never took up the message that sent its worker back' })
   expect(run.uncounted_usd).toBeGreaterThan(5)
 }, 20_000)
+
+test('a review asked for again has the worker’s own part for reviews, and sees what the change’s attributes call binary', async () => {
+  const lines: { argv?: string[]; prompt?: string }[] = []
+  const { run } = await fixing(['kit/ignores'], { ...FIXES, FAKE_FIX_FIRST: '1', FAKE_ATTRIBUTES: '1' }, undefined, { worker: 'careful' })
+  const again = await reviewRun(await loadWorkspace(join(dir, 'ws')), run.id, {
+    emit: event => event.type === 'reviewer' && lines.push(JSON.parse(event.line)),
+  })
+  expect(again.outcome).toBe('accepted')
+  expect(limitOf(lines[0]!.argv!)).toBe(7)
+  expect(lines[0]!.prompt).toContain('+node_modules/')
+}, 30_000)

@@ -182,7 +182,7 @@ const USAGE = `standards <command> [options]
   github status                      who gh is signed in as
   github login                       sign gh in through the browser
   review <run>                       the independent review of a run's diff, again (its worktree must still exist); NDJSON
-  review <business> <asset> <item…>  the same of any commits in the asset's checkout; exits 2 without a verdict
+  review <business> <asset> <item…>  the same of any commits in the asset's checkout; exits 2 without a verdict, 1 when it can't start
         --base <commit>  --head <commit>  --worker <id>  --max-usd <usd>
         --evidence <file>  JSON, by item: what its check said of the change
   mcp --run <id> [--role reviewer]   the MCP server of a run (stdio): finish, context and propose for its worker, review for its reviewer
@@ -578,7 +578,7 @@ async function main() {
   if (command === 'pr') return pr(ws, rest)
   if (command === 'review') {
     if (rest.length > 1) return reviewOfCommit(ws, rest)
-    if (!rest[0]) throw new RunError(REVIEW_USAGE)
+    if (!rest[0] || flags.base || flags.head || flags.evidence || flags['max-usd']) throw new RunError(REVIEW_USAGE)
     return line(await reviewRun(ws, rest[0], { worker: flags.worker, emit: line }))
   }
   if (command === 'worker') return worker(ws, rest)
@@ -605,10 +605,16 @@ function evidenceOf(said: unknown): Record<string, string> {
 async function reviewOfCommit(ws: Workspace, [businessId, assetId, ...items]: string[]): Promise<never> {
   const { base, head, worker } = flags
   const max_usd = Number(flags['max-usd'])
-  if (!businessId || !assetId || !items.length || !worker || !COMMIT.test(base ?? '') || !COMMIT.test(head ?? '') || !(max_usd > 0))
+  if (!businessId || !assetId || !items.length || !worker || !COMMIT.test(base ?? '') || !COMMIT.test(head ?? '') || !(max_usd > 0 && Number.isFinite(max_usd)))
     throw new RunError(REVIEW_USAGE)
   const [business] = pick(ws, [businessId])
-  const evidence = flags.evidence ? evidenceOf(await Bun.file(flags.evidence).json()) : undefined
+  const evidence = flags.evidence
+    ? evidenceOf(
+        await Bun.file(flags.evidence)
+          .json()
+          .catch(() => undefined),
+      )
+    : undefined
   const review = await reviewCommit(ws, business!, assetId, items, { worker, base: base!, head: head!, max_usd, evidence, signal: stopSignal(), emit: line })
   line({ type: 'review', review })
   process.exit(review.verdict === 'error' ? 2 : 0)

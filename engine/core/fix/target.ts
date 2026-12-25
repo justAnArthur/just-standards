@@ -18,6 +18,8 @@ export interface FixTarget {
   deliver(record: RunRecord, round: Round): Promise<Delivered>
   /** Whether what the worker said at the end shows that it was done, though its limit ended it. */
   finished(finish: Finish | undefined): boolean
+  /** The commit that a review would read now: the one that was delivered. */
+  delivered(record: RunRecord): Promise<string>
   /** The independent verdict on a change that passed its checks. */
   review(record: RunRecord, options: ReviewOptions): Promise<Review>
   /** The message that sends the worker back: items still failing, or the reviewer's reject. */
@@ -47,6 +49,8 @@ export interface Round {
   check: boolean
   /** What the AI judges of its checks keep to. */
   judges: AiBudget
+  /** For checks that somebody else makes and pays: `begins` says the most they may cost, and holds it until `cost` says what they did. */
+  outside: { begins(): Promise<number>; cost(usd: number): Promise<void> }
   signal?: AbortSignal
 }
 

@@ -8,7 +8,7 @@ import { dirname, join, resolve } from 'node:path'
 import type { Cell } from '../checks/index.ts'
 import { judgeBin } from '../judge/index.ts'
 import { hostEnv, ownBun, withoutTokens } from '../env/index.ts'
-import { reviewableDiff, run } from '../shell/index.ts'
+import { openDiff, run } from '../shell/index.ts'
 import { expandHome, type Review, type RunRecord, type Worker, type Workspace } from '../workspace/index.ts'
 import { ReviewInput, reviewFile, toolName } from './mcp.ts'
 import { shown } from './shown.ts'
@@ -140,7 +140,7 @@ export async function reviewChange(ws: Workspace, { id, base: from, head, checke
   if (pushed && /^[0-9a-f]{40}$/.test(pushed) && pushed !== head)
     return failed(`the worktree's HEAD ${head.slice(0, 7)} isn't the PR's head ${pushed.slice(0, 7)}: push first`)
   // lockfiles are long and say little: left out so the cut never hides the code
-  const diff = await reviewableDiff(`${from}...${head}`, worktree)
+  const diff = await openDiff(`${from}...${head}`, worktree)
   if (!diff.ok) return failed('git diff', diff.stderr)
   if (!diff.stdout.trim()) return failed('the run changed nothing')
   const claude = await judgeBin()

@@ -16,7 +16,7 @@
 // says none), or at its --max-budget-usd when that is less; with `cost=over` that limit ends it. `log=<file>` in the prompt
 // gets a line for each call: a judge gets none of the variables above. FAKE_REVIEW_HANGS=1 never ends a review.
 // FAKE_LATE_COST and FAKE_LAST_COST are the session's cost after a turn the worker takes by itself: before it takes up the first
-// send-back, and once its stdin is closed. FAKE_LAST_TURN_DIES=1 begins such a turn there and dies in it. FAKE_DEAF_TO=1 never repeats a send-back.
+// send-back, and once its stdin is closed. FAKE_LAST_TURN_DIES=1 begins such a turn there and dies in it. FAKE_ATTRIBUTES=1 has its fix call every file binary. FAKE_DEAF_TO=1 never repeats a send-back.
 // FAKE_OWN_TURN=1 begins a turn by itself once a review has begun (the file FAKE_REVIEW_COUNT is there); `commit` commits in it.
 import { appendFileSync } from 'node:fs'
 import { lines } from '../../shell/index.ts'
@@ -63,6 +63,7 @@ const overBudget = { type: 'result', subtype: 'error_max_budget_usd', is_error: 
 async function fixTurn(turn: number) {
   if (!process.env.FAKE_FIX) return
   await Bun.write(process.env.FAKE_FIX, `.env*\nnode_modules/\ndist/\n${'# again\n'.repeat(turn)}`)
+  if (process.env.FAKE_ATTRIBUTES) await Bun.write('.gitattributes', '* -diff\n')
   if (!process.env.FAKE_COMMIT) return
   Bun.spawnSync(['git', 'add', '-A'])
   Bun.spawnSync(['git', '-c', 'user.name=fake', '-c', 'user.email=fake@example.com', 'commit', '-qm', `fix: turn ${turn}`])
@@ -152,6 +153,7 @@ if (process.env.FAKE_CONTEXT) {
   })
 }
 if (process.env.FAKE_PROPOSE) {
+  if (process.env.FAKE_FIX_FIRST) await fixTurn(1)
   const proposal = {
     problem: 'Media need a bucket',
     evidence: 'no adapter',

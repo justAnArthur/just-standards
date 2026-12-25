@@ -101,7 +101,7 @@ const deliveredAs = (preview?: Preview): Delivered =>
 
 /** The asset's folder in its repo, `''` for the root: its path may name an app of a monorepo. */
 const appDirOf = async (checkout: string) => (await revParse('--show-prefix', checkout)).replace(/\/$/, '')
-const topOf = (checkout: string) => revParse('--show-toplevel', checkout)
+export const topOf = (checkout: string) => revParse('--show-toplevel', checkout)
 
 async function revParse(what: string, checkout: string) {
   const said = await run(['git', 'rev-parse', what], checkout)
@@ -155,6 +155,8 @@ export function repoTarget(ws: Workspace, asset: RepoAsset): FixTarget {
     },
 
     finished: finish => !!finish?.pr_url,
+
+    delivered: ({ worktree }) => revParse('HEAD', worktree),
 
     review: (record, options) => review(ws, record, options),
 

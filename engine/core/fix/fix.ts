@@ -13,6 +13,7 @@ import { fixPrompt } from './prompt.ts'
 import { readRecord, recordWriter, runsDir, writeRecord } from './runs.ts'
 import { shown } from './shown.ts'
 import { type Delivered, stillFails } from './target.ts'
+import { topOf } from './repo.ts'
 import { targetOf } from './targetOf.ts'
 import { signIn } from './signIn.ts'
 import { type HandOver, partInput } from './handOver.ts'
@@ -557,7 +558,7 @@ async function runFix(ws: Workspace, business: Business, assetId: string, keys: 
     const finished = await readFinish()
     // A proposal instead of code: asked for (fix: propose), or the worker found another layer owns the fix.
     const proposal = await readProposal()
-    const told = { finish: finished, said: result.result ?? '', proposed: !!proposal, judges: budget.judges, signal: options.signal }
+    const told = { finish: finished, said: result.result ?? '', proposed: !!proposal, judges: budget.judges, outside: budget.outside, signal: options.signal }
     // its limit ended it after it had said that it was finished, or had proposed: it had done what it had to
     const complete = result.subtype === OVER_BUDGET && (!!proposal || (mode === 'fix' && target.finished(finished)))
     if (result.subtype === OVER_BUDGET && !complete) {
@@ -607,7 +608,7 @@ async function runFix(ws: Workspace, business: Business, assetId: string, keys: 
     // Nothing was checked, or not everything could be yet: not every check passed, so no review yet.
     if (delivered.state === 'waiting') break
     // A worker that answered a reject without a new commit is rejected again: a person decides.
-    const head = (await run(['git', 'rev-parse', 'HEAD'], worktree)).stdout.trim()
+    const head = await target.delivered(record)
     if (attempt > 0 && record.reviews?.at(-1)?.sha === head) {
       record.proposal = await proposalFromRejects(ws, record, target.kept(record))
       record.outcome = 'proposal'
@@ -787,7 +788,10 @@ export async function reviewCommit(
   const cells = cellsOf(business, ws, { anyStack: true }).filter(cell => cell.asset.id === assetId && items.includes(cell.item.key))
   const stray = items.find(key => !cells.some(cell => cell.item.key === key))
   if (stray) throw new RunError(`${stray} does not apply to ${business.id}/${assetId}`)
-  const checkout = expandHome(asset.path)
+  const elsewhere = Object.keys(evidence).find(key => !items.includes(resolveKey(ws, key)))
+  if (elsewhere) throw new RunError(`evidence for ${elsewhere}, which isn't reviewed`)
+  // the whole repo, also where the asset is an app in a folder of it
+  const checkout = await topOf(expandHome(asset.path))
   const said = Object.fromEntries(
     await Promise.all(Object.entries(evidence).map(async ([key, text]) => [resolveKey(ws, key), await shown(ws, text.replace(/\s+/g, ' '), 1000)])),
   )

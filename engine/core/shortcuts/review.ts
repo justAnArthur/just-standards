@@ -12,7 +12,7 @@
 import { tmpdir } from 'node:os'
 import { remoteEnv } from '../env/index.ts'
 import { judgeBin, runJudge, type JudgeOptions } from '../judge/index.ts'
-import { changedPaths, ghBin, reviewableDiff, run, RunError, untrustedGit } from '../shell/index.ts'
+import { changedPaths, ghBin, INERT, reviewableDiff, run, RunError, untrustedGit } from '../shell/index.ts'
 import { baseFiles, repoContext } from './context.ts'
 import { type DiffFile, locate, namedBy, parseDiff, quotedIn, squash, withoutGenerated } from './diff.ts'
 import {
@@ -368,13 +368,7 @@ async function reviewed(repo: string, number: number, options: ReviewOptions, si
   }
 }
 
-/**
- * What a binary file is by its name when there is nothing in it to review: pictures, fonts, sound, film, documents and
- * archives. One NUL byte makes git call any file binary, so any other name, a source file's or none we know, blocks until
- * a person has looked.
- */
-const INERT =
-  /\.(png|jpe?g|gif|webp|avif|heic|ico|icns|bmp|tiff?|psd|woff2?|ttf|otf|eot|mp[34]|m4[av]|mov|webm|og[gv]|wav|flac|pdf|docx?|xlsx?|pptx?|zip|gz|tgz|br|7z)$/i
+/** Any binary file but an inert one, a source file's or one of a name we don't know, blocks until a person has looked. */
 export const blocksUnread = (file: Unread) => file.why === 'unreadable'
 
 /** The pull request as the judges get it, and its files as their quotes are held to: all git can show, the generated ones too. */

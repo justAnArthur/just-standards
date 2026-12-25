@@ -1,6 +1,6 @@
 // A fix run's target whose change somebody else takes: a bundle of its commits goes out, and what was said of them comes in as lines. It
 // starts no gh, pushes nothing and reviews nothing: whoever takes the change does, away from where the worker and the repo's code ran.
-import { mkdir } from 'node:fs/promises'
+import { chmod, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { z } from 'zod'
 import { managerOf } from '../checks/index.ts'
@@ -15,13 +15,16 @@ import type { FixTarget } from './target.ts'
 
 /** What goes out. */
 export type HandOver =
-  /** The commits from `base` to `sha`, whole, in the file `bundle` as its one ref (HANDED). With `check` false nobody is waited for: the worker's limit ended it. */
-  | { type: 'change'; round: number; base: string; sha: string; bundle: string; check: boolean; summary?: string; missing?: string[] }
+  /**
+   * The commits from `base` to `sha`, whole, in the file `bundle` as its one ref (HANDED). With `check` false nobody is waited for: the worker's limit ended it. Its
+   * checks may cost `max_usd`. Whoever takes it compares the commit it finds in the file with `sha`: what the worker runs can write there too.
+   */
+  | { type: 'change'; round: number; base: string; sha: string; bundle: string; check: boolean; max_usd: number; summary?: string; missing?: string[] }
   /** The change passed its checks: what does a reviewer say, for at most so much? */
   | { type: 'review_wanted'; attempt: number; sha: string; max_usd: number }
 
-/** What a bundle calls the commit it hands over: not the branch, which the worker may move on meanwhile. */
-export const HANDED = 'refs/standards/change'
+/** What a bundle calls the commit it hands over: not the branch, which the worker may move on meanwhile. Each worktree has its own. */
+export const HANDED = 'refs/worktree/change'
 
 /** The longest text from outside that is taken over. */
 const MAX_TEXT = 1000
@@ -43,7 +46,10 @@ const Checked = z.strictObject({
   ),
   /** Items that can't be checked before the change is live. */
   skipped: z.array(z.string()).default([]),
-  url: z.url().optional(),
+  url: z
+    .url({ protocol: /^https?$/ })
+    .max(500)
+    .optional(),
   note: z.string().optional(),
 })
 const Reviewed = z.strictObject({
@@ -163,20 +169,24 @@ export function handOverTarget(ws: Workspace, asset: RepoAsset, { folder, emit, 
     // it says itself that it is done: there is no pull request to show for it
     finished: finish => !!finish,
 
-    async deliver(record, { finish, proposed, check, judges, signal }) {
+    async deliver(record, { finish, proposed, check, outside, signal }) {
       if (proposed) return { state: 'nothing' }
       const base = record.base_sha!
       const sha = await headOf(record.worktree)
       if (sha === base) return { state: 'nothing' }
       const bundle = join(folder, `${++round}.bundle`)
-      await mkdir(folder, { recursive: true })
+      await mkdir(folder, { recursive: true, mode: 0o700 })
       // by a ref of its own: the branch can move between two of these steps
-      const named = await run(['git', 'update-ref', HANDED, sha], record.worktree)
+      const named = await run(['git', 'update-ref', '--no-deref', HANDED, sha], record.worktree)
       if (!named.ok) throw new RunError(`git update-ref: ${named.stderr}`)
       const made = await run(['git', 'bundle', 'create', '--quiet', bundle, `${base}..${HANDED}`], record.worktree, signal)
       if (!made.ok) throw new RunError(`git bundle create: ${made.stderr}`)
+      const heads = await run(['git', 'bundle', 'list-heads', bundle], record.worktree)
+      if (heads.stdout.trim() !== `${sha} ${HANDED}`) throw new RunError(`the bundle doesn't hold ${sha}: something moved it while it was written`)
+      await chmod(bundle, 0o600)
       handed = sha
-      emit({ type: 'change', round, base, sha, bundle, check, summary: finish?.summary, missing: finish?.missing })
+      const max_usd = check ? await outside.begins() : 0
+      emit({ type: 'change', round, base, sha, bundle, check, max_usd, summary: finish?.summary, missing: finish?.missing })
       if (!check) return { state: 'nothing' }
 
       const answer = await answerTo('checked', sha, signal)
@@ -184,8 +194,8 @@ export function handOverTarget(ws: Workspace, asset: RepoAsset, { folder, emit, 
       const unsaid = record.items.filter(item => !answer.skipped.includes(item) && !answer.results.some(result => result.item === item))
       if (unsaid.length) throw new RunError(`nothing was said of ${unsaid.join(', ')} at ${sha}`)
       const cells = new Map(cellsOfRun(ws, record).map(cell => [cell.item.key, cell]))
-      const strange = answer.results.find(({ item }) => !cells.has(item))
-      if (strange) throw new RunError(`${strange.item} is none of this run's items`)
+      const strange = [...answer.results.map(({ item }) => item), ...answer.skipped].find(item => !cells.has(item))
+      if (strange !== undefined) throw new RunError(`${await taken(strange, 100)} is none of this run's items`)
       const checked_at = new Date().toISOString()
       const preview: Preview = {
         sha,
@@ -205,10 +215,11 @@ export function handOverTarget(ws: Workspace, asset: RepoAsset, { folder, emit, 
           })),
         ),
       }
-      // its judges are paid from the same maximum
-      await judges.spend(answer.results.reduce((sum, { cost_usd = 0, uncounted_usd = 0 }) => sum + cost_usd + uncounted_usd, 0))
+      await outside.cost(answer.results.reduce((sum, { cost_usd = 0, uncounted_usd = 0 }) => sum + cost_usd + uncounted_usd, 0))
       return { state: preview.results.length ? 'checked' : 'waiting', preview }
     },
+
+    delivered: async () => handed!,
 
     async review(_record, { attempt, max_usd, signal }): Promise<Review> {
       const sha = handed!

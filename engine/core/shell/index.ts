@@ -240,9 +240,43 @@ const PLAIN_DIFF = [
   '--no-relative',
 ]
 
-/** `git diff <range>` of a folder without its lockfiles, so a size cut never hides the code behind them. */
+/**
+ * What a binary file is by its name when there is nothing in it to review: pictures, fonts, sound, film, documents and archives. One NUL
+ * byte, or a line in a `.gitattributes`, makes git call any file binary.
+ */
+export const INERT =
+  /\.(png|jpe?g|gif|webp|avif|heic|ico|icns|bmp|tiff?|psd|woff2?|ttf|otf|eot|mp[34]|m4[av]|mov|webm|og[gv]|wav|flac|pdf|docx?|xlsx?|pptx?|zip|gz|tgz|br|7z)$/i
+
+/**
+ * A diff made with `--text`, with the inert files that aren't text taken out again, in git's own words. Not left to git, which goes by the
+ * `.gitattributes` of the change itself.
+ */
+function withoutInert(diff: string): string {
+  if (!diff.includes('\0')) return diff
+  return diff
+    .split(/^(?=diff --git )/m)
+    .map(section => {
+      if (!section.includes('\0')) return section
+      const [from, to] = [section.match(/^--- (.*)$/m)?.[1], section.match(/^\+\+\+ (.*)$/m)?.[1]]
+      const path = (to === '/dev/null' ? from : to)?.replace(/[\t"]+$/, '') ?? ''
+      if (!from || !to || !INERT.test(path)) return section.replaceAll('\0', '\uFFFD')
+      return `${section.slice(0, section.search(/^--- /m))}Binary files ${from} and ${to} differ\n`
+    })
+    .join('')
+}
+
+/**
+ * `git diff <range>` of a folder without its lockfiles, so a size cut never hides the code behind them. What git calls binary is only named:
+ * who reads this has to say what it left out.
+ */
 export const reviewableDiff = (range: string, cwd: string, signal?: AbortSignal) =>
   untrustedGit(['diff', ...PLAIN_DIFF, '--end-of-options', range, '--', ...withoutLockfiles], { cwd, signal })
+
+/** The same for a reviewer who sees nothing else: whatever the change calls binary is shown, unless it is inert by its name. */
+export async function openDiff(range: string, cwd: string, signal?: AbortSignal) {
+  const diff = await untrustedGit(['diff', ...PLAIN_DIFF, '--text', '--end-of-options', range, '--', ...withoutLockfiles], { cwd, signal })
+  return { ...diff, stdout: withoutInert(diff.stdout) }
+}
 
 /** What `git diff <range>` changes, by path as git stores it: every file `reviewableDiff` covers, and the lockfiles it leaves out. */
 export async function changedPaths(range: string, cwd: string, signal?: AbortSignal) {

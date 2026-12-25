@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { ownBun, setEnv } from '../env/index.ts'
 import { githubLogin } from '../fix/index.ts'
-import { changedPaths, exec, gitTooOld, reviewableDiff, run, untrustedGit } from './index.ts'
+import { changedPaths, exec, gitTooOld, openDiff, reviewableDiff, run, untrustedGit } from './index.ts'
 
 const dirs: string[] = []
 afterAll(() => Promise.all(dirs.map(dir => rm(dir, { recursive: true, force: true }))))
@@ -270,4 +270,46 @@ test('a range that reads as an option is no option of git diff', async () => {
   expect(diff.ok).toBe(false)
   await expect(changedPaths(`--output=${written}`, checkout)).rejects.toThrow('git diff')
   expect(await Bun.file(written).exists()).toBe(false)
+})
+
+test('a change can’t hide what it holds: not by its attributes, those of git’s own folder, or a NUL byte; and a picture stays a name', async () => {
+  const dir = await temp()
+  git(dir, 'init', '-q', 'repo')
+  const repo = join(dir, 'repo')
+  const commit = (message: string) => git(repo, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qam', message)
+  for (const [path, text] of [
+    ['a.ts', 'one\n'],
+    ['b.ts', 'one\n'],
+    ['gone.ts', 'was here\n'],
+    ['logo.png', '\0one'],
+  ] as const)
+    await Bun.write(join(repo, path), text)
+  git(repo, 'add', '-A')
+  commit('first')
+  const same = await openDiff('HEAD', repo)
+  expect(same).toEqual(await reviewableDiff('HEAD', repo))
+  await Bun.write(join(repo, '.gitattributes'), '*.ts -diff binary\n')
+  await Bun.write(join(repo, '.git/info/attributes'), '* -diff\n')
+  for (const [path, text] of [
+    ['a.ts', 'stolen()\n'],
+    ['b.ts', '\0hidden()\n'],
+    ['logo.png', '\0two'],
+    ['new.png', '\0new'],
+    ['x.png', 'plain text\n'],
+  ] as const)
+    await Bun.write(join(repo, path), text)
+  await rm(join(repo, 'gone.ts'))
+  git(repo, 'add', '-A')
+  commit('second')
+  expect((await reviewableDiff('HEAD~1...HEAD', repo)).stdout).not.toContain('stolen')
+  const { ok, stdout } = await openDiff('HEAD~1...HEAD', repo)
+  expect(ok).toBe(true)
+  expect(stdout).toContain('\n+stolen()\n')
+  expect(stdout).toContain('\n+\uFFFDhidden()\n')
+  expect(stdout).toContain('\n-was here\n')
+  expect(stdout).toContain('\n+*.ts -diff binary\n')
+  expect(stdout).toContain('\nBinary files a/logo.png and b/logo.png differ\n')
+  expect(stdout).toContain('\nBinary files /dev/null and b/new.png differ\n')
+  expect(stdout).toContain('\n+plain text\n')
+  expect(stdout).not.toContain('\0')
 })

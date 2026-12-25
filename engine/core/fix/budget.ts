@@ -63,6 +63,8 @@ export function runBudget(
   let workerUnsaid = false
   /** What the review under way may cost. */
   let reviewDue = 0
+  /** What checks may cost that somebody else makes, until they say what they did. */
+  let outsideDue = 0
   /** What others never accounted for: it takes from the reviews' part. */
   let otherUnsaid = 0
   /** The judges' calls under way or waiting for their turn, each with what it holds. */
@@ -70,7 +72,7 @@ export function runBudget(
   const uncounted = () => {
     const judging = [...open.values()].reduce((sum, usd) => sum + usd, 0)
     const working = workerDue ? Math.max(0, workerUsd - (record.cost_usd ?? 0)) : 0
-    record.uncounted_usd = working + reviewDue + otherUnsaid + judging || undefined
+    record.uncounted_usd = working + reviewDue + outsideDue + otherUnsaid + judging || undefined
   }
   const reviewLeft = () => {
     // less what the worker went over by, if it did
@@ -142,6 +144,21 @@ export function runBudget(
       },
     } satisfies AiBudget as AiBudget,
     reviewLeft,
+    /** Checks that somebody else makes and pays, out of the judges' part (`Round.outside`). One that never says what it cost counts with all it might. */
+    outside: {
+      async begins() {
+        outsideDue = Math.max(0, Math.min(part - ((record.check_cost_usd ?? 0) - beforeUsd), reviewLeft()))
+        uncounted()
+        await keep()
+        return outsideDue
+      },
+      async cost(usd: number) {
+        outsideDue = 0
+        judged(usd)
+        await judges.spend(usd)
+        uncounted()
+      },
+    },
     /** A turn of the worker begins, asked for or not. */
     turnBegins() {
       workerDue = true
@@ -188,7 +205,6 @@ export function runBudget(
         return
       }
       judgedBefore = record.check_cost_usd ?? 0
-      lastReview = undefined
       record.spent = [...(record.spent ?? []), said === false ? {} : { worker_usd: said - before }]
     },
     reviewed({ cost_usd, uncounted_usd = 0 }: Pick<Review, 'cost_usd' | 'uncounted_usd'>) {

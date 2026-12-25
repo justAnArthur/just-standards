@@ -119,7 +119,7 @@ A **Worker** fixing failing **Cells** of one **Asset** in its own worktree, endi
 _Avoid_: job, task, fix
 
 **Fix target**:
-What a **Fix run** changes, as the engine handles it: where its files come from, how its change is delivered and what is left at the end. Today an **Asset**'s repo. In the code only; it never means the asset itself.
+What a **Fix run** changes, as the engine handles it: where its files come from, how its change is delivered and what is left at the end. An **Asset**'s repo, with a pull request, or with the change handed over to whoever started the run (`--hand-over`). In the code only; it never means the asset itself.
 _Avoid_: target (for an **Asset**), destination
 
 **Review**:
