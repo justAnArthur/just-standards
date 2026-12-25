@@ -820,6 +820,100 @@ export const Crawl = z.strictObject({
 })
 export type Crawl = z.infer<typeof Crawl>
 
+/** What a journey is after. */
+export const JourneyTask = z.enum(['booking', 'price', 'contact'])
+export type JourneyTask = z.infer<typeof JourneyTask>
+
+const journeyCount = z.number().int().nonnegative()
+const journeyStep = z.number().int().positive()
+
+export const JourneyStepOutcome = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('worked') }),
+  z.strictObject({ kind: z.literal('error'), status: journeyCount }),
+  /** ours, not the site's: drawn neutral */
+  z.strictObject({ kind: z.literal('refused'), by: z.enum(['fence', 'guard', 'network']), rule: z.string().regex(/^[a-z-]+$/) }),
+  z.strictObject({ kind: z.literal('dead-end') }),
+])
+export type JourneyStepOutcome = z.infer<typeof JourneyStepOutcome>
+
+/** A picture of the viewport after a step, and how far down the page it is. */
+export const JourneyShot = z.strictObject({ path: z.string().max(ADDRESS_MAX), scroll: z.strictObject({ y: z.number(), height: z.number() }) })
+export type JourneyShot = z.infer<typeof JourneyShot>
+
+/** The element acted on, in CSS pixels of the viewport of the picture named. */
+export const JourneyTarget = z.strictObject({
+  role: z.string().max(TITLE_MAX),
+  name: z.string().max(TITLE_MAX),
+  box: z.strictObject({ x: z.number().nonnegative(), y: z.number().nonnegative(), w: z.number().positive(), h: z.number().positive() }),
+  shot: z.string().max(ADDRESS_MAX),
+})
+
+export const JOURNEY_QUOTE_MAX = 200
+
+const proofAt = { run: z.union([z.literal(1), z.literal(2)]), step: journeyStep }
+const address = z.string().max(ADDRESS_MAX)
+const control = z.string().max(TITLE_MAX)
+
+const quoteProof = z.strictObject({ kind: z.literal('quote'), url: address, text: z.string().max(JOURNEY_QUOTE_MAX), ...proofAt })
+const stoppedProofs = [
+  z.strictObject({ kind: z.literal('covered'), url: address, control, asks_data: z.literal(true).optional(), ...proofAt }),
+  z.strictObject({ kind: z.literal('status'), url: address, status: journeyCount, ...proofAt }),
+  z.strictObject({ kind: z.literal('unchanged'), url: address, control, ...proofAt }),
+] as const
+
+/** What the program itself confirmed: the model's word alone is never one. */
+export const JourneyProof = z.discriminatedUnion('kind', [quoteProof, ...stoppedProofs])
+export type JourneyProof = z.infer<typeof JourneyProof>
+
+export const JourneyRun = z.strictObject({
+  outcome: z.enum(['reached', 'not_reachable', 'not_measured', 'our_fault']),
+  ms: journeyCount,
+  quote_refused: z.enum(['short', 'not_on_page', 'repeats_goal']).optional(),
+  steps: z.array(
+    z.strictObject({
+      n: journeyStep,
+      from: journeyStep.nullable(),
+      kind: z.enum(['open', 'click', 'search', 'read', 'stop']),
+      via: z.enum(['link', 'typed', 'back', 'redirect']).optional(),
+      url: address,
+      status: journeyCount.optional(),
+      title: z.string().max(TITLE_MAX),
+      outcome: JourneyStepOutcome,
+      shot: JourneyShot,
+      target: JourneyTarget.optional(),
+    }),
+  ),
+})
+export type JourneyRun = z.infer<typeof JourneyRun>
+
+const walked = {
+  runs: z.array(JourneyRun).max(2),
+  cost_usd: z.number().nonnegative().optional(),
+  uncounted_usd: z.number().nonnegative().optional(),
+}
+
+/**
+ * A walk through the site toward one task, on the v1 result: a finding only where both runs ended alike and the program confirmed
+ * the proof, never in the score. All text is the site's, to be shown as text. Strict, as the v1 result is.
+ */
+export const Journey = z.discriminatedUnion('state', [
+  z.strictObject({ state: z.literal('reached'), task: JourneyTask, proof: quoteProof, ...walked }),
+  z.strictObject({ state: z.literal('stopped'), task: JourneyTask, proof: z.discriminatedUnion('kind', stoppedProofs), ...walked }),
+  z.strictObject({
+    state: z.literal('unclear'),
+    task: JourneyTask,
+    reason: z.enum(['runs_differ', 'no_proof', 'request_refused', 'refused', 'page_moves', 'time', 'budget', 'robots', 'error']),
+    ...walked,
+  }),
+  z.strictObject({
+    state: z.literal('not_walked'),
+    task: JourneyTask.optional(),
+    reason: z.enum(['no_task', 'no_crawl', 'budget', 'prerequisite', 'time', 'refused', 'unavailable', 'error']),
+    ...walked,
+  }),
+])
+export type Journey = z.infer<typeof Journey>
+
 /** How many pages a finding names, and what those of all findings together may take as JSON. */
 export const FOUND_PAGES_MAX = 20
 export const FOUND_PAGES_BYTES = 32 * 1024

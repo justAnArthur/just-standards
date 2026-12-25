@@ -118,6 +118,7 @@ export {
 } from './web/index.ts'
 export type { Capture, ConsentButton, Element, Focus, ImageSize, JsonLdNode, Page, Pixels, Sniffed, VideoInfo, Visit } from './web/index.ts'
 export { rankedLegalLinks } from './web/index.ts'
+export { digits, EMAIL, phonesIn, samePhone } from './web/index.ts'
 export type {
   ComputedStyleOf,
   DomAnimation,
