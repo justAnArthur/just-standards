@@ -98,6 +98,8 @@ export {
   crawl,
   type FoundLink,
   linksFound,
+  type PageProblem,
+  pagesFound,
   unreadCrawlHome,
   decode,
   streamed,

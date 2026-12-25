@@ -15,6 +15,8 @@ export {
   Crawl,
   Feature,
   FixMode,
+  FOUND_PAGES_BYTES,
+  FOUND_PAGES_MAX,
   HomeAnswer,
   Interval,
   Item,

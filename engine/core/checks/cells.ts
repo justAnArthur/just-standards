@@ -193,7 +193,7 @@ async function measureCell(business: Business, cell: Cell, wsDir?: string, anony
 export function resultFor(
   business: Business,
   { asset, item }: Cell,
-  { state, evidence, reason, answer, links, links_total, cost_usd, uncounted_usd }: Outcome,
+  { state, evidence, reason, answer, pages, pages_total, links, links_total, cost_usd, uncounted_usd }: Outcome,
   ms: number,
 ): Result {
   return {
@@ -209,6 +209,7 @@ export function resultFor(
     ...(uncounted_usd ? { uncounted_usd } : {}),
     ...(reason ? { reason } : {}),
     ...(answer ? { answer } : {}),
+    ...(pages?.length ? { pages, ...(pages_total ? { pages_total } : {}) } : {}),
     ...(links?.length ? { links, links_total: links_total ?? links.length } : {}),
   }
 }

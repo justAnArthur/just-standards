@@ -820,6 +820,10 @@ export const Crawl = z.strictObject({
 })
 export type Crawl = z.infer<typeof Crawl>
 
+/** How many pages a finding names, and what those of all findings together may take as JSON. */
+export const FOUND_PAGES_MAX = 20
+export const FOUND_PAGES_BYTES = 32 * 1024
+
 /** How many links a finding names, how many pages of each, the most of a link's text, and what all of them together may take as JSON. */
 export const LINKS_MAX = 100
 export const LINK_PAGES_MAX = 20
@@ -877,6 +881,13 @@ export interface Outcome {
    * whether it is a refusal hosts are known to give (`knownRefusal`) or an error of the site's own.
    */
   answer?: HomeAnswer
+  /**
+   * On a failing check: the pages it held something against, by the `url` the crawl has them under, the ones the evidence names first
+   * (`pagesFound`). Absent when what failed is the whole site's, or the check doesn't say.
+   */
+  pages?: string[]
+  /** How many there are, only where `pages` doesn't hold them all. */
+  pages_total?: number
   /** On a failing check of links: those that lead to no page, the ones the evidence names first (`linksFound` holds them to their limits). */
   links?: LinkProblem[]
   /** How many there are, with those that `links` leaves out. */

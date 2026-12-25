@@ -2,7 +2,18 @@
 // several scans joined into one. Nothing here runs a check or reads a file, so a host imports it wherever it runs
 // (`just-standards/report`), with or without Bun.
 import { z } from 'zod'
-import { Area, Basis, type CouldntMeasureReason, type Crawl, HomeAnswer, Interval, type LinkProblem, Severity, type SiteTiming } from 'just-standards/schema'
+import {
+  Area,
+  Basis,
+  type CouldntMeasureReason,
+  type Crawl,
+  FOUND_PAGES_BYTES,
+  HomeAnswer,
+  Interval,
+  type LinkProblem,
+  Severity,
+  type SiteTiming,
+} from 'just-standards/schema'
 
 /** The standard a result is checked against: fixed at v1 until releases. */
 const STANDARD = 'v1'
@@ -50,6 +61,12 @@ export interface Finding {
    * answered, and whether it is a refusal hosts are known to give. Additive to v1: absent on every other finding.
    */
   answer?: HomeAnswer
+  /**
+   * Only on a not met finding, and only where its check says: the pages it holds something against, the ones its evidence names first, and how
+   * many there are where that is more. Additive to v1: absent when the finding is about the whole site, or the check doesn't say yet.
+   */
+  pages?: string[]
+  pages_total?: number
   /**
    * Only on a not met finding about links (seo/internal-links): those that lead to no page, with the pages they stand on, and how many there
    * are in all. Additive to v1: absent on every other finding.
@@ -178,14 +195,28 @@ export interface Parts {
   coverage?: Coverage
 }
 
+/** The findings with the pages of the first of them only, once all together would take too much: the later ones say how many they have. */
+function withinPages(findings: Finding[]): Finding[] {
+  let bytes = 0
+  return findings.map(finding => {
+    if (!finding.pages) return finding
+    bytes += new TextEncoder().encode(JSON.stringify(finding.pages)).length
+    if (bytes <= FOUND_PAGES_BYTES) return finding
+    const { pages, ...rest } = finding
+    return { ...rest, pages_total: finding.pages_total ?? pages.length }
+  })
+}
+
 /** The v1 result of these findings: sorted, counted and labelled as the contract says. */
 export function assemble({ url, checked_at, until = checked_at, jurisdiction, site_timing, crawl, coverage, ...parts }: Parts): ScanReport {
-  const findings = parts.findings.toSorted(
-    (a, b) =>
-      areaRank(a.area) - areaRank(b.area) ||
-      FINDING_ORDER.indexOf(a.state) - FINDING_ORDER.indexOf(b.state) ||
-      SEVERITY_ORDER.indexOf(a.severity) - SEVERITY_ORDER.indexOf(b.severity) ||
-      a.item.localeCompare(b.item),
+  const findings = withinPages(
+    parts.findings.toSorted(
+      (a, b) =>
+        areaRank(a.area) - areaRank(b.area) ||
+        FINDING_ORDER.indexOf(a.state) - FINDING_ORDER.indexOf(b.state) ||
+        SEVERITY_ORDER.indexOf(a.severity) - SEVERITY_ORDER.indexOf(b.severity) ||
+        a.item.localeCompare(b.item),
+    ),
   )
   const not_applicable = parts.not_applicable.toSorted((a, b) => areaRank(a.area) - areaRank(b.area) || a.item.localeCompare(b.item))
   // the areas the result has items in, in their order
