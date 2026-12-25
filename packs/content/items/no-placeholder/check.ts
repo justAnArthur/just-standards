@@ -47,7 +47,7 @@ export const RULES: Rule[] = [
     test: node =>
       node.length <= 80 && !announces(node)
         ? node.match(
-            /\bcoming soon\b|\bunder construction\b|\bvo výstavbe\b|\bpripravujeme\b|\bčoskoro (tu|k dispozícii)\b|\bkemur (skjótt|bráðum)\b|\bkommer snart\b|\bin bearbeitung\b|\bdemnächst\b/i,
+            /\bcoming soon\b|\bunder construction\b|\bvo výstavbe\b|\bpripravujeme\b|(?<!\p{L})čoskoro (tu|k dispozícii)(?!\p{L})|\bkemur (skjótt|bráðum)\b|\bkommer snart\b|\bin bearbeitung\b|\bdemnächst\b/iu,
           )
         : null,
   },
@@ -61,14 +61,14 @@ export const RULES: Rule[] = [
 const ANNOUNCEMENT = /^(?:coming soon|pripravujeme|čoskoro(?: k dispozícii)?|kommer snart|demnächst):\s+(?=\p{L}+\s+\p{L})(.+)$/iu
 const PART_OF_THE_SITE = new RegExp(
   [
-    String.raw`(?<!\p{L})(?:page|site|website|homepage|section|area|content|text|details|information|info|infos|shop|store|blog|gallery|price list|descriptions?|catalogue|catalog)(?!\p{L})(?! \p{L})`,
+    String.raw`(?<!\p{L})(?:pages?|sites?|websites?|homepage|sections?|areas?|content|texts?|details|information|info|infos|shops?|stores?|blog|gallery|galleries|price lists?|descriptions?|catalogues?|catalogs?)(?!\p{L})(?! \p{L})`,
     String.raw`stránk|sekci|obsah|informáci|(?<!\p{L})(?:web|e-?shop|obchod|blog)(?!\p{L})|galéri|cenník|popis|katalóg`,
-    String.raw`seiten?(?!\p{L})|website|webseite|bereich|inhalt|information|auftritt|onlineshop|galerie|preisliste|beschreibung|webbplats|webbsid|hemsid|hjemmeside|nettside|innehåll|innhold|indhold`,
+    String.raw`seiten?(?!\p{L})|website|webseite|bereich|inhalt|information|auftritt|onlineshop|webshop|webbutik|galerie|preisliste|beschreibung|webbplats|webbsid|hemsid|hjemmeside|nettside|innehåll|innhold|indhold`,
   ].join('|'),
   'iu',
 )
 const PLEA =
-  /(?<!\p{L})(?:watch this|stay|check back|come back|thank|thanks|patience|something|surprise|sledujte|ďakujeme|trpezlivosť|niečo|prekvapenie|hier entsteht|etwas|geduld|under construction|vo výstavbe|in bearbeitung|todo|tbd)(?!\p{L})/iu
+  /(?<!\p{L})(?:more to come|viac čoskoro|mehr dazu|watch this|stay|check back|come back|thank|thanks|patience|something|surprise|sledujte|ďakujeme|trpezlivosť|niečo|prekvapenie|hier entsteht|etwas|geduld|under construction|vo výstavbe|in bearbeitung|todo|tbd)(?!\p{L})/iu
 const announces = (node: string) => {
   const named = ANNOUNCEMENT.exec(node.trim())?.[1]
   return named !== undefined && !PART_OF_THE_SITE.test(named) && !PLEA.test(named)

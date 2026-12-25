@@ -65,6 +65,9 @@ describe('what a comparison table says of another company is not this site’s o
     expect(await sign(`<h2>Porovnanie</h2>${table(goods, row('Garmin', '99 €', ''), row('Acme Watch', 'vypredané', ''))}`)).toBe('the price "99 €"')
     expect(await sign(`<h2>Compare plans</h2>${table(['Acme Watch', 'Basic', 'Pro'], row('Price', '9 €', '29 €'))}`)).toBe('the price "9 €"')
     expect(await sign(`<h2>Compare plans</h2>${table(['', 'Acme Watch', 'Pro'], row('Price', 'Free', '29 €'))}`)).toBe('the price "29 €"')
+    // rivals named under an earlier heading say nothing of a table under its own
+    const plans = table(['', 'Acme Watch', 'Pro'], row('Price', 'Free', '29 €'))
+    expect(await sign(`<h2>Acme Watch vs PageSpeed</h2><p>Hi</p><h2>Plans</h2>${plans}`)).toBe('the price "29 €"')
     // the corner titles the table, also under a heading that names rivals
     expect(await sign(`<h2>Alternatives</h2>${table(['Acme Watch', 'Basic', 'Pro'], row('Price', '9 €', '29 €'))}`)).toBe('the price "9 €"')
     const buy = '<button>Add</button>'
@@ -170,6 +173,18 @@ test('a part of the offer, businesses among others, a negation, a question or a 
     expect({ text, said: await businessesOnly(`<p>${text}</p>`) }).toEqual({ text, said: undefined })
 })
 
+test('a statement under the heading of a part of the offer, or with an exception in brackets, is none', async () => {
+  for (const heading of ['Wholesale', 'Veľkoobchod', 'Operatívny leasing', 'Pro plan', 'Teil B'])
+    expect(await businessesOnly(`<h2>${heading}</h2><p>Our products are for businesses only.</p>`)).toBeUndefined()
+  expect(await businessesOnly('<h2>Who may buy</h2><p>Our products are for businesses only.</p>')).toBe('Our products are for businesses only')
+  for (const text of [
+    'Our products are for businesses only (except the e-shop, open to everyone).',
+    'Naše produkty sú len pre firmy (neplatí pre e-shop).',
+    'Our products are for businesses only (bulk orders).',
+  ])
+    expect(await businessesOnly(`<p>${text}</p>`)).toBeUndefined()
+})
+
 test('a consumer’s right to withdraw is heard in its usual words, and a consent taken back or a right denied is none', async () => {
   for (const text of [
     'You have the right to withdraw from this contract within 14 days.',
@@ -228,6 +243,11 @@ describe('a site that sells to businesses only', () => {
   test('junk: terms that couldn’t be read may speak to consumers, so nothing is excused by the others', async () => {
     const ctx = serve(ONLY, '<a href="/conditions">Conditions of sale</a>', { '/conditions': () => new Response('gone', { status: 404 }) })
     expect(await withdrawalFunction(ctx)).toMatchObject({ state: 'fail' })
+  })
+
+  test('junk: the home page’s own words don’t excuse it: only the terms bind', async () => {
+    const home = html('<title>Acme</title>', `<h3>Bulk</h3><p>${ONLY}</p>Watch for 9 € <a href="/terms">Terms</a>`, 'en')
+    expect(await withdrawalFunction(serve('Welcome.', '', { '/': home }))).toMatchObject({ state: 'fail' })
   })
 
   test('junk: a shop that doesn’t say so, or links a consumer’s returns, is asked for all three as before', async () => {

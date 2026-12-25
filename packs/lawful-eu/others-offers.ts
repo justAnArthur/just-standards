@@ -53,6 +53,8 @@ async function throughCells(
     inside: (node: HTMLRewriterTypes.Element | HTMLRewriterTypes.Text) => void
     row?: () => void
     end?: () => void
+    /** A heading, or a table's caption, and its text. */
+    title?: (node: HTMLRewriterTypes.Element | HTMLRewriterTypes.Text) => void
   },
 ) {
   const open: { inCell: boolean }[] = []
@@ -85,6 +87,7 @@ async function throughCells(
         on.cell(element)
       },
     })
+    .on('h1, h2, h3, h4, h5, h6, caption', { element: node => on.title?.(node), text: node => on.title?.(node) })
     .on('a[href], img[alt], button, form, input', { element: inside })
     .transform(new Response(html))
     .text()
@@ -106,19 +109,31 @@ function gridOf(rows: Cell[][]): Grid {
   return grid
 }
 
-/** Every table of the page. A table inside another is one of its own. */
+/** Every table of the page, with its title: the last heading before it and its caption. A table inside another is one of its own. */
 async function tablesOf(html: string, base: string) {
-  const tables: Cell[][][] = []
-  const open: Cell[][][] = []
+  const tables: { rows: Cell[][]; title: string }[] = []
+  const open: typeof tables = []
+  let heading = ''
+  let inCaption = false
   let index = 0
   await throughCells(html, {
     table() {
-      const rows: Cell[][] = []
-      tables.push(rows)
-      open.push(rows)
+      const table = { rows: [], title: heading }
+      tables.push(table)
+      open.push(table)
     },
     end: () => void open.pop(),
-    row: () => void open.at(-1)?.push([]),
+    row: () => void open.at(-1)?.rows.push([]),
+    title(node) {
+      if ('tagName' in node) {
+        inCaption = node.tagName === 'caption'
+        if (!inCaption) heading = ''
+      } else if (!inCaption) heading += node.text
+      else {
+        const table = open.at(-1)
+        if (table) table.title += node.text
+      }
+    },
     cell(element) {
       const cell = {
         index: index++,
@@ -128,10 +143,10 @@ async function tablesOf(html: string, base: string) {
         colspan: span(element.getAttribute('colspan')),
         rowspan: span(element.getAttribute('rowspan')),
       }
-      open.at(-1)?.at(-1)?.push(cell)
+      open.at(-1)?.rows.at(-1)?.push(cell)
     },
     inside(node) {
-      const cell = open.at(-1)?.at(-1)?.at(-1)
+      const cell = open.at(-1)?.rows.at(-1)?.at(-1)
       if (!cell) return
       if (!('tagName' in node)) cell.text += node.text
       else if (node.tagName === 'img') cell.text += ` ${node.getAttribute('alt')} `
@@ -141,7 +156,7 @@ async function tablesOf(html: string, base: string) {
       } else cell.acts = true
     },
   })
-  return tables.map(gridOf)
+  return tables.map(({ rows, title }) => ({ grid: gridOf(rows), rivals: RIVALS.test(decode(title)) }))
 }
 
 /**
@@ -188,8 +203,7 @@ export async function withoutOthersOffers(html: string, home: string) {
   if (!/<table/i.test(html)) return html
   const siteName = (await select(html, 'meta[property="og:site_name" i]'))[0]?.attrs.content ?? ''
   const own = new Set([domainName(home), plain(siteName)].filter(name => name.length > 1))
-  const rivals = (await select(html, 'h1, h2, h3, h4, caption')).some(heading => RIVALS.test(heading.text))
-  const others = new Set((await tablesOf(html, home)).flatMap(grid => othersCells(grid, own, home, rivals)).map(cell => cell.index))
+  const others = new Set((await tablesOf(html, home)).flatMap(({ grid, rivals }) => othersCells(grid, own, home, rivals)).map(cell => cell.index))
   if (!others.size) return html
   let index = 0
   const open: boolean[] = []

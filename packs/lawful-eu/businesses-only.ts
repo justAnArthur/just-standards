@@ -48,7 +48,7 @@ const STATEMENTS = (() => {
     ],
   ].flat()
   const who = '(?:such as|as defined|within the meaning|for example|im sinne|gemäß|zum beispiel|napríklad|v zmysle|například|ve smyslu)'
-  return new RegExp(`^(?:${ends.join('|')})(?:,? ${who} (?<who>[^?]+)| \\((?<note>[^?]+)\\))?[.!]?$`, 'u')
+  return new RegExp(`^(?:${ends.join('|')})(?:,? \\(?${who} (?<who>[^?]+)| \\(§[^?)]+\\))?[.!]?$`, 'u')
 })()
 /** Someone who is no business, named where the statement explains who the businesses are. */
 const ANYONE_ELSE = /consumer|individual|famil|famíli|household|privat|súkrom|soukrom|domácnos|verbraucher|haushalt|spotreb|spotřeb/u
@@ -66,11 +66,14 @@ const DENIED = /kein (?:\S+ )?widerrufsrecht|no (?:\S+ )?right (?:to|of) (?:with
 /** The same as a link's text: withdrawal instructions, returns. */
 const WITHDRAWAL_LINK = /widerruf|withdrawal|returns|rückgabe|odstúpen|vrátenie|odstoupen|vrácení/u
 
-const BLOCK =
-  'address, article, blockquote, br, caption, dd, div, dt, figcaption, footer, h1, h2, h3, h4, h5, h6, header, li, main, nav, p, section, summary, table, td, th, tr'
+/** A section about a part of the offer, by its heading: what it says of businesses holds there only. */
+const PART =
+  /wholesale|b2b|großhandel|veľkoobchod|velkoobchod|leasing|(?<!\p{L})(?:plan|teil|abschnitt|časť|část|part|section|annex|príloha|příloha|anlage)(?!\p{L})/u
+const HEADING = 'h1, h2, h3, h4, h5, h6'
+const BLOCK = 'address, article, blockquote, br, caption, dd, div, dt, figcaption, footer, header, li, main, nav, p, section, summary, table, td, th, tr'
 
-/** The sentences a page shows, each within its own block: a heading or a menu before a sentence is no part of it. */
-async function sentences(html: string) {
+/** The blocks of text a page shows, each with the heading it stands under: a heading or a menu is no part of the sentence after it. */
+async function blocks(html: string) {
   const marked = new HTMLRewriter()
     .on(BLOCK, {
       element(element) {
@@ -78,24 +81,41 @@ async function sentences(html: string) {
         element.after('¶')
       },
     })
+    .on(HEADING, {
+      element(element) {
+        element.before('¶#')
+        element.after('¶')
+      },
+    })
     .transform(new Response(html))
-  return (await visibleText(await marked.text())).split(/\s*¶\s*|(?<=[.!?])\s+(?=[\p{Lu}\d])/u).filter(Boolean)
+  let heading = ''
+  return (await visibleText(await marked.text())).split('¶').flatMap(block => {
+    const text = block.replace(/^#/, '').trim()
+    if (block.startsWith('#')) heading = text.toLowerCase()
+    return text ? [{ text, heading }] : []
+  })
 }
+const sentencesOf = (text: string) => text.split(/(?<=[.!?])\s+(?=[\p{Lu}\d])/u)
 
 /** Whether a page tells consumers they can withdraw from the contract or send goods back: whoever does sells to them too. */
 export const speaksToConsumers = async (html: string) =>
-  (await sentences(html)).some(sentence => {
-    const said = sentence.toLowerCase()
-    const told = (TAKE_BACK.test(said) && (CONSUMER.test(said) || FORTNIGHT.test(said))) || YOUR_RIGHT.test(said)
-    return told && !CONSENT.test(said) && !DENIED.test(said)
-  })
+  (await blocks(html))
+    .flatMap(block => sentencesOf(block.text))
+    .some(sentence => {
+      const said = sentence.toLowerCase()
+      const told = (TAKE_BACK.test(said) && (CONSUMER.test(said) || FORTNIGHT.test(said))) || YOUR_RIGHT.test(said)
+      return told && !CONSENT.test(said) && !DENIED.test(said)
+    })
 
-/** The sentence of a page that says the whole offer is for businesses only; undefined when none does. */
+/** The sentence of a terms page that says the whole offer is for businesses only; undefined when none does. */
 export async function businessesOnly(html: string) {
-  const said = (await sentences(html)).find(sentence => {
-    const statement = STATEMENTS.exec(sentence.toLowerCase())
-    return statement && !ANYONE_ELSE.test(statement.groups?.who ?? statement.groups?.note ?? '')
-  })
+  const whole = (await blocks(html)).filter(({ heading }) => !PART.test(heading))
+  const said = whole
+    .flatMap(block => sentencesOf(block.text))
+    .find(sentence => {
+      const statement = STATEMENTS.exec(sentence.toLowerCase())
+      return statement && !ANYONE_ELSE.test(statement.groups?.who ?? '')
+    })
   return said?.replace(/[.!]$/, '')
 }
 
@@ -103,10 +123,11 @@ export async function businessesOnly(html: string) {
 const MAX_TERMS = 6
 
 /**
- * Whether a site that sells says it sells to businesses only, on its home page or in the terms it links, in its own
- * words: consumer law then asks nothing of it. Undefined when it doesn't say so in the languages read (en, de, sk, cs),
- * when anything there speaks to consumers of withdrawing, or when terms it links couldn't be read: a shop may keep
- * separate terms for businesses, and a fault excused by half of them would be missed.
+ * Whether a site that sells says it sells to businesses only, in the terms its home page links, in its own words: consumer
+ * law then asks nothing of it. Only the terms count: that is where such a condition binds, and a home page says it of one
+ * section or one plan. Undefined when they don't say so in the languages read (en, de, sk, cs), when they or the home
+ * page speak to consumers of withdrawing, or when terms it links couldn't be read: a shop may keep separate terms for
+ * businesses, and a fault excused by half of them would be missed.
  */
 export async function sellsToBusinessesOnly(html: string, links: Link[], home: string) {
   if (links.some(({ text }) => WITHDRAWAL_LINK.test(text.toLowerCase()) && !CONSENT.test(text.toLowerCase()))) return undefined
@@ -115,11 +136,11 @@ export async function sellsToBusinessesOnly(html: string, links: Link[], home: s
   const terms = [...new Set(links.filter(link => named(link) && !NOT_TERMS.test(link.text)).map(link => link.href))]
   if (terms.length > MAX_TERMS) return undefined
   const baseline = await baselineOf(home)
-  const pages = [html]
+  const pages: string[] = []
   for (const page of await Promise.all(terms.map(url => readLegalPage(url, baseline)))) {
     if (!('html' in page)) return undefined
     pages.push(page.html)
   }
-  if ((await Promise.all(pages.map(speaksToConsumers))).includes(true)) return undefined
+  if ((await Promise.all([html, ...pages].map(speaksToConsumers))).includes(true)) return undefined
   return (await Promise.all(pages.map(businessesOnly))).find(said => said)
 }
