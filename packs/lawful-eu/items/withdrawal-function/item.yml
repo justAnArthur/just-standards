@@ -28,7 +28,7 @@ manual:
   - "the contracts the site makes carry a right of withdrawal at all: services fully performed, goods made to order, sealed hygiene goods, and leisure services for a set date (car rental, hotels, events) are exempt (Art. 16)"
   - "a function placed only in the customer account: it must be reachable for every order, a guest's included"
   - "the function's form asks only for the name, the contract and the e-mail for the confirmation, ends in a 'confirm withdrawal' button, and sends an acknowledgement (Art. 11a(2)-(4))"
-  - "the site sells to consumers, not only to businesses"
+  - "where the terms say the site sells to businesses only: the limit is plain to a visitor before ordering, not only in the terms, and consumers are kept from ordering in fact; otherwise consumer law still applies (for Germany: OLG Hamm, 12 U 52/16)"
 runs_on: anonymous
 cost: free
 interval: weekly

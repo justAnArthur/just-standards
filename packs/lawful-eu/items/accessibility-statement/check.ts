@@ -1,6 +1,6 @@
 import { type Context, type Outcome, pathOf, sameUrl, select } from 'just-standards/sdk'
 import { linksOf } from 'just-standards/sdk/links'
-import { sellsToBusinessesOnly } from '../../businesses-only.ts'
+import { businessesOnlyManual, sellsToBusinessesOnly } from '../../businesses-only.ts'
 import { salesSign } from '../../sells.ts'
 import { baselineOf, type LegalPage, type Lexicon, matchIn, readLegalPage, rendersInBrowser } from 'just-standards/sdk/legal'
 import { crawledSite } from 'just-standards/sdk/site'
@@ -55,7 +55,8 @@ export async function statementGaps(page: Extract<LegalPage, { text: string }>) 
  * A site that sells (an e-commerce service, which the European Accessibility Act covers) links an accessibility
  * statement from its pages, and it is one: an HTML page that says against which standard or law the service meets the
  * accessibility requirements (Annex V). What the W3C model adds (status, contact, date) and the pages that don't link
- * it are named in the evidence. A site that shows no sign of selling or says it sells to businesses only is outside the EAA's services: not applicable.
+ * it are named in the evidence. A site that shows no sign of selling is outside the EAA's services: not applicable. Where the terms say it sells to
+ * businesses only, a person looks whether that holds.
  */
 export default async function accessibilityStatement({ asset }: Context): Promise<Outcome> {
   const site = await crawledSite({ asset })
@@ -81,15 +82,12 @@ export default async function accessibilityStatement({ asset }: Context): Promis
     linksFrom.set(page.url, [...new Set(found.map(link => link.href))].slice(0, 3))
   }
   const linked = [...new Set([...linksFrom.values()].flat())]
-  const notForConsumers = async (): Promise<Outcome | undefined> => {
+  /** Not met, or a person's to judge where the terms say the site sells to businesses only: the EAA covers e-commerce with consumers. */
+  const missed = async (evidence: string, otherwise: Outcome = { state: 'fail', evidence }): Promise<Outcome> => {
     const businesses = await sellsToBusinessesOnly(home.html, links, home.final)
-    if (businesses)
-      return { state: 'na', evidence: `the site sells (${sells}), to businesses only ("${businesses}"): the EAA covers e-commerce with consumers` }
+    return businesses ? businessesOnlyManual(evidence, businesses) : otherwise
   }
-  if (linked.length === 0)
-    return (
-      (await notForConsumers()) ?? { state: 'fail', evidence: `the site sells (${sells}), and none of ${read.length} pages links an accessibility statement` }
-    )
+  if (linked.length === 0) return missed(`the site sells (${sells}), and none of ${read.length} pages links an accessibility statement`)
   const baseline = await baselineOf(home.final)
   let unread = false
   const gaps = new Map(
@@ -105,7 +103,7 @@ export default async function accessibilityStatement({ asset }: Context): Promis
   if (good.length === 0) {
     const reasons = linked.map(url => `${pathOf(url)} ${gaps.get(url)?.law.join(', ')}`)
     const evidence = `the site sells (${sells}), and the accessibility statement it links falls short: ${reasons.slice(0, SHOWN).join('; ')}`
-    return (await notForConsumers()) ?? (unread ? { state: 'error', reason: 'refused', evidence } : { state: 'fail', evidence })
+    return missed(evidence, unread ? { state: 'error', reason: 'refused', evidence } : undefined)
   }
 
   // the statement itself needn't link itself

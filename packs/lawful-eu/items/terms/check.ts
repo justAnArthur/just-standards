@@ -2,7 +2,7 @@ import type { Context, Outcome } from 'just-standards/sdk'
 import { htmlOf, linksOf, pathOf, TERMS, TERMS_HREF } from 'just-standards/sdk/links'
 import { baselineOf, type LegalPage, type Lexicon, matchIn, readLanguage, readLegalPage, reads, rendersInBrowser } from 'just-standards/sdk/legal'
 import { legalLinksOf } from '../../language.ts'
-import { NOT_TERMS, sellsToBusinessesOnly } from '../../businesses-only.ts'
+import { businessesOnlyManual, NOT_TERMS, sellsToBusinessesOnly } from '../../businesses-only.ts'
 import { salesSign } from '../../sells.ts'
 import { unreadHome } from 'just-standards/sdk/site'
 
@@ -135,15 +135,11 @@ export default async function terms({ asset }: Context): Promise<Outcome> {
     .filter(([, words]) => !read.some(page => matchIn(words, lang, page.text)))
     .map(([topic]) => topic)
   if (missing.length) {
-    // what Art. 6 asks the terms to say is a consumer's to know; that there are terms to read (Art. 10(3)) is any customer's
-    const businesses = await sellsToBusinessesOnly(home.html, links, home.final)
-    if (businesses)
-      return {
-        state: 'pass',
-        evidence: `${shown.join(', ')} are terms to read; the site sells (${sells}), to businesses only ("${businesses}"), so what consumer law asks them to say was not asked${rest}`,
-      }
     const where = lang ? ` in ${lang}` : ''
     const evidence = `the site sells (${sells}), and ${shown.join(', ')} say nothing${where} about ${missing.join(', ')}${rest}`
+    // what Art. 6 asks the terms to say is a consumer's to know
+    const businesses = await sellsToBusinessesOnly(home.html, links, home.final)
+    if (businesses) return businessesOnlyManual(evidence, businesses)
     return unread ? { state: 'error', reason: 'refused', evidence } : { state: 'fail', evidence }
   }
   return { state: 'pass', evidence: `${shown.join(', ')} cover the price, withdrawal or cancellation, and complaints${rest}` }

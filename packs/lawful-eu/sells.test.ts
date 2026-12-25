@@ -118,8 +118,8 @@ test('an offer that costs nothing is no sale; one with a price anywhere, or that
 
 test('a plain statement that the whole offer is for businesses only, in four languages, apart from the heading before it', async () => {
   for (const said of [
-    'The paid plans are for businesses only.',
-    'The signed-in app and the paid plans are for businesses only, such as studios and product teams.',
+    'Our products and services are for businesses only.',
+    'Our products are for businesses only, such as shops and workshops.',
     'We sell exclusively to business customers.',
     'We do not sell to consumers',
     'The platform is only available to businesses.',
@@ -127,7 +127,7 @@ test('a plain statement that the whole offer is for businesses only, in four lan
     'Unser Angebot richtet sich ausschließlich an Unternehmer im Sinne des § 14 BGB.',
     'Unsere Lieferungen und Leistungen erfolgen ausschließlich an Unternehmer (§ 14 BGB).',
     'Wir verkaufen nicht an Verbraucher.',
-    'Aplikácia po prihlásení a platené plány sú len pre podnikateľov, napríklad štúdiá a produktové tímy.',
+    'Naše produkty a služby sú len pre podnikateľov, napríklad remeselníkov.',
     'Predávame výhradne podnikateľom.',
     'Naše služby jsou určeny pouze pro podnikatele.',
     'Neprodáváme spotřebitelům.',
@@ -230,20 +230,19 @@ describe('a site that sells to businesses only', () => {
     servers.push(fixture)
     return fixture.ctx()
   }
-  const ONLY = 'The paid plans are for businesses only.'
+  const ONLY = 'Our products are for businesses only.'
   const COOKIES = '<a href="#c">Withdraw your cookie consent</a>'
 
-  test('owes no withdrawal function and no accessibility statement, and its terms needn’t speak of a consumer’s rights', async () => {
+  test('is a person’s to judge in all three: the terms alone don’t shut consumers out', async () => {
+    const judged = {
+      state: 'manual' as const,
+      evidence: expect.stringMatching(/Its terms say "Our products are for businesses only"\. Look whether .* a consumer can order/),
+    }
     const ctx = serve(ONLY, COOKIES)
-    expect(await withdrawalFunction(ctx)).toEqual({
-      state: 'na',
-      evidence: expect.stringContaining('to businesses only ("The paid plans are for businesses only")'),
-    })
-    expect(await statement(ctx)).toEqual({ state: 'na', evidence: expect.stringContaining('to businesses only') })
-    // a statement it needn't have can't fall short
+    for (const check of [withdrawalFunction, statement, terms]) expect(await check(ctx)).toEqual(judged)
+    // the same for a statement that falls short
     const weak = serve(ONLY, '<a href="/accessibility">Accessibility</a>', { '/accessibility': html('<title>A</title>', 'We try.', 'en') })
-    expect(await statement(weak)).toMatchObject({ state: 'na' })
-    expect(await terms(ctx)).toEqual({ state: 'pass', evidence: expect.stringContaining('to businesses only') })
+    expect(await statement(weak)).toEqual(judged)
   })
 
   test('junk: terms that couldn’t be read may speak to consumers, so nothing is excused by the others', async () => {

@@ -1,3 +1,4 @@
+import type { Outcome } from 'just-standards/sdk'
 import { baselineOf, readLegalPage } from 'just-standards/sdk/legal'
 import { type Link, pathOf, PRIVACY, TERMS, TERMS_HREF } from 'just-standards/sdk/links'
 import { visibleText } from 'just-standards/sdk/text'
@@ -21,9 +22,9 @@ const STATEMENTS = (() => {
   const de = '(?:unternehmern?|unternehmen|gewerbetreibenden?|gewerbliche kunden|geschäftskunden|gewerbekunden|firmenkunden)'
   const sk = '(?:podnikateľ(?:ov|om)|podnikateľské subjekty|firm(?:y|ám)|živnostník(?:ov|om))'
   const cs = '(?:podnikatel(?:e|ům)|podnikatelské subjekty|firm(?:y|ám)|živnostník(?:y|ům))'
-  const offerEn = '(?:the |our |all |all our )?(?:paid |signed-in )?(?:plans|products|services|goods|offer|shop|store|platform|software|app)'
-  const offerSk = '(?:naše |všetky |všetky naše )?(?:platené )?(?:plány|produkty|služby|ponuka|tovar|e-?shop|platforma|aplikácia(?: po prihlásení)?)'
-  const offerCs = '(?:naše |všechny |všechny naše )?(?:placené )?(?:plány|produkty|služby|nabídka|zboží|e-?shop|platforma|aplikace(?: po přihlášení)?)'
+  const offerEn = '(?:the |our |all |all our )?(?:plans|products|services|goods|offer|shop|store|platform|software|app)'
+  const offerSk = '(?:naše |všetky |všetky naše )?(?:plány|produkty|služby|ponuka|tovar|e-?shop|platforma|aplikácia)'
+  const offerCs = '(?:naše |všechny |všechny naše )?(?:plány|produkty|služby|nabídka|zboží|e-?shop|platforma|aplikace)'
   const meant = '(?:available |intended |offered |sold )?'
   const ends = [
     [
@@ -127,11 +128,13 @@ export async function businessesOnly(html: string) {
 const MAX_TERMS = 6
 
 /**
- * Whether a site that sells says it sells to businesses only, in the terms its home page links, in its own words: consumer
- * law then asks nothing of it. Only the terms count: that is where such a condition binds, and a home page says it of one
- * section or one plan. Undefined when they don't say so in the languages read (en, de, sk, cs), when they or the home
- * page speak to consumers of withdrawing, or when terms it links couldn't be read: a shop may keep separate terms for
- * businesses, and a fault excused by half of them would be missed.
+ * The sentence in which the terms a home page links say that the site sells to businesses only. It doesn't settle that
+ * consumer law asks nothing: the limit must be plain to whoever orders, and orders from consumers must be kept out in fact
+ * (OLG Hamm, 16 November 2016, 12 U 52/16, headnotes 2 and 3 and paragraph 40: a shop whose terms shut consumers out still
+ * owed them their rights, https://nrwe.justiz.nrw.de/olgs/hamm/j2016/12_U_52_16_Urteil_20161116.html). Served pages don't
+ * show either, so a person looks (`businessesOnlyManual`). Undefined when the terms don't say so in the languages read
+ * (en, de, sk, cs), when they or the home page speak to consumers of withdrawing, or when terms it links couldn't be read:
+ * a shop may keep separate terms for businesses.
  */
 export async function sellsToBusinessesOnly(html: string, links: Link[], home: string) {
   if (links.some(({ text }) => WITHDRAWAL_LINK.test(text.toLowerCase()) && !CONSENT.test(text.toLowerCase()))) return undefined
@@ -148,3 +151,9 @@ export async function sellsToBusinessesOnly(html: string, links: Link[], home: s
   if ((await Promise.all([html, ...pages].map(speaksToConsumers))).includes(true)) return undefined
   return (await Promise.all(pages.map(businessesOnly))).find(said => said)
 }
+
+/** What a check answers instead of not met where the terms say so: what it found, the sentence, and what to look at. */
+export const businessesOnlyManual = (found: string, sentence: string): Outcome => ({
+  state: 'manual',
+  evidence: `${found}. Its terms say "${sentence}". Look whether that is plain to a visitor before ordering, not only in the terms, and whether a consumer can order all the same: only a shop that keeps consumers out in fact owes them nothing here`,
+})

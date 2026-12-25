@@ -76,7 +76,7 @@ describe('served against rendered', () => {
       'a browser shows the h1 "Fleet", which the HTML as served lacks: JavaScript draws the heading',
     )
   })
-  // dawn.com and rappler.com, 2026-12-25: a consent notice that a script adds has an h1 of its own
+  // seen on two news sites: a consent notice that a script adds has an h1 of its own
   test('the h1 of a dialog a script adds is not the page’s heading; one the script adds to the page beside it is', async () => {
     const headless = servedPage.replace('<h1>Fleet</h1>', '<div id="heading"></div>')
     for (const open of ['<div role="dialog" aria-label="Consent">', '<div aria-modal="true">', '<dialog open>']) {
