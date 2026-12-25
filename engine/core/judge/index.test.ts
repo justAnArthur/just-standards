@@ -58,6 +58,17 @@ describe('running a judge', () => {
     expect([...(await env())].filter(line => !plain.has(line)).sort()).toEqual(['CLAUDE_CODE_MAX_OUTPUT_TOKENS=4096', 'DISABLE_PROMPT_CACHING=1'])
   })
 
+  test('a limit of turns is given to claude, and running out of them is an answer that never came', async () => {
+    await then(`echo '{"structured_output":{"ok":true}}'`)
+    await judge({ tools: [] })
+    expect(await args()).not.toContain('--max-turns')
+    await judge({ tools: [], maxTurns: 1 })
+    const given = await args()
+    expect(given[given.indexOf('--max-turns') + 1]).toBe('1')
+    await then(`echo '{"subtype":"error_max_turns","is_error":true,"total_cost_usd":0.1}'; exit 1`)
+    expect(await judge({ maxTurns: 1 })).toMatchObject({ ok: false, unstructured: true, reported_usd: 0.1 })
+  })
+
   test('a run that ended without an answer of the schema is told apart from one that failed', async () => {
     await then(`echo '{"total_cost_usd":0.1}'`)
     expect(await judge()).toMatchObject({ ok: false, unstructured: true, reported_usd: 0.1 })

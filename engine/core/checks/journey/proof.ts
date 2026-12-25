@@ -122,7 +122,10 @@ function reasonOf(runs: [Run, Run], proofs: (Proof | undefined)[]): Unclear {
   if (some(run => run.ended === 'refused' || (!!run.errorPage && (run.errorPage.wall || TURNED_AWAY.has(run.errorPage.again))))) return 'refused'
   if (some(run => run.ended === 'budget')) return 'budget'
   if (some(run => run.ended === 'time')) return 'time'
-  if (some(run => run.ended !== undefined || run.record.result.outcome === 'our-fault')) return 'error'
+  // a quote that was not taken is the run's answer, not a fault to report
+  const refusedQuote = (run: Run) => !!run.record.result.quoteRefused
+  if (some(run => run.ended !== undefined || (run.record.result.outcome === 'our-fault' && !refusedQuote(run)))) return 'error'
+  if (some(refusedQuote) && !proofs.some(Boolean)) return 'no_proof'
   const [first, second] = runs.map(run => run.record.result.outcome)
   return first !== second || proofs.some(Boolean) ? 'runs_differ' : 'no_proof'
 }

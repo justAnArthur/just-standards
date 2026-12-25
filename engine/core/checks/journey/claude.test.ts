@@ -56,7 +56,8 @@ describe('claude', () => {
     })
     const args = (await Bun.file(join(dir, 'args.txt')).text()).split('\n')
     expect(args.slice(args.indexOf('--tools'), args.indexOf('--tools') + 2)).toEqual(['--tools', ''])
-    expect(Number(args[args.indexOf('--max-budget-usd') + 1])).toBeLessThan(HOLD)
+    expect(Number(args[args.indexOf('--max-budget-usd') + 1])).toBe(HOLD)
+    expect(args[args.indexOf('--max-turns') + 1]).toBe('1')
     expect(await Bun.file(join(dir, 'prompt.txt')).text()).toContain('GOAL: Find the price')
   })
 
@@ -73,6 +74,26 @@ describe('claude', () => {
     expect(spent).toMatchObject({ kind: 'budget', usd: 0 })
     expect(booked).toBeLessThanOrEqual(HOLD)
     expect(await calls()).toBeGreaterThan(1)
+  })
+
+  test('steps that never say their cost are booked at their worst, and those never pass the hold', async () => {
+    await then(`echo '{"structured_output":{"action":{"tool":"scroll","direction":"down"}}}'`)
+    const model = claude({ model: 'claude-sonnet-5-6', hold })
+    let worst = 0
+    let spent: Halt | undefined
+    for (let i = 0; i < 40 && !spent; i++)
+      await model.next(step).then(
+        ({ usage }) => void (worst += usage.uncountedUsd!),
+        (error: Halt) => void (spent = error),
+      )
+    expect(spent).toMatchObject({ kind: 'budget' })
+    expect(worst).toBeGreaterThan(HOLD / 2)
+    expect(worst).toBeLessThanOrEqual(HOLD)
+  })
+
+  test('out of turns with no answer is the model’s doing', async () => {
+    await then(`echo '{"subtype":"error_max_turns","is_error":true,"total_cost_usd":0.02}'; exit 1`)
+    expect(await asked()).toMatchObject({ action: { stopReason: 'unstructured' }, usage: { usd: 0.02 } })
   })
 
   test('over its budget: no other try', async () => {

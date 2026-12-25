@@ -248,6 +248,14 @@ describe('two runs', () => {
     expect(verdict(run => ({ ...covered(run), untried }))).toEqual({ state: 'unclear', reason: 'no_proof' })
   })
 
+  test('a run whose quote was refused has no proof, which is no error', () => {
+    const refused = (run: 1 | 2) =>
+      base(run, { record: { ...record(run, 'our-fault', steps()), result: { outcome: 'our-fault', atStep: 2, quoteRefused: 'not_on_page' } } })
+    expect(verdict(refused)).toEqual({ state: 'unclear', reason: 'no_proof' })
+    expect(verdictOf('price', [refused(1), base(2)])).toEqual({ state: 'unclear', reason: 'no_proof' })
+    expect(verdictOf('price', [refused(1), reached(2, '5 €')])).toEqual({ state: 'unclear', reason: 'runs_differ' })
+  })
+
   test('page_moves only where it mattered', () => {
     const moving = (run: 1 | 2) => ({ ...unchanged(run), moved: true })
     expect(verdict(moving)).toEqual({ state: 'unclear', reason: 'page_moves' })

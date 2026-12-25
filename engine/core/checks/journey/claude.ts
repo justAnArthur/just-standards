@@ -70,7 +70,9 @@ function halting({ reason, error, overBudget }: Failed) {
   if (SIGN_IN.test(error)) return new Halt('prerequisite', 'claude -p: not signed in')
 }
 
-const worstCase = (prompt: string) => (((Buffer.byteLength(prompt) + ADDED_TOKENS) * INPUT_USD + MAX_TOKENS * OUTPUT_USD) / 1e6) * US_PRICE
+/** The most one response can cost: a token is a byte at least, and every output token used. */
+const worstCase = (prompt: string) =>
+  (((Buffer.byteLength(prompt) + Buffer.byteLength(SCHEMA) + ADDED_TOKENS) * INPUT_USD + MAX_TOKENS * OUTPUT_USD) / 1e6) * US_PRICE
 
 export function claude({ model, hold, signal }: { model: string; hold: AiHold; signal?: AbortSignal }): Model {
   /** what every call so far has cost, one whose cost is unknown at its worst */
@@ -103,7 +105,9 @@ export function claude({ model, hold, signal }: { model: string; hold: AiHold; s
               tools: [],
               prompt,
               effort: 'low',
-              maxUsd: Math.max(left - worst, worst),
+              // one response, whose worst case fits what is left
+              maxTurns: 1,
+              maxUsd: left,
               signal: over,
               maxOutputTokens: MAX_TOKENS,
               noCache: true,
