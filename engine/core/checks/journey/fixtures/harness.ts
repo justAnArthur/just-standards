@@ -6,7 +6,7 @@ import { fixture } from './server.ts'
 
 type Route = string | ((request: Request) => Response | Promise<Response>)
 
-export const html = (body: string, headers: Record<string, string> = {}) => new Response(body, { headers: { 'content-type': 'text/html', ...headers } })
+export const html = (body: string, headers: Record<string, string> = {}) => new Response(body, { headers: { 'content-type': 'text/html; charset=utf-8', ...headers } })
 
 /** `routes` by path, over the planted sites of this folder. `served` holds every request that got to the server. */
 export function testSite(routes: Record<string, Route> = {}) {

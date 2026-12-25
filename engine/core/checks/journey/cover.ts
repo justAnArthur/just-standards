@@ -24,11 +24,23 @@ export interface Facts {
   /** what would get past the cover can't be told: a frame, a closed part, or something clickable that is no button */
   unsure: boolean
   buttons: CoverButton[]
+  /** the cover's links to pages of the same site */
+  links: { href: string; text: string }[]
+  /** what the point in the middle of the control hits is something a click is meant for */
+  clickable: boolean
+  /** a corner of the viewport where the cover lies with nothing a click is meant for, in the covering frame's pixels */
+  corner?: { x: number; y: number }
 }
 
 /** Runs in the isolated world, so it holds all it uses. */
 function engine() {
-  const global = globalThis as unknown as { document: DomDocument; innerWidth: number; innerHeight: number; getComputedStyle: ComputedStyleOf }
+  const global = globalThis as unknown as {
+    document: DomDocument
+    innerWidth: number
+    innerHeight: number
+    getComputedStyle: ComputedStyleOf
+    location: { hostname: string }
+  }
   const read = <T>(node: object, name: string): T => {
     for (let proto = Object.getPrototypeOf(node) as object | null; proto; proto = Object.getPrototypeOf(proto) as object | null) {
       const own = Object.getOwnPropertyDescriptor(proto, name)
@@ -109,6 +121,37 @@ function engine() {
     if (tag === 'input') return /^(button|submit|reset|image)$/i.test(attribute(node, 'type') ?? '')
     return tag === 'a' && stays(node)
   }
+  /** inside something a click is meant for, or it itself is */
+  const inControl = (node: DomElement) => drawnIn(node).some(at => isButton(at) || /^(a|label|select|textarea|input)$/.test(tagOf(at)))
+  /** an element that is nothing but a closing sign */
+  const closes = (node: DomElement) => !read<number>(node, 'childElementCount') && /^\s*[×✕✖xX]\s*$/.test(read<string | null>(node, 'textContent') ?? '')
+  const bare = (host: string) => host.toLowerCase().replace(/^www\./, '')
+  const ownLinks = (inside: DomElement[]) =>
+    inside.flatMap(node => {
+      if (tagOf(node) !== 'a' || stays(node)) return []
+      const href = attribute(node, 'href') ?? ''
+      const base = read<string>(node, 'baseURI')
+      if (!URL.canParse(href, base)) return []
+      const url = new URL(href, base)
+      return /^https?:$/.test(url.protocol) && bare(url.hostname) === bare(global.location.hostname)
+        ? [{ href: url.href, text: collapsed(textOf(node)).toLowerCase() }]
+        : []
+    })
+  /** whether a click on `hit`, which lies on `cover`, would be a press of something and not of the backdrop */
+  const pressable = (hit: DomElement, cover: DomElement) => inControl(hit) || (hit !== cover && (closes(hit) || styleOf(hit).cursor === 'pointer'))
+  /** A corner of the viewport the cover lies on, clear of anything a click is meant for. */
+  const cornerOf = (cover: DomElement) => {
+    const [right, bottom] = [global.innerWidth - 6, global.innerHeight - 6]
+    for (const [x, y] of [
+      [5, 5],
+      [right, 5],
+      [5, bottom],
+      [right, bottom],
+    ] as const) {
+      const hit = deepest(x, y)
+      if (hit && drawnIn(hit).includes(cover) && !pressable(hit, cover)) return { x, y }
+    }
+  }
   const drawn = (node: DomElement) => rectsOf(node).length > 0 && styleOf(node).visibility !== 'hidden'
   const hasPseudo = (node: DomElement) => ['::before', '::after'].some(pseudo => !['none', 'normal', undefined].includes(styleOf(node, pseudo).content))
 
@@ -163,6 +206,9 @@ function engine() {
       by: '',
       unsure: false,
       buttons: [] as DomElement[],
+      links: [] as { href: string; text: string }[],
+      clickable: false,
+      corner: undefined as { x: number; y: number } | undefined,
       cover: undefined as DomElement | undefined,
     }
     const point = pointOf(element, at)
@@ -187,15 +233,30 @@ function engine() {
       ? buttons.length > 0
       : inside.some(
           node =>
-            /^(iframe|frame|object|embed)$/.test(tagOf(node)) || (tagOf(node).includes('-') && !shadowOf(node) && !read<number>(node, 'childElementCount')),
-        ) ||
-        (!buttons.length && inside.some(node => (tagOf(node) === 'a' && !stays(node)) || styleOf(node).cursor === 'pointer'))
+            /^(iframe|frame|object|embed)$/.test(tagOf(node)) ||
+            (tagOf(node).includes('-') && !shadowOf(node) && !read<number>(node, 'childElementCount')) ||
+            (!inControl(node) && (styleOf(node).cursor === 'pointer' || closes(node))),
+        )
     const words = held ? (attribute(cover, 'aria-label') ?? '') : textOf(cover) || (attribute(cover, 'aria-label') ?? '')
-    return { ...facts, covered: true, by: Array.from(collapsed(words)).slice(0, 60).join(''), unsure, buttons: held ? [] : buttons, cover }
+    return {
+      ...facts,
+      covered: true,
+      by: Array.from(collapsed(words)).slice(0, 60).join(''),
+      unsure,
+      buttons: held ? [] : buttons,
+      links: held ? [] : ownLinks(inside),
+      clickable: pressable(hit, cover),
+      corner: cornerOf(cover),
+      cover,
+    }
   }
 
   const queryAll = (root: DomElement, body: string) => {
     const [mode, at] = body.split(':')
+    if (mode === 'scroll') {
+      read<(options: object) => void>(root, 'scrollIntoView')({ block: at, inline: 'center', behavior: 'instant' })
+      return [root]
+    }
     const { buttons, cover, ...facts } = look(root, at)
     if (mode === 'buttons') return buttons
     const carrier = read<(tag: string) => DomElement>(global.document, 'createElement')('div')
@@ -217,6 +278,8 @@ async function ask(element: ElementHandle, at: string): Promise<Facts> {
   return JSON.parse((await carrier!.textContent())!) as Facts
 }
 
+export const scrollTo = async (element: ElementHandle, block: 'start' | 'center' | 'end') => void (await element.$(`${ENGINE}=scroll:${block}`))
+
 export interface Look extends Facts {
   /** the cover's buttons, in the order of `buttons` */
   handles: () => Promise<ElementHandle[]>
@@ -228,7 +291,18 @@ export interface Look extends Facts {
  */
 export async function coverOf(page: Page, element: ElementHandle): Promise<Look> {
   const none = () => Promise.resolve([])
-  const nothing: Look = { measured: false, covered: false, name: '', field: false, by: '', unsure: false, buttons: [], handles: none }
+  const nothing: Look = {
+    measured: false,
+    covered: false,
+    name: '',
+    field: false,
+    by: '',
+    unsure: false,
+    buttons: [],
+    links: [],
+    clickable: false,
+    handles: none,
+  }
   // the library asks the page's own world for an element's frame, which the page can break: only where there is more than one
   let frame = page.frames().length > 1 ? await element.ownerFrame() : page.mainFrame()
   const box = await element.boundingBox()
@@ -243,7 +317,9 @@ export async function coverOf(page: Page, element: ElementHandle): Promise<Look>
     if (!facts.measured) return { ...nothing, name: self.name, field: self.field }
     if (facts.covered && !found) {
       const [holder, offset] = [target, at]
-      found = { ...facts, name: self.name, field: self.field, handles: () => holder.$$(`${ENGINE}=buttons${offset}`) }
+      // a corner is the covering frame's own: only the page's can be clicked from here
+      const corner = frame.parentFrame() ? undefined : facts.corner
+      found = { ...facts, corner, name: self.name, field: self.field, handles: () => holder.$$(`${ENGINE}=buttons${offset}`) }
     }
     const parent: Frame | null = frame.parentFrame()
     if (!parent) return found ?? { ...facts, name: self.name, field: self.field, handles: none }
