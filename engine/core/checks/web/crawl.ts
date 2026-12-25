@@ -145,11 +145,11 @@ export const keyOf = (url: string) => {
 }
 
 /**
- * The site's own page links on a page, without query and fragment. Relative links resolve against where the page ended
+ * The site's own page links on a page, without fragment, and without query unless `query` keeps it. Relative links resolve against where the page ended
  * up; on a preview, links to the preview's origin are spelled as the production URL the crawl asked for, and absolute
  * production links count as the site's.
  */
-export async function pageLinks(page: Page, base: string) {
+export async function pageLinks(page: Page, base: string, { query = false } = {}) {
   if (!page.html) return []
   const host = hostOf(local(base))
   const asked = new URL(page.url)
@@ -165,9 +165,9 @@ export async function pageLinks(page: Page, base: string) {
       continue
     }
     if (!/^https?:$/.test(url.protocol) || hostOf(local(url.href)) !== host || NOT_A_PAGE.test(url.pathname)) continue
-    if (url.origin === landed.origin && landed.origin !== asked.origin) url = new URL(`${url.pathname}`, asked.origin)
+    if (url.origin === landed.origin && landed.origin !== asked.origin) url = new URL(`${url.pathname}${url.search}`, asked.origin)
     url.hash = ''
-    url.search = ''
+    if (!query) url.search = ''
     links.push(url.href)
   }
   return links

@@ -125,3 +125,35 @@ test('long addresses and titles are cut, the same everywhere; no control charact
   expect(pages[2]!.from).toBe(pages[1]!.url)
   expect(JSON.stringify(pages)).not.toMatch(/\\u0000|#part/)
 })
+
+test('two long addresses that are the same once cut are one page, never a circle', async () => {
+  const [a, b] = ['a', 'b'].map(end => `/${'x'.repeat(600)}${end}`) as [string, string]
+  site = { '/': { links: [a] }, [a]: { links: [b] }, [b]: { links: [a, '/end'] }, '/end': {} }
+  const { pages } = (await scanned())!
+  expect(new Set(pages.map(page => page.url)).size).toBe(pages.length)
+  expect(pages.every(page => page.from !== page.url)).toBe(true)
+})
+
+test('a page with a query is another page: only a link with that query leads to it, and the home page keeps its own', async () => {
+  listed = ['/i.php?p=1', '/i.php?p=2', '/?page_id=2']
+  site = { '/': { links: ['/i.php?p=1', '/a?from=home'] }, '/i.php?p=1': {}, '/i.php?p=2': {}, '/?page_id=2': {}, '/a': { links: ['/'] } }
+  expect(tree(await scanned())).toEqual({ '/': undefined, '/i.php?p=1': '/', '/i.php?p=2': undefined, '/?page_id=2': undefined, '/a': '/' })
+})
+
+test('a home page that leads to a page the sitemap lists is that page, once', async () => {
+  listed = ['/en', '/en/about']
+  site = { '/': () => Response.redirect(`${base}/en`, 302), '/en': { title: 'Acme', links: ['/en/about', '/en'] }, '/en/about': { links: ['/en'] } }
+  expect((await scanned())!.pages).toEqual([
+    { url: `${base}/`, final: `${base}/en`, status: 200, via: 'home', title: 'Acme' },
+    { url: `${base}/en/about`, status: 200, via: 'sitemap', from: `${base}/`, title: '/en/about' },
+  ])
+})
+
+test('the title is the page’s own, not an icon’s, and no half character comes through', async () => {
+  const page = (head: string) => () =>
+    new Response(`<!doctype html><html><head>${head}</head><body><svg><title>Menu</title></svg></body></html>`, { headers: { 'content-type': 'text/html' } })
+  site = { '/': page('') }
+  expect((await scanned())!.pages[0]).not.toHaveProperty('title')
+  site = { '/': page('<title>A &#xD83D; B</title>') }
+  expect((await scanned())!.pages[0]!.title).toBe('A \uFFFD B')
+})

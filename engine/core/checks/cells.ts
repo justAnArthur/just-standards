@@ -209,8 +209,9 @@ export function resultFor(
     ...(uncounted_usd ? { uncounted_usd } : {}),
     ...(reason ? { reason } : {}),
     ...(answer ? { answer } : {}),
-    ...(pages?.length ? { pages, ...(pages_total ? { pages_total } : {}) } : {}),
-    ...(links?.length ? { links, links_total: links_total ?? links.length } : {}),
+    // of a fail alone: the ratchet may have made a pass of what the check failed
+    ...(state === 'fail' && pages?.length ? { pages, ...(pages_total ? { pages_total } : {}) } : {}),
+    ...(state === 'fail' && links?.length ? { links, links_total: links_total ?? links.length } : {}),
   }
 }
 

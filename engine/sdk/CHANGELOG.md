@@ -12,8 +12,14 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
   the engine: add to the result `crawl: Crawl.optional()`, and to a finding `pages: z.array(z.string()).optional()`,
   `pages_total: z.number().optional()`, `links: z.array(LinkProblem).optional()` and `links_total: z.number().optional()`, with `Crawl` and
   `LinkProblem` from `just-standards/schema`. A reader that ignores unknown keys needs nothing.
-- `standards check --json` gives the same four keys on a result's line. No check changed its verdict, its words or its version, and no request more
-  goes to a site.
+- `standards check --json` gives the same four keys on a result's line. No check changed its verdict or its version, and the map costs no request.
+
+### Fixed
+
+- `seo/indexable` asks for a clean page as Googlebot also when another page whose path begins with its own and a colon (`/a` and `/a:b`) carries a
+  noindex: one more page in that sample, and in its count.
+- A character reference to half a character (`&#xD83D;`) is read as U+FFFD, as browsers do, in every text a check quotes. Before, it came through as it
+  was, and a database that takes only valid text (Postgres `jsonb`) refused the whole result.
 
 ### For pack authors
 

@@ -834,7 +834,7 @@ export const LINKS_BYTES = 64 * 1024
 export const LinkProblem = z.strictObject({
   /** the whole address the link names, without its fragment; not where a redirect led */
   href: z.string().max(ADDRESS_MAX),
-  /** what it came to in the end; 0: no answer; a 3xx: redirects without end */
+  /** what it came to in the end; 0: no answer; for one that redirects ten times or in a loop, what the last request was answered */
   status: z.number().int().nonnegative(),
   /** the pages it stands on, by the `url` the crawl has them under, with its text there; the first ones */
   pages: z.array(z.strictObject({ url: z.string().max(ADDRESS_MAX), text: z.string().max(LINK_TEXT_MAX) })).max(LINK_PAGES_MAX),

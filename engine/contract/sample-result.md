@@ -55,21 +55,24 @@ from it, and `standards scan <url> --json` (row 7) outputs exactly this shape.
     often it is re-checked), `needs_owner` (it runs only when named, with the owner's agreement), and in a joined result `changed`:
     it was checked, but its check has changed since, so that result no longer counts.
 - `crawl` (additive to v1, optional): the pages the scan read, `{ limit, pages }`, `limit` being the most it reads. It is the crawl that most checks
-  share; a few read a smaller sample of their own. `Crawl` in `just-standards/schema` is its zod schema. The home page is first. Each page has
+  share; a few read a smaller sample of their own. `Crawl` in `just-standards/schema` is its zod schema. The first is the page the crawl starts at, `via: "home"`: the
+  site's root, or for a scan of `/shop` the folder `/shop/`. Match it by `via`, not by the result's `url`. Each page has
   `url` (as asked for), `final` (where it ended, only where that is another address), `status` (0: no answer), `via` (`home`, `sitemap`, `link`),
   `from` and `title` (at most 200 characters; none for a firewall's page).
   - `from` is the `url` of the page in the list that links to it: the one with the fewest clicks from the home page, and of several the one that
     names it first. Absent for the home page and for a page that no page read links to. Pages that link only to one another hang on
-    the first of them, which has no `from` either: following `from` always ends.
+    the first of them, which has no `from` either. A `url` is in the list once, so following `from` always ends.
+  - A page that two addresses lead to is there once, under the first (a home page that leads to `/en`, which the sitemap lists too).
   - A page that refused the checker or failed stays in the list with its status. A home page that refuses it is a list of one.
+    A page that wasn't asked for any more, after the site answered 429, isn't in it.
   - Absent when no check of the scan asked for that crawl, when the scan's time ended first, and in a joined result.
 - `pages` and `pages_total` (additive to v1, optional): on a `not_met` finding whose check says so, the pages it holds something against, by
-  the `url` they have in `crawl` (a page of a check's own smaller sample may not be there), those its evidence names first; at most 20.
+  the `url` they have in `crawl`, or the `final` of one there that stands for both (a page of a check's own smaller sample may not be there), those its evidence names first; at most 20.
   `pages_total` is there only when there are more, or alone when the pages of all findings together take over 32 KB. Both absent: the finding is
   about the whole site, or its check doesn't say yet.
 - `links` and `links_total` (additive to v1, optional): on a `not_met` `seo/internal-links`, the links that lead to no page, `{ href, status, pages:
-  [{ url, text }], pages_total }`: the whole address the link names (not where a redirect led), what it came to (0: no answer; a 3xx: redirects
-  without end), and the pages it stands on with its text there. At most 100 links of 20 pages each, 64 KB in all; `links_total` counts every
+  [{ url, text }], pages_total }`: the whole address the link names (not where a redirect led), what it came to (0: no answer; for one that
+  redirects ten times or in a loop, what the last request was answered), and the pages it stands on with its text there. At most 100 links of 20 pages each, 64 KB in all; `links_total` counts every
   one. A link that couldn't be judged (a 429, a refusal) isn't among them. `LinkProblem` in `just-standards/schema` is its zod schema. The
   finding has no `pages` of its own.
 - In all of these an address has no fragment, name or password and is cut at 500 characters, the same way everywhere; titles and texts are on one
