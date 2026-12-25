@@ -6,6 +6,9 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
 
 ### For hosts
 
+- **`just-standards/sites`: what may be written on a customer's site.** `refusedText(path, text)` says why a text can't be changed at
+  all, `refusedChange(path, before, after)` why a change isn't one of plain words on one line: as data, for a host's own sentences. The
+  Norma plugin asks the same on the site. A path the plugin has none of is refused as that (`why: 'path'`). No Bun, no files.
 - **A fix run that breaks off ends.** When `fix` throws (a host's listener that fails, a full disk), its Claude Code is killed and the
   record ends as `failed`, with the error's message (cut to 300 characters), or as `stopped` when a person had stopped it. Before, the record said `running` for good
   and the worker went on.

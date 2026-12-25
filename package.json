@@ -70,6 +70,7 @@
     "./install": "./engine/core/install/index.ts",
     "./report": "./engine/core/report/index.ts",
     "./schema": "./engine/core/workspace/schema.ts",
+    "./sites": "./engine/core/sites/index.ts",
     "./started-in": "./engine/core/env/started-in.ts",
     "./sdk": "./engine/sdk/index.ts",
     "./sdk/checkout": "./engine/sdk/code/checkout.ts",
