@@ -1,6 +1,5 @@
 import { siteOf } from 'just-standards/sdk'
-import { baselineOf, readLegalPage } from 'just-standards/sdk/legal'
-import { type Link, linksOf, pathOf, PRIVACY, TERMS, TERMS_HREF } from 'just-standards/sdk/links'
+import { type Link, linksOf, pathOf } from 'just-standards/sdk/links'
 import { type JsonLdNode, jsonLdNodes, nodesOfType, visibleText } from 'just-standards/sdk/text'
 import { withoutOthersOffers } from './others-offers.ts'
 
@@ -46,13 +45,34 @@ const SCALE_WORD =
 const SCALE = new RegExp(`^[\\d\\s.,]*\\s${SCALE_WORD.source}(?!\\p{L})|^[\\d.,]*(?:k|m|bn|mn)(?![\\p{L}\\d²³])`, 'iu')
 const OFFERS = ['Product', 'ProductGroup', 'Offer', 'AggregateOffer']
 
-/** Whether a node says it costs nothing, by its own price or by that of each of its offers: what is free is not sold. */
-function isFree(node: JsonLdNode): boolean {
-  const offers = [node.offers ?? []].flat() as JsonLdNode[]
-  if (offers.length) return offers.every(isFree)
-  const spec = [node.priceSpecification ?? []].flat() as JsonLdNode[]
-  const price = node.highPrice ?? node.price ?? spec[0]?.price
-  return price !== undefined && price !== '' && Number(price) === 0
+/** A price as JSON-LD writes it, "9,00" and "0 €" too; undefined when it names no number. */
+function amount(price: unknown) {
+  const digits = /\d[\d.,\s]*/.exec(typeof price === 'number' ? String(price) : typeof price === 'string' ? price : '')?.[0]
+  // only whether it is zero counts, so separators don't matter
+  return digits === undefined ? undefined : Number(digits.replace(/\D/g, ''))
+}
+
+/**
+ * Whether a node says it costs nothing: it names a price, itself or in its offers and price specifications, and each is
+ * zero. What is free is no sale the checks go by. (A free account for a consumer's personal data can be a contract the
+ * directive covers too, Art. 3(1a): the served page doesn't show it.)
+ */
+function isFree(node: JsonLdNode, nodes: JsonLdNode[]) {
+  const amounts: (number | undefined)[] = []
+  const seen = new Set<unknown>()
+  const read = (value: unknown) => {
+    if (Array.isArray(value)) return value.forEach(read)
+    if (!value || typeof value !== 'object' || seen.has(value)) return
+    seen.add(value)
+    const part = value as JsonLdNode
+    // a reference to an offer written elsewhere on the page
+    if (!part['@type'] && part['@id']) return read(nodes.find(other => other['@id'] === part['@id']))
+    for (const key of ['price', 'lowPrice', 'highPrice', 'minPrice', 'maxPrice']) if (part[key] !== undefined) amounts.push(amount(part[key]))
+    read(part.offers)
+    read(part.priceSpecification)
+  }
+  read(node)
+  return amounts.length > 0 && amounts.every(value => value === 0)
 }
 
 /**
@@ -66,7 +86,7 @@ export async function salesSign(served: string, linked: Link[], home: string) {
   const html = await withoutOthersOffers(served, home)
   const links = html === served ? linked : await linksOf(html, home)
   const { nodes } = await jsonLdNodes(html)
-  if (nodesOfType(nodes, OFFERS).some(node => !isFree(node))) return 'Product or Offer JSON-LD'
+  if (nodesOfType(nodes, OFFERS).some(node => !isFree(node, nodes))) return 'Product or Offer JSON-LD'
   const label = (text: string) => text.length <= MAX_LABEL && (SHOP.test(text) || PRICE_LIST_LABEL.test(text.trim()))
   const site = siteOf(new URL(home).hostname)
   const ours = (href: string) => {
@@ -81,66 +101,9 @@ export async function salesSign(served: string, linked: Link[], home: string) {
   const text = await visibleText(html)
   // only a currency written first can have a scale after the amount: "29 € k objednávke" is a price
   const figure = (found: RegExpExecArray) => /^\D/.test(found[0]) && SCALE.test(text.slice(found.index + found[0].length))
-  const price = [...text.matchAll(new RegExp(PRICE, `g${PRICE.flags}`))].find(found => !figure(found))?.[0]
-  if (price) return `the price "${price.trim()}"`
-}
-
-/** Links to the terms name neither the privacy policy nor the cookies. */
-export const NOT_TERMS = new RegExp(
-  `${Object.values(PRIVACY)
-    .map(pattern => pattern.source)
-    .join('|')}|cookie`,
-)
-
-/** "for businesses only", "ausschließlich an Unternehmer", "len pre podnikateľov", "pouze pro podnikatele". The text is lowercased. */
-const ONLY_BUSINESS = [
-  /(?<!\p{L})(?:for|to|with|by) (?:businesses|companies|business customers|business users|traders) only(?!\p{L})/u,
-  /(?<!\p{L})(?:only|exclusively|solely) (?:for|to|with|by) (?:businesses|companies|business customers|business users|traders)(?!\p{L})/u,
-  /(?<!\p{L})(?:ausschließlich|nur) (?:an|für|gegenüber|mit) (?:unternehme[rn]|unternehmern|gewerbetreibende|geschäftskunden|firmenkunden|gewerbekunden)/u,
-  /(?<!\p{L})(?:len|iba|výlučne|výhradne) (?:pre |s |so )?(?:podnikateľ|firmy|firmám|živnostník)/u,
-  /(?<!\p{L})(?:jen|pouze|výhradně|výlučně) (?:pro |s |se )?(?:podnikatel|firmy|firmám|živnostník)/u,
-]
-/** What the sentence must be about: the whole offer, or the terms of it. */
-const OFFER =
-  /(?<!\p{L})(?:plans?|products|services|goods|shop|store|offers?|sell|sales|software|platform|app|terms|angebot|produkte|waren|shop|online-?shop|leistungen|verkauf|verkaufen|plattform|bedingungen|agb|verträge|ponuka|tovar|služby|produkty|plány|e-?shop|obchod|predaj|predávame|aplikácia|podmienky|zmluvy|nabídka|zboží|obchod|prodej|prodáváme|aplikace|podmínky|smlouvy)(?!\p{L})/u
-/** One thing for businesses in a shop that is everybody's: a discount, paying by invoice, a delivery, a clause of the terms. */
-const ONE_THING =
-  /discount|invoice|payment|deliver|shipping|warrant|clause|section|paragraph|rabatt|rechnung|zahlung|versand|lieferung|gewährleistung|ziffer|absatz|abschnitt|§|zľav|faktúr|platb|doprav|záruk|odsek|článk|slev|faktur|záruč|odstav/u
-/** German terms name the law's own definition of a business (§ 14 BGB), which is no clause of theirs. */
-const DEFINITION = /§+\s?(?:13|14|310)(?:\s?abs\S*\s?\d)?\s?(?:des\s)?bgb/gu
-/** A consumer's right to withdraw, told as one the reader has: whoever tells it sells to consumers too. */
-const TO_CONSUMERS =
-  /(?:you|consumers?|the consumer) (?:have|has) (?:the|a) (?:legal |statutory )?right to (?:cancel|withdraw)|haben (?:sie )?das recht, (?:binnen|innerhalb)|verbrauchern? steht ein|haben verbraucher ein|(?:máte|spotrebiteľ má|má spotrebiteľ|kupujúci má) právo (?:\S+ ){0,6}odstúpiť|(?:máte|spotřebitel má|má spotřebitel|kupující má) právo (?:\S+ ){0,6}odstoupit/u
-/** The same as a link: withdrawal instructions, returns. */
-const WITHDRAWAL_LINK = /widerruf|right of withdrawal|withdrawal|returns|rückgabe|odstúpen|vrátenie|odstoupen|vrácení/u
-
-/** The sentence that says the whole offer is for businesses only; undefined when none does, or `text` also tells consumers of their right to withdraw. */
-export function businessOnly(text: string) {
-  if (TO_CONSUMERS.test(text.toLowerCase())) return undefined
-  return text.split(/(?<=[.!?])\s/).find(sentence => {
-    const said = sentence.toLowerCase().replace(DEFINITION, '')
-    return ONLY_BUSINESS.some(words => words.test(said)) && OFFER.test(said) && !ONE_THING.test(said)
-  })
-}
-
-/** Longer than this, a quoted sentence is cut. */
-const MAX_QUOTE = 160
-
-/**
- * Whether a site that sells says it sells to businesses only, on its home page or in the terms it links, with the
- * sentence: consumer law then asks nothing of it. Read as such only when nothing on them speaks to consumers of
- * withdrawing. Undefined when the site doesn't say it, in the languages read (en, de, sk, cs).
- */
-export async function sellsToBusinessesOnly(html: string, links: Link[], home: string) {
-  if (links.some(link => WITHDRAWAL_LINK.test(link.text.toLowerCase()))) return undefined
-  // any link that may lead to terms, by its text in any language or by its path: more read is only more care
-  const named = (link: Link) => Object.values(TERMS).some(words => words.test(link.text)) || TERMS_HREF.test(pathOf(link.href))
-  const terms = [...new Set(links.filter(link => named(link) && !NOT_TERMS.test(link.text)).map(link => link.href))]
-  const baseline = await baselineOf(home)
-  const pages = await Promise.all(terms.slice(0, 6).map(url => readLegalPage(url, baseline)))
-  const texts = [await visibleText(html), ...pages.flatMap(page => ('text' in page ? [page.text] : []))]
-  // one of them speaking to consumers is enough: a shop may keep separate terms for businesses
-  if (texts.some(text => TO_CONSUMERS.test(text.toLowerCase()))) return undefined
-  const said = texts.map(businessOnly).find(sentence => sentence)
-  return said && (said.length > MAX_QUOTE ? `${said.slice(0, MAX_QUOTE).trimEnd()}…` : said)
+  const price = [...text.matchAll(new RegExp(PRICE, `g${PRICE.flags}`))].find(found => !figure(found))
+  if (!price) return undefined
+  // a currency written first is found with one digit: quoted with the rest of its amount
+  const rest = /^\D/.test(price[0]) ? /^(?:[\d.,]*\d)?(?: \d{3}(?!\d))*/.exec(text.slice(price.index + price[0].length))?.[0] : ''
+  return `the price "${price[0].trim()}${rest}"`
 }

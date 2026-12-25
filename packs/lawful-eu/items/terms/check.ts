@@ -2,7 +2,8 @@ import type { Context, Outcome } from 'just-standards/sdk'
 import { htmlOf, linksOf, pathOf, TERMS, TERMS_HREF } from 'just-standards/sdk/links'
 import { baselineOf, type LegalPage, type Lexicon, matchIn, readLanguage, readLegalPage, reads, rendersInBrowser } from 'just-standards/sdk/legal'
 import { legalLinksOf } from '../../language.ts'
-import { NOT_TERMS, salesSign, sellsToBusinessesOnly } from '../../sells.ts'
+import { NOT_TERMS, sellsToBusinessesOnly } from '../../businesses-only.ts'
+import { salesSign } from '../../sells.ts'
 import { unreadHome } from 'just-standards/sdk/site'
 
 export { salesSign }
@@ -98,7 +99,8 @@ export default async function terms({ asset }: Context): Promise<Outcome> {
   if (!sells)
     return {
       state: 'na',
-      evidence: 'the home page shows no sign of selling (no price, cart, checkout, booking, price list or Product/Offer data): no terms are asked of it',
+      evidence:
+        'the home page shows no sign of selling (no price of its own, cart, checkout, booking, price list or priced Product/Offer data): no terms are asked of it',
     }
   const { named, also, lang } = await legalLinksOf(home.html, links, TERMS, TERMS_HREF, NOT_TERMS)
   if (named.length === 0) {

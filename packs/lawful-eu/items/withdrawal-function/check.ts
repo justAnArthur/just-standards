@@ -1,7 +1,8 @@
 import { type Context, type Outcome, pathOf, select } from 'just-standards/sdk'
 import { rendersInBrowser } from 'just-standards/sdk/legal'
 import { linksOf } from 'just-standards/sdk/links'
-import { salesSign, sellsToBusinessesOnly } from '../../sells.ts'
+import { sellsToBusinessesOnly } from '../../businesses-only.ts'
+import { salesSign } from '../../sells.ts'
 import { crawledSite } from 'just-standards/sdk/site'
 
 const SHOWN = 3
@@ -49,7 +50,7 @@ export default async function withdrawalFunction({ asset }: Context): Promise<Ou
     return {
       state: 'na',
       evidence:
-        'the home page shows no sign of selling (no price, cart, checkout, booking, price list or Product/Offer data): no distance contracts to withdraw from',
+        'the home page shows no sign of selling (no price of its own, cart, checkout, booking, price list or priced Product/Offer data): no distance contracts to withdraw from',
     }
 
   const shown: { page: string; label: string }[] = []
