@@ -1,5 +1,5 @@
 id: ai-visibility
-version: 17
+version: 18
 title: AI visibility
 description: What AI assistants and their crawlers need to find, read and quote a site correctly; the site is built for search and AI alike.
 kind: outcome
@@ -15,6 +15,10 @@ items:
   # content
   - answers
 changelog:
+  - version: 18
+    date: 2026-12-25
+    change: fixed-false-positive
+    notes: "server-rendered v9: the h1 a browser shows in a dialog (a dialog element, role dialog or alertdialog, aria-modal) is not read as a heading JavaScript draws for the page. A consent notice that a script adds was read as one, so the page was not met for a heading that JavaScript draws ('This site asks for consent to use your data', on two news sites). A heading that JavaScript adds to the page itself is not met as before. In a report: a site that was not met only because of such a notice is met now, without a change on the site, so a score may go up; results of v8 and v9 of this check can't be compared."
   - version: 17
     date: 2026-12-24
     change: [tightened, fixed-false-positive]

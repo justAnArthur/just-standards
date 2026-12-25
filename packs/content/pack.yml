@@ -1,5 +1,5 @@
 id: content
-version: 17
+version: 18
 title: Content
 description: What a visitor sees that was left behind or broke - an expired offer, broken images, placeholder text, no way to get in touch, a dead-end 404, scripts that throw. Read on the crawl (the home page, a sample of the sitemap and pages found by links; one crawl shared with seo).
 kind: outcome
@@ -24,6 +24,10 @@ items:
   # runtime
   - { id: no-console-errors, since: 10 }
 changelog:
+  - version: 18
+    date: 2026-12-25
+    change: [fixed-false-positive, tightened]
+    notes: "no-placeholder v8: a line that names a planned thing after 'Coming soon:', 'Pripravujeme:', 'Čoskoro:', 'Kommer snart:' or 'Demnächst:' is an announcement, not an unfinished section ('Pripravujeme: opravy ako pull requesty' on norma.site/sk; the same line in English, 'Coming: fixes as pull requests', was never held against the site). It names it in two words or more, and it is neither the site, a usual part of it (a page, a shop, a gallery, a price list) nor a plea for patience: 'Coming soon', 'Pripravujeme: novú stránku', 'Coming soon: stay tuned' and 'Under construction' are not met as before. 'Čoskoro tu' and 'Čoskoro k dispozícii' are caught now: the rule named them, but never matched a word that begins with č. In a report: a site that was not met only because of such a line is met now, without a change on the site, so a score may go up, and one with that Slovak line can turn to not met; results of v7 and v8 of this check can't be compared."
   - version: 17
     date: 2026-12-24
     change: [fixed-false-positive, tightened]

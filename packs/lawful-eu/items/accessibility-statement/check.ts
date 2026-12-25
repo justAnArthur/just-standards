@@ -1,5 +1,6 @@
 import { type Context, type Outcome, pathOf, sameUrl, select } from 'just-standards/sdk'
 import { linksOf } from 'just-standards/sdk/links'
+import { businessesOnlyManual, sellsToBusinessesOnly } from '../../businesses-only.ts'
 import { salesSign } from '../../sells.ts'
 import { baselineOf, type LegalPage, type Lexicon, matchIn, readLegalPage, rendersInBrowser } from 'just-standards/sdk/legal'
 import { crawledSite } from 'just-standards/sdk/site'
@@ -54,7 +55,8 @@ export async function statementGaps(page: Extract<LegalPage, { text: string }>) 
  * A site that sells (an e-commerce service, which the European Accessibility Act covers) links an accessibility
  * statement from its pages, and it is one: an HTML page that says against which standard or law the service meets the
  * accessibility requirements (Annex V). What the W3C model adds (status, contact, date) and the pages that don't link
- * it are named in the evidence. A site that shows no sign of selling is outside the EAA's services: not applicable.
+ * it are named in the evidence. A site that shows no sign of selling is outside the EAA's services: not applicable. Where the terms say it sells to
+ * businesses only, a person looks whether that holds.
  */
 export default async function accessibilityStatement({ asset }: Context): Promise<Outcome> {
   const site = await crawledSite({ asset })
@@ -65,21 +67,27 @@ export default async function accessibilityStatement({ asset }: Context): Promis
       state: 'error',
       evidence: `${home.url} serves no links and almost no text (an app its scripts render in the browser, or a bot challenge): the checker reads the served HTML, so it couldn't check`,
     }
-  const sells = await salesSign(home.html, await linksOf(home.html, home.final), home.final)
+  const links = await linksOf(home.html, home.final)
+  const sells = await salesSign(home.html, links, home.final)
   if (!sells)
     return {
       state: 'na',
       evidence:
-        'the home page shows no sign of selling (no price, cart, checkout, booking, price list or Product/Offer data): not an e-commerce service the EAA covers',
+        'the home page shows no sign of selling (no price of its own, cart, checkout, booking, price list or priced Product/Offer data): not an e-commerce service the EAA covers',
     }
 
   const linksFrom = new Map<string, string[]>()
   for (const page of read) {
-    const links = (await linksOf(page.html, page.final)).filter(link => LINK.test(link.text) || LINK.test(pathOf(link.href)))
-    linksFrom.set(page.url, [...new Set(links.map(link => link.href))].slice(0, 3))
+    const found = (await linksOf(page.html, page.final)).filter(link => LINK.test(link.text) || LINK.test(pathOf(link.href)))
+    linksFrom.set(page.url, [...new Set(found.map(link => link.href))].slice(0, 3))
   }
   const linked = [...new Set([...linksFrom.values()].flat())]
-  if (linked.length === 0) return { state: 'fail', evidence: `the site sells (${sells}), and none of ${read.length} pages links an accessibility statement` }
+  /** Not met, or a person's to judge where the terms say the site sells to businesses only: the EAA covers e-commerce with consumers. */
+  const missed = async (evidence: string): Promise<Outcome> => {
+    const businesses = await sellsToBusinessesOnly(home.html, links, home.final)
+    return businesses ? businessesOnlyManual(evidence, businesses) : { state: 'fail', evidence }
+  }
+  if (linked.length === 0) return missed(`the site sells (${sells}), and none of ${read.length} pages links an accessibility statement`)
   const baseline = await baselineOf(home.final)
   let unread = false
   const gaps = new Map(
@@ -95,7 +103,7 @@ export default async function accessibilityStatement({ asset }: Context): Promis
   if (good.length === 0) {
     const reasons = linked.map(url => `${pathOf(url)} ${gaps.get(url)?.law.join(', ')}`)
     const evidence = `the site sells (${sells}), and the accessibility statement it links falls short: ${reasons.slice(0, SHOWN).join('; ')}`
-    return unread ? { state: 'error', reason: 'refused', evidence } : { state: 'fail', evidence }
+    return unread ? { state: 'error', reason: 'refused', evidence } : missed(evidence)
   }
 
   // the statement itself needn't link itself

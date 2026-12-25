@@ -1,6 +1,7 @@
 import { siteOf } from 'just-standards/sdk'
-import { type Link, pathOf } from 'just-standards/sdk/links'
-import { jsonLdNodes, nodesOfType, visibleText } from 'just-standards/sdk/text'
+import { type Link, linksOf, pathOf } from 'just-standards/sdk/links'
+import { type JsonLdNode, jsonLdNodes, nodesOfType, visibleText } from 'just-standards/sdk/text'
+import { withoutOthersOffers } from './others-offers.ts'
 
 /**
  * A link to a cart, checkout or booking, by its text or path: košík, Warenkorb, checkout, Rezervovať, book now. Short
@@ -44,15 +45,49 @@ const SCALE_WORD =
 const SCALE = new RegExp(`^[\\d\\s.,]*\\s${SCALE_WORD.source}(?!\\p{L})|^[\\d.,]*(?:k|m|bn|mn)(?![\\p{L}\\d²³])`, 'iu')
 const OFFERS = ['Product', 'ProductGroup', 'Offer', 'AggregateOffer']
 
+/** A price as JSON-LD writes it, by all its digits: "9,00", "0 €" and "0 - 49" too; undefined when it has none. */
+function amount(price: unknown) {
+  // only whether it is zero counts, so separators don't matter
+  const digits = typeof price === 'number' || typeof price === 'string' ? String(price).replace(/\D/g, '') : ''
+  return digits ? Number(digits) : undefined
+}
+
+/**
+ * Whether a node says it costs nothing: it names a price, itself or in its offers and price specifications, and each is
+ * zero. What is free is no sale the checks go by. (A free account for a consumer's personal data can be a contract the
+ * directive covers too, Art. 3(1a): the served page doesn't show it.)
+ */
+function isFree(node: JsonLdNode, nodes: JsonLdNode[]) {
+  const amounts: (number | undefined)[] = []
+  const seen = new Set<unknown>()
+  const read = (value: unknown) => {
+    if (Array.isArray(value)) return value.forEach(read)
+    if (!value || typeof value !== 'object' || seen.has(value)) return
+    seen.add(value)
+    const part = value as JsonLdNode
+    // a reference to an offer written elsewhere on the page
+    if (!part['@type'] && part['@id']) return read(nodes.find(other => other['@id'] === part['@id']))
+    // a lowest price of 0 says only that something is free
+    for (const key of ['price', 'highPrice', 'maxPrice']) if (part[key] !== undefined) amounts.push(amount(part[key]))
+    read(part.offers)
+    read(part.priceSpecification)
+  }
+  read(node)
+  return amounts.length > 0 && amounts.every(value => value === 0)
+}
+
 /**
  * Whether the home page at `home` sells, and how it shows: Product/Offer JSON-LD, a link to a cart, checkout, booking or
  * price list, or a price (not an amount in thousands or millions). A link counts by its text wherever it goes (the
  * control is on this page); by its path, a cart's or checkout's anywhere, a price list's only on this site. Undefined when it shows none: the site then makes no distance
- * contracts the checks can see.
+ * contracts the checks can see. What a comparison table says of another company's offer is not this site's, and an offer
+ * that costs nothing is no sale.
  */
-export async function salesSign(html: string, links: Link[], home: string) {
+export async function salesSign(served: string, linked: Link[], home: string) {
+  const html = await withoutOthersOffers(served, home)
+  const links = html === served ? linked : await linksOf(html, home)
   const { nodes } = await jsonLdNodes(html)
-  if (nodesOfType(nodes, OFFERS).length) return 'Product or Offer JSON-LD'
+  if (nodesOfType(nodes, OFFERS).some(node => !isFree(node, nodes))) return 'Product or Offer JSON-LD'
   const label = (text: string) => text.length <= MAX_LABEL && (SHOP.test(text) || PRICE_LIST_LABEL.test(text.trim()))
   const site = siteOf(new URL(home).hostname)
   const ours = (href: string) => {
@@ -67,6 +102,9 @@ export async function salesSign(html: string, links: Link[], home: string) {
   const text = await visibleText(html)
   // only a currency written first can have a scale after the amount: "29 € k objednávke" is a price
   const figure = (found: RegExpExecArray) => /^\D/.test(found[0]) && SCALE.test(text.slice(found.index + found[0].length))
-  const price = [...text.matchAll(new RegExp(PRICE, `g${PRICE.flags}`))].find(found => !figure(found))?.[0]
-  if (price) return `the price "${price.trim()}"`
+  const price = [...text.matchAll(new RegExp(PRICE, `g${PRICE.flags}`))].find(found => !figure(found))
+  if (!price) return undefined
+  // a currency written first is found with one digit: quoted with the rest of its amount
+  const rest = /^\D/.test(price[0]) ? /^(?:[\d.,]*\d)?(?: \d{3}(?!\d))*(?:[.,]\d+)?/.exec(text.slice(price.index + price[0].length))?.[0] : ''
+  return `the price "${price[0].trim()}${rest}"`
 }
