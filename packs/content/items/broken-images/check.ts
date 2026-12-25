@@ -1,5 +1,5 @@
-import { unlessUnread } from 'just-standards/sdk/links'
-import { type Context, get, type Outcome, pathOf, select } from 'just-standards/sdk'
+import { pagesFound, unlessUnread } from 'just-standards/sdk/links'
+import { type Context, get, type Outcome, type Page, pathOf, select } from 'just-standards/sdk'
 import { refusal } from 'just-standards/sdk/firewall'
 import { imageSize, sniff } from 'just-standards/sdk/image'
 import { imagesOf, pool, short, some } from 'just-standards/sdk/site'
@@ -127,18 +127,23 @@ async function problemOf(url: string): Promise<string | { blocked: string } | un
 export default async function brokenImages(ctx: Context): Promise<Outcome> {
   const pages = await htmlPages(ctx)
   if (!Array.isArray(pages)) return pages
-  const firstSeen = new Map<string, string>()
-  for (const page of pages) {
-    for (const url of await imageUrls(page.html, page.final)) if (!firstSeen.has(url)) firstSeen.set(url, pathOf(page.url))
-  }
-  const urls = [...firstSeen.keys()].slice(0, LIMIT)
+  const seenOn = new Map<string, Page[]>()
+  for (const page of pages) for (const url of await imageUrls(page.html, page.final)) seenOn.set(url, [...(seenOn.get(url) ?? []), page])
+  const urls = [...seenOn.keys()].slice(0, LIMIT)
   if (urls.length === 0) return { state: 'pass', evidence: `no images on ${pages.length} pages` }
   const problems = await pool(urls, CONCURRENCY, problemOf)
   const refused = urls.flatMap((url, i) => (typeof problems[i] === 'object' ? [`${url}: ${problems[i].blocked}`] : []))
   // one source resized to several widths is one broken image
-  const broken = [...new Set(urls.flatMap((url, i) => (typeof problems[i] === 'string' ? [`${shown(url)} ${problems[i]} (on ${firstSeen.get(url)})`] : [])))]
-  const skipped = firstSeen.size - urls.length
+  const faults = urls.flatMap((url, i) => (typeof problems[i] === 'string' ? [{ on: seenOn.get(url)!, what: `${shown(url)} ${problems[i]}` }] : []))
+  const broken = [...new Set(faults.map(({ on, what }) => `${what} (on ${pathOf(on[0]!.url)})`))]
+  // the evidence names the first page of each: those come first
+  const where = [...faults.map(({ on }) => on[0]!), ...faults.flatMap(({ on }) => on)]
+  const skipped = seenOn.size - urls.length
   const sample = `${urls.length} images on ${pages.length} pages${skipped > 0 ? `; ${skipped} more not fetched, the sample limit` : ''}`
   if (broken.length === 0) return unlessUnread({ state: 'pass', evidence: `every image answers 200 with a picture's bytes (${sample})` }, refused, 'missing')
-  return unlessUnread({ state: 'fail', evidence: `${broken.length} broken: ${some(broken)} (${sample})` }, refused, 'wrong')
+  return unlessUnread(
+    { state: 'fail', evidence: `${broken.length} broken: ${some(broken)} (${sample})`, ...pagesFound(where.map(page => ({ page }))) },
+    refused,
+    'wrong',
+  )
 }
