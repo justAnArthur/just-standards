@@ -1,5 +1,6 @@
 import { type Context, get, isPreview, type Outcome, type Page, pathOf, select, withChecker } from 'just-standards/sdk'
 import { challenged } from 'just-standards/sdk/firewall'
+import { type PageProblem, pagesFound } from 'just-standards/sdk/links'
 import { htmlPages, isHome, pool, some } from 'just-standards/sdk/seo'
 
 /** Googlebot's published user agent. */
@@ -64,19 +65,20 @@ export default async function indexable(ctx: Context): Promise<Outcome> {
   const pages = await htmlPages(ctx)
   if (!Array.isArray(pages)) return pages
   const asked = pages.filter(page => isHome(page.url, ctx.asset.url as string) || page.via === 'sitemap' || page.listed === true)
-  const problems: string[] = []
+  const problems: PageProblem[] = []
   for (const page of asked) {
     const found = await noindexOf(page.final, page.html, page.headers)
-    if (found.length) problems.push(`${pathOf(page.url)}: ${found.join(', ')}`)
+    if (found.length) problems.push({ page, said: `${pathOf(page.url)}: ${found.join(', ')}` })
   }
-  const clean = asked.filter(page => !problems.some(problem => problem.startsWith(`${pathOf(page.url)}:`))).slice(0, AS_GOOGLEBOT)
+  const clean = asked.filter(page => !problems.some(problem => problem.page === page)).slice(0, AS_GOOGLEBOT)
   const asBot = await pool(clean, 2, asGooglebot)
   const unread = asBot.filter(found => found === undefined).length
   asBot.forEach((found, i) => {
-    if (found?.length) problems.push(`${pathOf((clean[i] as Page).url)}: ${found.join(', ')} for Googlebot alone (a browser gets none)`)
+    const page = clean[i] as Page
+    if (found?.length) problems.push({ page, said: `${pathOf(page.url)}: ${found.join(', ')} for Googlebot alone (a browser gets none)` })
   })
   const sample = `${asked.length} of ${pages.length} pages are the home page or in the sitemap; ${clean.length - unread} asked for again as Googlebot${unread ? `, ${unread} refused to the checker's address (not judged)` : ''}`
-  if (problems.length) return { state: 'fail', evidence: `${some(problems)} (${sample})` }
+  if (problems.length) return { state: 'fail', evidence: `${some(problems.map(({ said }) => said))} (${sample})`, ...pagesFound(problems) }
   // what Googlebot gets from the refused pages wasn't measured: a person reads it in Search Console's URL Inspection
   if (unread)
     return {

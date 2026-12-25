@@ -105,6 +105,8 @@ export interface Page {
 
 /** How many pages a crawl would have read and a scan didn't ask for, the site having refused them: by the crawl's pages. */
 const unasked = new WeakMap<Page[], number>()
+/** Crawls that ended because the scan's time did: their last pages gave no answer for that, and not for the site. */
+const cutShort = new WeakSet<Page[]>()
 
 /** The page, or why it didn't answer; undefined for one a scan doesn't ask for, the home page aside: without it there is no crawl. */
 async function fetchPage(url: string, via: Page['via'], signal?: AbortSignal): Promise<Page | undefined> {
@@ -137,17 +139,17 @@ const NOT_A_PAGE =
   /\.(pdf|jpe?g|png|gif|webp|avif|svg|ico|mp4|webm|mov|mp3|zip|gz|xml|txt|json|js|css|woff2?|ttf|csv|docx?|xlsx?)$|\/(api|_next|cdn-cgi|wp-json|__)\//i
 
 /** One key for every spelling of a page: host without `www.`, path without a trailing slash; no scheme, query or fragment. */
-const keyOf = (url: string) => {
+export const keyOf = (url: string) => {
   const parsed = new URL(local(url))
   return `${parsed.hostname.replace(/^www\./, '')}${parsed.pathname.replace(/\/$/, '')}`
 }
 
 /**
- * The site's own page links on a page, without query and fragment. Relative links resolve against where the page ended
+ * The site's own page links on a page, without fragment, and without query unless `query` keeps it. Relative links resolve against where the page ended
  * up; on a preview, links to the preview's origin are spelled as the production URL the crawl asked for, and absolute
  * production links count as the site's.
  */
-async function pageLinks(page: Page, base: string) {
+export async function pageLinks(page: Page, base: string, { query = false } = {}) {
   if (!page.html) return []
   const host = hostOf(local(base))
   const asked = new URL(page.url)
@@ -163,9 +165,9 @@ async function pageLinks(page: Page, base: string) {
       continue
     }
     if (!/^https?:$/.test(url.protocol) || hostOf(local(url.href)) !== host || NOT_A_PAGE.test(url.pathname)) continue
-    if (url.origin === landed.origin && landed.origin !== asked.origin) url = new URL(`${url.pathname}`, asked.origin)
+    if (url.origin === landed.origin && landed.origin !== asked.origin) url = new URL(`${url.pathname}${url.search}`, asked.origin)
     url.hash = ''
-    url.search = ''
+    if (!query) url.search = ''
     links.push(url.href)
   }
   return links
@@ -313,6 +315,7 @@ async function crawlFresh(base: string, count: number) {
     for (const page of pages) page.listed = listed.has(keyOf(page.url)) || listed.has(keyOf(page.final))
   }
   if (left) unasked.set(pages, left)
+  if (scanRun()?.signal?.aborted) cutShort.add(pages)
   return pages
 }
 
@@ -457,6 +460,14 @@ export const sitemapUrls = (base: string) =>
   })
 
 const crawls = runMemory<Page[]>()
+/** The pages of a crawl that names no number: the one most checks share. */
+export const CRAWL_PAGES = 20
+
+/** What `crawl(base)` gave this run, if a check asked for it and it ended in the scan's time; starts none. */
+export const crawled = (base: string) => {
+  const pages = crawls.had(`${base} ${CRAWL_PAGES}`)
+  return pages && !cutShort.has(pages) ? pages : undefined
+}
 
 /**
  * The home page first, then up to `count - 1` pages on the base URL's host: half sampled across the sitemap, half found
@@ -464,7 +475,7 @@ const crawls = runMemory<Page[]>()
  * sitemap lists it. One run crawls each site once: every crawl item of a check run reads the same pages. A page a scan
  * doesn't ask for, because the site had refused it, isn't in the sample: the evidence of the check that asked says how many.
  */
-export async function crawl(base: string, count = 20) {
+export async function crawl(base: string, count = CRAWL_PAGES) {
   const pages = await crawls(`${base} ${count}`, () => crawlFresh(base, count))
   const lacks = leftOut.getStore()
   if (lacks) {

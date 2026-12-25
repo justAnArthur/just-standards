@@ -1,5 +1,5 @@
 import { type Context, get, type Outcome, pathOf, streamed } from 'just-standards/sdk'
-import { unlessUnread } from 'just-standards/sdk/links'
+import { type PageProblem, pagesFound, unlessUnread } from 'just-standards/sdk/links'
 import { refusal } from 'just-standards/sdk/firewall'
 import { type Anchor, anchorsOf, decoded, some } from 'just-standards/sdk/site'
 import { visibleText } from 'just-standards/sdk/text'
@@ -136,7 +136,7 @@ export async function problemsOf(html: string): Promise<string[]> {
 export default async function contactReachable(ctx: Context): Promise<Outcome> {
   const pages = await htmlPages(ctx)
   if (!Array.isArray(pages)) return pages
-  const failures: string[] = []
+  const failures: PageProblem[] = []
   const unread = new Set<string>()
   const reached = new Map<string, Promise<string | undefined>>()
   const reach = (url: string) => {
@@ -147,13 +147,18 @@ export default async function contactReachable(ctx: Context): Promise<Outcome> {
   for (const page of pages) {
     const problems = await problemsOf(page.html)
     const followed = problems.length ? undefined : await followProblem(page.html, page.final, reach)
-    for (const problem of [...problems, ...(followed ? [followed] : [])]) failures.push(`${pathOf(page.url)}: ${problem}`)
+    for (const problem of [...problems, ...(followed ? [followed] : [])]) failures.push({ page, said: `${pathOf(page.url)}: ${problem}` })
   }
   const clean: Outcome = {
     state: 'pass',
     evidence: `every page's footer links a phone, an e-mail or a contact page that offers one, and phone numbers are tel: links (${pages.length} pages)`,
   }
   // every failure is written on a page that was read
-  if (failures.length) return unlessUnread({ state: 'fail', evidence: `${some(failures)} (${pages.length} pages checked)` }, [...unread], 'wrong')
+  if (failures.length)
+    return unlessUnread(
+      { state: 'fail', evidence: `${some(failures.map(({ said }) => said))} (${pages.length} pages checked)`, ...pagesFound(failures) },
+      [...unread],
+      'wrong',
+    )
   return unlessUnread(clean, [...unread], 'missing')
 }

@@ -5,6 +5,8 @@ export const decode = (text: string) =>
   text.replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (entity, code: string) => {
     if (code[0] === '#') {
       const point = code[1] === 'x' || code[1] === 'X' ? Number.parseInt(code.slice(2), 16) : Number(code.slice(1))
+      // half a character is none: HTML reads it so
+      if (point >= 0xd800 && point <= 0xdfff) return '\uFFFD'
       return Number.isFinite(point) && point > 0 && point <= 0x10ffff ? String.fromCodePoint(point) : entity
     }
     return NAMED[code.toLowerCase()] ?? entity

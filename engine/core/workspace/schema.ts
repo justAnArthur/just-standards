@@ -791,6 +791,58 @@ export const SiteTiming = z.strictObject({
 })
 export type SiteTiming = z.infer<typeof SiteTiming>
 
+/** The most of an address, and of a page's title, that a scan's result carries. Every address is cut the same way, so two of one page still match. */
+export const ADDRESS_MAX = 500
+export const TITLE_MAX = 200
+
+/**
+ * The pages a scan's crawl read, on the v1 result: the crawl that most checks share, never one made for this. All of it is the site's
+ * text, to be shown as text. Strict, as the v1 result is.
+ */
+export const Crawl = z.strictObject({
+  /** the most pages it reads */
+  limit: z.number().int().positive(),
+  pages: z.array(
+    z.strictObject({
+      /** as asked for */
+      url: z.string().max(ADDRESS_MAX),
+      /** where it ended up, only where that is another address */
+      final: z.string().max(ADDRESS_MAX).optional(),
+      /** 0: no answer */
+      status: z.number().int().nonnegative(),
+      via: z.enum(['home', 'sitemap', 'link']),
+      /** the `url` of the page here that links to it, the one with the fewest clicks from the home page; absent for the home page and for one that nothing read links to */
+      from: z.string().max(ADDRESS_MAX).optional(),
+      /** from `<title>`; absent for what isn't a page of the site */
+      title: z.string().max(TITLE_MAX).optional(),
+    }),
+  ),
+})
+export type Crawl = z.infer<typeof Crawl>
+
+/** How many pages a finding names, and what those of all findings together may take as JSON. */
+export const FOUND_PAGES_MAX = 20
+export const FOUND_PAGES_BYTES = 32 * 1024
+
+/** How many links a finding names, how many pages of each, the most of a link's text, and what all of them together may take as JSON. */
+export const LINKS_MAX = 100
+export const LINK_PAGES_MAX = 20
+export const LINK_TEXT_MAX = 120
+export const LINKS_BYTES = 64 * 1024
+
+/** A link that doesn't lead to a page, and where it stands: the site's own text, to be shown as text. */
+export const LinkProblem = z.strictObject({
+  /** the whole address the link names, without its fragment; not where a redirect led */
+  href: z.string().max(ADDRESS_MAX),
+  /** what it came to in the end; 0: no answer; for one that redirects ten times or in a loop, what the last request was answered */
+  status: z.number().int().nonnegative(),
+  /** the pages it stands on, by the `url` the crawl has them under, with its text there; the first ones */
+  pages: z.array(z.strictObject({ url: z.string().max(ADDRESS_MAX), text: z.string().max(LINK_TEXT_MAX) })).max(LINK_PAGES_MAX),
+  /** on how many pages it stands in all */
+  pages_total: z.number().int().positive(),
+})
+export type LinkProblem = z.infer<typeof LinkProblem>
+
 /**
  * Why a result is what it is, where its state alone doesn't say: for an `error`, why it couldn't be measured
  * (CouldntMeasureReason); `jurisdiction`, an `na` because the item's jurisdiction wasn't detected on the site.
@@ -829,6 +881,17 @@ export interface Outcome {
    * whether it is a refusal hosts are known to give (`knownRefusal`) or an error of the site's own.
    */
   answer?: HomeAnswer
+  /**
+   * On a failing check: the pages it held something against, by the `url` the crawl has them under, the ones the evidence names first
+   * (`pagesFound`). Absent when what failed is the whole site's, or the check doesn't say.
+   */
+  pages?: string[]
+  /** How many there are, only where `pages` doesn't hold them all. */
+  pages_total?: number
+  /** On a failing check of links: those that lead to no page, the ones the evidence names first (`linksFound` holds them to their limits). */
+  links?: LinkProblem[]
+  /** How many there are, with those that `links` leaves out. */
+  links_total?: number
   /** For an item that names jurisdictions: where the site's business was detected, and from what (R3). */
   jurisdiction?: string
 }

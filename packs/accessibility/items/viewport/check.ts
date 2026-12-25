@@ -1,6 +1,7 @@
 import { type Context, get, type Outcome, pathOf, select, withChecker } from 'just-standards/sdk'
 import { htmlPages, some } from 'just-standards/sdk/seo'
 import { refused } from 'just-standards/sdk/firewall'
+import { type PageProblem, pagesFound } from 'just-standards/sdk/links'
 
 /** A phone's browser: a site that serves phones their own HTML (dynamic serving) is read as a phone gets it. */
 const PHONE = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Mobile Safari/537.36'
@@ -26,7 +27,7 @@ export default async function viewport(ctx: Context): Promise<Outcome> {
   const pages = await htmlPages(ctx)
   if (!Array.isArray(pages)) return pages
 
-  const problems: string[] = []
+  const problems: PageProblem[] = []
   const unread: string[] = []
   const broken: string[] = []
   let read = 0
@@ -47,7 +48,7 @@ export default async function viewport(ctx: Context): Promise<Outcome> {
     read++
     const tags = (await select(await response.text(), 'meta[name]')).filter(tag => tag.attrs.name?.trim().toLowerCase() === 'viewport')
     const problem = problemOf(tags.map(tag => tag.attrs.content ?? ''))
-    if (problem) problems.push(`${path}: ${problem}`)
+    if (problem) problems.push({ page, said: `${path}: ${problem}` })
   }
 
   const skipped = [unread.length && `not read: ${some(unread, 3)}`, broken.length && `not pages: ${some(broken, 3)}`]
@@ -56,7 +57,15 @@ export default async function viewport(ctx: Context): Promise<Outcome> {
     .join('')
   const sample = `${read} pages read as a phone${skipped}`
   // what was read and found wrong stands; a pass has to cover every page, so one the phone couldn't read leaves it open
-  if (problems.length) return { state: 'fail', evidence: `${some(problems, 5)} (${sample})` }
+  if (problems.length)
+    return {
+      state: 'fail',
+      evidence: `${some(
+        problems.map(({ said }) => said),
+        5,
+      )} (${sample})`,
+      ...pagesFound(problems),
+    }
   if (unread.length)
     return {
       state: 'error',

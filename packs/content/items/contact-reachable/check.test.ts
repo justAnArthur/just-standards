@@ -38,6 +38,7 @@ test('passes linked contacts, fails an undialable link and a written-out number,
   expect(outcome.state).toBe('fail')
   expect(outcome.evidence).toContain(`/: tel: link "tel:+421 900 200 200 (0,60€/min.)" isn't a number a phone can dial`)
   expect(outcome.evidence).toContain('/vop: "+421 2 2086 2620" is written out but not a tel: link')
+  expect(outcome.pages).toEqual(['/', '/vop'].map(path => new URL(path, bad.url).href))
 })
 
 test('a footer that only links the contact page passes when that page offers a way in', async () => {

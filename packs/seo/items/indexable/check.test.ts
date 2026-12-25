@@ -39,7 +39,11 @@ test('pages without noindex, the same for crawlers, pass', async () => {
 })
 
 test('junk: an "index" tag beside a "noindex" one fails', async () => {
-  expect(await check(twoTags)).toMatchObject({ state: 'fail', evidence: expect.stringContaining('/vans: <meta name="robots" content="noindex">') })
+  expect(await check(twoTags)).toMatchObject({
+    state: 'fail',
+    evidence: expect.stringContaining('/vans: <meta name="robots" content="noindex">'),
+    pages: [new URL('/vans', twoTags.url).href],
+  })
 })
 
 test('junk: noindex served to Googlebot only fails', async () => {
