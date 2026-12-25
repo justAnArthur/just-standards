@@ -176,6 +176,12 @@ test('a part of the offer, businesses among others, a negation, a question or a 
 test('a statement under the heading of a part of the offer, or with an exception in brackets, is none', async () => {
   for (const heading of ['Wholesale', 'Veľkoobchod', 'Operatívny leasing', 'Pro plan', 'Teil B'])
     expect(await businessesOnly(`<h2>${heading}</h2><p>Our products are for businesses only.</p>`)).toBeUndefined()
+  // named one level up, or broken over two lines
+  for (const headings of ['<h1>Veľkoobchodné podmienky</h1><h2>1. Úvod</h2>', '<h2>Teil B</h2><h3>1. Geltung</h3>', '<h2>Terms<br>Wholesale</h2>'])
+    expect(await businessesOnly(`${headings}<p>Our products are for businesses only.</p>`)).toBeUndefined()
+  // a part that has ended says nothing of the next one
+  const ended = '<h2>Wholesale</h2><h3>Prices</h3><p>Ask us.</p><h2>Who may buy</h2><p>Our products are for businesses only.</p>'
+  expect(await businessesOnly(ended)).toBe('Our products are for businesses only')
   expect(await businessesOnly('<h2>Who may buy</h2><p>Our products are for businesses only.</p>')).toBe('Our products are for businesses only')
   for (const text of [
     'Our products are for businesses only (except the e-shop, open to everyone).',
