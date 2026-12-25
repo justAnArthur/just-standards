@@ -37,6 +37,24 @@ describe('leftovers', () => {
     expect(await leftovers(html('<title>{{ignored in head}}</title>', body))).toEqual([])
   })
 
+  // norma.site/sk, 2026-12-25: a list of what an account does names what isn't there yet
+  test('a named thing that is not there yet is an announcement; a page, a section or nothing named is unfinished', async () => {
+    for (const said of ['Pripravujeme: opravy ako pull requesty.', 'Coming soon: fixes as pull requests', 'Demnächst: Prüfungen auf jeder Vorschau'])
+      expect(await leftovers(html('', `<ul><li>${said}</li></ul>`))).toEqual([])
+    for (const said of [
+      'Pripravujeme',
+      'Pripravujeme:',
+      'Pripravujeme: novú stránku',
+      'Pripravujeme: obsah tejto sekcie',
+      'Stránku pripravujeme.',
+      'Coming soon: more information',
+      'Coming soon: our new website',
+      'Coming soon!',
+      'Under construction: our web shop',
+    ])
+      expect({ said, found: await leftovers(html('', `<section><h2>${said}</h2></section>`)) }).toEqual({ said, found: [`an unfinished section "${said}"`] })
+  })
+
   // just-standards.vercel.app/sk, 2026-12-13: "pravidlá, ktoré dovoľujú váš text zobraziť a citovať" is a sentence, not a template
   test('"váš text" in a sentence is prose; the whole text, alone or with its instruction, is a template left in', async () => {
     const prose = [

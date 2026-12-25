@@ -45,13 +45,25 @@ export const RULES: Rule[] = [
   {
     what: 'an unfinished section',
     test: node =>
-      node.length <= 80
+      node.length <= 80 && !announces(node)
         ? node.match(
             /\bcoming soon\b|\bunder construction\b|\bvo výstavbe\b|\bpripravujeme\b|\bčoskoro (tu|k dispozícii)\b|\bkemur (skjótt|bráðum)\b|\bkommer snart\b|\bin bearbeitung\b|\bdemnächst\b/i,
           )
         : null,
   },
 ]
+
+/**
+ * "Coming soon: fixes as pull requests" says of a named thing that it isn't there yet: a plan told honestly, not a section
+ * left empty. After the colon it names it in two words or more, and that isn't the page, the site or its content.
+ */
+const ANNOUNCEMENT = /^(?:coming soon|pripravujeme|čoskoro(?: k dispozícii)?|kommer snart|demnächst):\s+(?=\S+\s+\S)(.+)$/i
+const THE_PAGE_ITSELF =
+  /(?<!\p{L})(?:web|page|site|homepage|website|section|content|text|details|information|more|stránk\p{L}*|sekci\p{L}*|obsah\p{L}*|informáci\p{L}*|viac|seite|webseite|website|bereich|inhalt\p{L}*|informationen|mehr|sid\p{L}*|side\p{L}*|innehåll|innhold|indhold)(?!\p{L})/iu
+const announces = (node: string) => {
+  const named = ANNOUNCEMENT.exec(node.trim())?.[1]
+  return named !== undefined && !THE_PAGE_ITSELF.test(named)
+}
 
 /** URL attributes a broken expression leaves its mark in: `href="/cars/undefined"`. */
 const BROKEN_URL = /(^|[/=?&])(undefined|null|NaN)([/?&#]|$)/
