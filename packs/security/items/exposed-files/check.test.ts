@@ -48,13 +48,41 @@ test('a host refusing the home page too is an error, never met', async () => {
   expect(await exposedFiles(ctx(`http://localhost:${forbidden.port}`))).toMatchObject({ state: 'error', reason: 'refused' })
 })
 
-test("a refused path is couldn't measure, named, never not served", async () => {
-  const blocked = site({ '/': page, '/.git/HEAD': () => new Response('Forbidden', { status: 403 }) })
-  const outcome = await exposedFiles(blocked.ctx())
-  blocked.server.stop(true)
+/** A site whose home page answers, and `answer` for every other path. */
+const host = async (answer: (path: string) => Response) => {
+  const server = Bun.serve({
+    port: 0,
+    fetch(request) {
+      const { pathname } = new URL(request.url)
+      return pathname === '/' ? new Response(page, { headers: { 'content-type': 'text/html' } }) : answer(pathname)
+    },
+  })
+  const outcome = await exposedFiles(ctx(`http://localhost:${server.port}`))
+  server.stop(true)
+  return outcome
+}
+const notFound = () => new Response('Not found', { status: 404 })
+const denied = (headers: Record<string, string> = {}) => new Response('Forbidden', { status: 403, headers })
+
+test("Apache's default, 403 on dotfiles and 404 elsewhere, passes", async () => {
+  const outcome = await host(path => (path.startsWith('/.') ? denied() : notFound()))
+  expect(outcome.state).toBe('pass')
+  expect(outcome.evidence).toContain('answered 403/404')
+})
+
+test("a firewall that refuses everything but the home page is couldn't measure", async () => {
+  const outcome = await host(() => denied())
   expect(outcome).toMatchObject({ state: 'error', reason: 'refused' })
-  expect(outcome.evidence).toContain('/.git/HEAD (403)')
-  expect(outcome.evidence).not.toContain('/.env (')
+  expect(outcome.evidence).toContain('refused by the host')
+  expect(outcome.evidence).toContain('/.env (403)')
+})
+
+test("a challenge on one path alone is couldn't measure, the path named", async () => {
+  const outcome = await host(path => (path === '/.env' ? denied({ 'cf-mitigated': 'challenge' }) : path.startsWith('/.') ? denied() : notFound()))
+  expect(outcome).toMatchObject({ state: 'error', reason: 'refused' })
+  expect(outcome.evidence).toContain('/.env (403)')
+  expect(outcome.evidence).not.toContain('/.git/HEAD (')
+  expect(outcome.evidence).toContain("answered 401/403 as the path's own rule")
 })
 
 test('the real files fail, by their content', async () => {
