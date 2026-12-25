@@ -80,6 +80,10 @@ test('a price whose currency comes first is quoted whole', async () => {
   expect(await sign('Only £34.99 a month')).toBe('the price "£34.99"')
   expect(await sign('From € 1 290 a year')).toBe('the price "€ 1 290"')
   expect(await sign('€9 2 sites')).toBe('the price "€9"')
+  expect(await sign('€1,290.50 a year')).toBe('the price "€1,290.50"')
+  expect(await sign('EUR 1 290,50 a year')).toBe('the price "EUR 1 290,50"')
+  expect(await sign('Only $5.')).toBe('the price "$5"')
+  expect(await sign('Een fonds van €480 miljoen')).toBeUndefined()
 })
 
 test('an offer that costs nothing is no sale; one with a price anywhere, or that names none, is', async () => {

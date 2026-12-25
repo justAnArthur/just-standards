@@ -105,6 +105,6 @@ export async function salesSign(served: string, linked: Link[], home: string) {
   const price = [...text.matchAll(new RegExp(PRICE, `g${PRICE.flags}`))].find(found => !figure(found))
   if (!price) return undefined
   // a currency written first is found with one digit: quoted with the rest of its amount
-  const rest = /^\D/.test(price[0]) ? /^(?:[\d.,]*\d)?(?: \d{3}(?!\d))*/.exec(text.slice(price.index + price[0].length))?.[0] : ''
+  const rest = /^\D/.test(price[0]) ? /^(?:[\d.,]*\d)?(?: \d{3}(?!\d))*(?:[.,]\d+)?/.exec(text.slice(price.index + price[0].length))?.[0] : ''
   return `the price "${price[0].trim()}${rest}"`
 }
