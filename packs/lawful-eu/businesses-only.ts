@@ -129,9 +129,10 @@ const MAX_TERMS = 6
 
 /**
  * The sentence in which the terms a home page links say that the site sells to businesses only. It doesn't settle that
- * consumer law asks nothing: the limit must be plain to whoever orders, and orders from consumers must be kept out in fact
- * (OLG Hamm, 16 November 2016, 12 U 52/16, headnotes 2 and 3 and paragraph 40: a shop whose terms shut consumers out still
- * owed them their rights, https://nrwe.justiz.nrw.de/olgs/hamm/j2016/12_U_52_16_Urteil_20161116.html). Served pages don't
+ * consumer law asks nothing. In Germany the limit must be plain to whoever orders, where consumers will see it, and
+ * contracts with consumers must be kept out to a considerable degree (OLG Hamm, 16 November 2016, 12 U 52/16, headnotes 2
+ * and 3, paragraphs 40, 43 and 55: a site whose terms shut consumers out, and whose notices were easy to miss, still owed
+ * them their rights, https://nrwe.justiz.nrw.de/olgs/hamm/j2016/12_U_52_16_Urteil_20161116.html). Served pages don't
  * show either, so a person looks (`businessesOnlyManual`). Undefined when the terms don't say so in the languages read
  * (en, de, sk, cs), when they or the home page speak to consumers of withdrawing, or when terms it links couldn't be read:
  * a shop may keep separate terms for businesses.
@@ -155,5 +156,5 @@ export async function sellsToBusinessesOnly(html: string, links: Link[], home: s
 /** What a check answers instead of not met where the terms say so: what it found, the sentence, and what to look at. */
 export const businessesOnlyManual = (found: string, sentence: string): Outcome => ({
   state: 'manual',
-  evidence: `${found}. Its terms say "${sentence}". Look whether that is plain to a visitor before ordering, not only in the terms, and whether a consumer can order all the same: only a shop that keeps consumers out in fact owes them nothing here`,
+  evidence: `${found}. Its terms say "${sentence}". Look whether that is plain to a visitor before ordering, not only in the terms, and whether the order itself keeps consumers out as far as it can, such as by a clear confirmation of being a business: otherwise consumer law may still apply`,
 })

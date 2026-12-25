@@ -236,13 +236,18 @@ describe('a site that sells to businesses only', () => {
   test('is a person’s to judge in all three: the terms alone don’t shut consumers out', async () => {
     const judged = {
       state: 'manual' as const,
-      evidence: expect.stringMatching(/Its terms say "Our products are for businesses only"\. Look whether .* a consumer can order/),
+      evidence: expect.stringMatching(/Its terms say "Our products are for businesses only"\. Look whether .* keeps consumers out/),
     }
     const ctx = serve(ONLY, COOKIES)
     for (const check of [withdrawalFunction, statement, terms]) expect(await check(ctx)).toEqual(judged)
     // the same for a statement that falls short
     const weak = serve(ONLY, '<a href="/accessibility">Accessibility</a>', { '/accessibility': html('<title>A</title>', 'We try.', 'en') })
     expect(await statement(weak)).toEqual(judged)
+  })
+
+  test('a statement whose page refuses the checker is still couldn’t measure', async () => {
+    const refused = serve(ONLY, '<a href="/accessibility">Accessibility</a>', { '/accessibility': () => new Response('no', { status: 403 }) })
+    expect(await statement(refused)).toMatchObject({ state: 'error', reason: 'refused' })
   })
 
   test('junk: terms that couldn’t be read may speak to consumers, so nothing is excused by the others', async () => {

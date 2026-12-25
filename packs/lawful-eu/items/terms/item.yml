@@ -24,7 +24,7 @@ basis:
       type: law
 jurisdictions: [eu]
 manual:
-  - "where the terms say the site sells to businesses only: the limit is plain to a visitor before ordering, not only in the terms, and consumers are kept from ordering in fact; otherwise consumer law still applies (for Germany: OLG Hamm, 12 U 52/16)"
+  - "where the site says it sells to businesses only: the limit is plain to a visitor before ordering, not only in the terms, and the order itself keeps consumers out as far as it can (for Germany: OLG Hamm, 12 U 52/16). Consumer law then doesn't apply; otherwise it may"
   - "the terms give every item of Art. 6(1) that applies: the total price with taxes and delivery, payment and delivery terms, the legal guarantee, the right of withdrawal or why there is none, and the model withdrawal form"
 runs_on: anonymous
 cost: free

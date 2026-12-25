@@ -27,7 +27,7 @@ basis:
       type: spec
 jurisdictions: [eu]
 manual:
-  - "where the terms say the site sells to businesses only: the limit is plain to a visitor before ordering, not only in the terms, and consumers are kept from ordering in fact; otherwise consumer law still applies (for Germany: OLG Hamm, 12 U 52/16)"
+  - "where the site says it sells to businesses only: the limit is plain to a visitor before ordering, not only in the terms, and the order itself keeps consumers out as far as it can (for Germany: OLG Hamm, 12 U 52/16). Consumer law then doesn't apply; otherwise it may"
   - "the operator is not a microenterprise (fewer than 10 people and at most €2 million turnover or balance sheet), which the EAA exempts for services (Art. 4(5))"
   - "the statement is true: the status it gives matches what the accessibility checks find"
   - "the national law may ask for more, such as the market-surveillance authority (Germany's BFSG, Annex 3)"

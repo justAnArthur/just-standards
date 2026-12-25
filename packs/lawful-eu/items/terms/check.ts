@@ -137,10 +137,10 @@ export default async function terms({ asset }: Context): Promise<Outcome> {
   if (missing.length) {
     const where = lang ? ` in ${lang}` : ''
     const evidence = `the site sells (${sells}), and ${shown.join(', ')} say nothing${where} about ${missing.join(', ')}${rest}`
+    if (unread) return { state: 'error', reason: 'refused', evidence }
     // what Art. 6 asks the terms to say is a consumer's to know
     const businesses = await sellsToBusinessesOnly(home.html, links, home.final)
-    if (businesses) return businessesOnlyManual(evidence, businesses)
-    return unread ? { state: 'error', reason: 'refused', evidence } : { state: 'fail', evidence }
+    return businesses ? businessesOnlyManual(evidence, businesses) : { state: 'fail', evidence }
   }
   return { state: 'pass', evidence: `${shown.join(', ')} cover the price, withdrawal or cancellation, and complaints${rest}` }
 }

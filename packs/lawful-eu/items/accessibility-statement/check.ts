@@ -83,9 +83,9 @@ export default async function accessibilityStatement({ asset }: Context): Promis
   }
   const linked = [...new Set([...linksFrom.values()].flat())]
   /** Not met, or a person's to judge where the terms say the site sells to businesses only: the EAA covers e-commerce with consumers. */
-  const missed = async (evidence: string, otherwise: Outcome = { state: 'fail', evidence }): Promise<Outcome> => {
+  const missed = async (evidence: string): Promise<Outcome> => {
     const businesses = await sellsToBusinessesOnly(home.html, links, home.final)
-    return businesses ? businessesOnlyManual(evidence, businesses) : otherwise
+    return businesses ? businessesOnlyManual(evidence, businesses) : { state: 'fail', evidence }
   }
   if (linked.length === 0) return missed(`the site sells (${sells}), and none of ${read.length} pages links an accessibility statement`)
   const baseline = await baselineOf(home.final)
@@ -103,7 +103,7 @@ export default async function accessibilityStatement({ asset }: Context): Promis
   if (good.length === 0) {
     const reasons = linked.map(url => `${pathOf(url)} ${gaps.get(url)?.law.join(', ')}`)
     const evidence = `the site sells (${sells}), and the accessibility statement it links falls short: ${reasons.slice(0, SHOWN).join('; ')}`
-    return missed(evidence, unread ? { state: 'error', reason: 'refused', evidence } : undefined)
+    return unread ? { state: 'error', reason: 'refused', evidence } : missed(evidence)
   }
 
   // the statement itself needn't link itself
