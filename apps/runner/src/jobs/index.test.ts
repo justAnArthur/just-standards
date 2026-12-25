@@ -8,8 +8,7 @@ import { type Api, ApiError, type Job, type LineKind, type ReportAnswer, RunEnde
 import { type FakeRepo, fakeGithub, hungLfs, lfsFiles, listener, localOrigin, marks, sha } from '../testing/fixtures.ts'
 import { gate } from '../trust/index.ts'
 import { env, ownBun, setEnv } from 'just-standards/env'
-import { appFolder } from '../git/index.ts'
-import { unpushed } from '../git/copies.ts'
+import { appFolder, unpushed } from '../git/index.ts'
 import { bunGit, bunSpawn, lineOf, type Proc, proposalOf, runJob, type Spawn, writeWorkspace } from './index.ts'
 import type { JobWorker } from './worker.ts'
 
@@ -830,7 +829,7 @@ test('the checks before the fix share the judges’ part of the maximum in turn,
     const result = (cost: object) => fakeProc([JSON.stringify({ type: 'result', item: 'seo/x', asset: 'www', state: 'fail', ...cost })])
     const procs = [...costs.map(result), fakeProc([JSON.stringify({ type: 'run', event: 'finished', run: { id: 'r', state: 'done' } })])]
     const { h, ctx } = await harness(procs)
-    await runJob({ ...job, sources: [], items, worker: { ...job.worker, max_cost_usd } }, ctx)
+    await runJob({ ...job, sources: [], items, worker: { ...(job.worker as object), max_cost_usd } }, ctx)
     const fix = h.spawned.at(-1)!
     return {
       given: h.options.slice(0, items.length).map(options => Number(Number(options.env?.STANDARDS_AI_RUN_USD).toFixed(6))),
