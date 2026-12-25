@@ -1,5 +1,5 @@
 // robots.txt as RFC 9309 reads it, for the pages a journey's browser opens.
-import { checker } from '../expect.ts'
+import { checker } from '../../expect.ts'
 
 interface Rule {
   allow: boolean

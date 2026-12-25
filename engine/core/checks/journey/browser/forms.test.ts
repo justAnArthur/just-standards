@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from 'bun:test'
-import { canLaunch } from '../index.ts'
-import { click, refOf, testSite } from './fixtures/harness.ts'
+import { canLaunch } from '../../index.ts'
+import { click, refOf, testSite } from '../fixtures/harness.ts'
 import { act, type Session, settle, snapshot } from './page.ts'
 
 const forms: Record<string, string> = {

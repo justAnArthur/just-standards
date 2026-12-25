@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from 'bun:test'
-import { canLaunch } from '../index.ts'
+import { canLaunch } from '../../index.ts'
 import { coverOf } from './cover.ts'
-import { click, testSite } from './fixtures/harness.ts'
+import { click, testSite } from '../fixtures/harness.ts'
 import { type Session, snapshot } from './page.ts'
 
 const veil = 'position:fixed;inset:0;background:#fffe;z-index:10'

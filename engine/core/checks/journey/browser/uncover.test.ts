@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from 'bun:test'
-import { canLaunch } from '../index.ts'
-import { refOf, testSite } from './fixtures/harness.ts'
+import { canLaunch } from '../../index.ts'
+import { refOf, testSite } from '../fixtures/harness.ts'
 import { snapshot } from './page.ts'
 import { uncover } from './probe.ts'
 

@@ -1,9 +1,9 @@
 import { afterAll, describe, expect, test } from 'bun:test'
-import { canLaunch } from '../index.ts'
-import { refOf, testSite } from './fixtures/harness.ts'
+import { canLaunch } from '../../index.ts'
+import { refOf, testSite } from '../fixtures/harness.ts'
 import { snapshot } from './page.ts'
 import { lastPage, pressEffects } from './probe.ts'
-import type { PressEffects } from './run.ts'
+import type { PressEffects } from '../run.ts'
 
 const site = testSite({
   '/press': `<button type="button">Noop</button>

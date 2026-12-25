@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from 'bun:test'
-import { canLaunch } from '../index.ts'
-import { mayOpen } from '../web/index.ts'
-import { click, testSite } from './fixtures/harness.ts'
+import { canLaunch } from '../../index.ts'
+import { click, testSite } from '../fixtures/harness.ts'
+import { mayOpen } from './robots.ts'
 
 const may = (robots: string, path: string) => mayOpen(robots, new URL(path, 'https://acme.test/'))
 

@@ -2,7 +2,7 @@
 // selector engine with `contentScript` runs): the page can replace no function or property this hears. A form or a document
 // answers a name with the element so named, so every property is read from the prototype.
 import { type ElementHandle, type Frame, type Page, selectors } from 'playwright-core'
-import type { ComputedStyleOf, DomDocument, DomElement } from '../web/index.ts'
+import type { ComputedStyleOf, DomDocument, DomElement } from '../../web/index.ts'
 
 const ENGINE = 'journey-cover'
 

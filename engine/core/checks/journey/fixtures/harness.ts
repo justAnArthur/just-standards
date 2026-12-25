@@ -1,7 +1,7 @@
 // A loopback site and a session on it, for the tests of the browser side. Test-only.
 import { loopback } from 'just-standards/sdk/testing/loopback'
 import { browsing, closeBrowser } from '../../index.ts'
-import { act, openSession, type Session, settle, snapshot, type Snapshot } from '../page.ts'
+import { act, openSession, type Session, settle, snapshot, type Snapshot } from '../browser/page.ts'
 import { fixture } from './server.ts'
 
 type Route = string | ((request: Request) => Response | Promise<Response>)

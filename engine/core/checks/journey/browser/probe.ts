@@ -1,10 +1,10 @@
 // What the program itself asks of the page when a run ends: whether a cover stays, what a press does, what the page holds.
 // The model has no part in it, and every click is one the model's rules allow.
 import type { Dialog, ElementHandle, Page } from 'playwright-core'
-import { rankedLegalLinks } from '../web/index.ts'
+import { rankedLegalLinks } from '../../web/index.ts'
 import { coverOf, type CoverButton, type Look, scrollTo } from './cover.ts'
 import { act, type Acted, press, type Session, settle, type Snapshot, visibleTextOf } from './page.ts'
-import type { Control, Cover, LastPage, PressEffects, UsableField } from './run.ts'
+import type { Control, Cover, LastPage, PressEffects, UsableField } from '../run.ts'
 
 /** More buttons than these in a cover, and it isn't said to stay. */
 const MAX_PRESSES = 8

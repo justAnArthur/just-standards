@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from 'bun:test'
-import { setEnv } from '../../env/index.ts'
-import { canLaunch, closeBrowser } from '../index.ts'
-import { click, html, open, refOf, testSite } from './fixtures/harness.ts'
+import { setEnv } from '../../../env/index.ts'
+import { canLaunch, closeBrowser } from '../../index.ts'
+import { click, html, open, refOf, testSite } from '../fixtures/harness.ts'
 import { act, type Session, settle, snapshot } from './page.ts'
 
 const site = testSite({

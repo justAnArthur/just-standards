@@ -10,10 +10,10 @@ import { blankedAll, splitDetector } from '../bypass.ts'
 import { answerOf, challengedBy } from '../expect.ts'
 import { pageFence } from '../kinds/index.ts'
 import { browsing, keyOf, robotsOf } from '../web/index.ts'
-import { coverOf, type Look, scrollTo } from './cover.ts'
+import { coverOf, type Look, scrollTo } from './browser/cover.ts'
 import type { Errand, Task } from './errand.ts'
 import { type EvidenceStep, type RunRecord, writeEvidence } from './evidence.ts'
-import type { RefusedAction } from './forms.ts'
+import type { RefusedAction } from './browser/forms.ts'
 import { Halt, type Model, type Step, type Usage } from './model.ts'
 import {
   act,
@@ -28,8 +28,8 @@ import {
   snapshot,
   type Snapshot,
   visibleTextOf,
-} from './page.ts'
-import { lastPage, pressEffects, uncover, whereabouts } from './probe.ts'
+} from './browser/page.ts'
+import { lastPage, pressEffects, uncover, whereabouts } from './browser/probe.ts'
 import { ofTask } from './proof.ts'
 import { Action, NOTE_CHARS, TOOLS, words } from './tools.ts'
 

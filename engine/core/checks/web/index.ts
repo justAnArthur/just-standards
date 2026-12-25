@@ -36,15 +36,27 @@ export {
 export { BROWSER_UA, CRAWLER_UA, sameForUa, Unverifiable } from './cloaking.ts'
 export { ffprobe, imageSize, KIND_OF, mp4Info, pngPixels, sniff, videoInfo } from './media.ts'
 export type { ImageSize, Pixels, Sniffed, VideoInfo } from './media.ts'
-export { isNested, jsonLdNodes, NESTED, nodesOfType, ownJsonLdNodes, normalize, propertyText, shownOn, visibleText } from './text.ts'
+export {
+  digits,
+  EMAIL,
+  isNested,
+  jsonLdNodes,
+  NESTED,
+  nodesOfType,
+  ownJsonLdNodes,
+  normalize,
+  phonesIn,
+  propertyText,
+  samePhone,
+  shownOn,
+  visibleText,
+} from './text.ts'
 export type { JsonLdNode } from './text.ts'
 export type { Page } from './crawl.ts'
-export { digits, EMAIL, phonesIn, samePhone } from './phones.ts'
 export { addressOf, crawlMap, placedOn, wordsOf } from './crawl-map.ts'
 export { type FoundLink, linksFound } from './found-links.ts'
 export { type PageProblem, pagesFound } from './found-pages.ts'
 export { hidesByStyle, unseenDepth } from './hidden.ts'
-export { mayOpen } from './robots.ts'
 export { decode, select, streamed } from './html.ts'
 export { legalLinks as rankedLegalLinks } from './imprint.ts'
 export type { Element } from './html.ts'

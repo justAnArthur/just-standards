@@ -1,12 +1,13 @@
 // The browser side of a run: the gate every request of the page passes, what the model sees of the page, and what an
 // action does to it.
 import type { BrowserContext, CDPSession, ElementHandle, Frame, Locator, Page, Request } from 'playwright-core'
-import { assertPublic, PrivateAddressError } from '../../guard/index.ts'
-import { challengedBy } from '../expect.ts'
-import { type DomDocument, type DomElement, mayOpen } from '../web/index.ts'
+import { assertPublic, PrivateAddressError } from '../../../guard/index.ts'
+import { challengedBy } from '../../expect.ts'
+import type { DomDocument, DomElement } from '../../web/index.ts'
 import { coverOf, registerCover } from './cover.ts'
 import { type RefusedAction, stopForms, wouldPost } from './forms.ts'
-import { type Action, forbiddenAddress, forbiddenButton, forbiddenLink, words } from './tools.ts'
+import { mayOpen } from './robots.ts'
+import { type Action, forbiddenAddress, forbiddenButton, forbiddenLink, words } from '../tools.ts'
 
 /** Why something isn't done: a code for the record, and words for the model and the reader. */
 export interface Barred {
