@@ -43,7 +43,7 @@ const record = (run: 1 | 2, result: Result['outcome'], steps: Step[], quote?: st
   ms: 100,
   viewport: { w: 1366, h: 768 },
   result: { outcome: result, atStep: steps.length, ...(quote ? { quote: { text: quote, atStep: 2 } } : {}) },
-  cost: { tokensIn: 1, tokensOut: 1, usd: 0.01 },
+  cost: { tokensIn: 1, tokensOut: 1, usd: 0.01, uncountedUsd: 0 },
   refusedRequests: [],
   steps,
 })
@@ -57,6 +57,7 @@ const base = (run: 1 | 2, over: Partial<Run> = {}): Run => ({
   moved: false,
   robots: false,
   gated: false,
+  untried: [],
   ...over,
 })
 
@@ -238,6 +239,13 @@ describe('two runs', () => {
   test('a page that moves by itself still shows a quote, a status and a cover, never an unchanged press', () => {
     for (const run of [reached(1, '5 €'), errored(1, 404), covered(1)]) expect(proofOf('price', { ...run, moved: true })).toBeDefined()
     expect(proofOf('price', { ...unchanged(1), moved: true })).toBeUndefined()
+  })
+
+  test('a way of the task left untried stops nothing, though a quote still shows it reached', () => {
+    const untried = ['Book online']
+    for (const run of [errored(1, 404), covered(1), unchanged(1)]) expect(proofOf('price', { ...run, untried })).toBeUndefined()
+    expect(proofOf('price', { ...reached(1, '5 €'), untried })).toBeDefined()
+    expect(verdict(run => ({ ...covered(run), untried }))).toEqual({ state: 'unclear', reason: 'no_proof' })
   })
 
   test('page_moves only where it mattered', () => {

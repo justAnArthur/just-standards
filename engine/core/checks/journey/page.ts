@@ -2,6 +2,7 @@
 // action does to it.
 import type { BrowserContext, CDPSession, ElementHandle, Frame, Locator, Page, Request } from 'playwright-core'
 import { assertPublic, PrivateAddressError } from '../../guard/index.ts'
+import { challengedBy } from '../expect.ts'
 import { type DomDocument, type DomElement, mayOpen } from '../web/index.ts'
 import { coverOf, registerCover } from './cover.ts'
 import { type RefusedAction, stopForms, wouldPost } from './forms.ts'
@@ -26,6 +27,8 @@ export interface Load {
   url: string
   status: number
   redirected: boolean
+  /** a firewall's challenge, not the site's own answer */
+  challenged: boolean
 }
 
 export interface Session {
@@ -201,7 +204,12 @@ export async function openSession(context: BrowserContext, site: URL, goal: stri
     const status = response.status()
     const request = response.request()
     if ((status < 300 || status >= 400) && isDocument(request, page.mainFrame()))
-      opened.loads.push({ url: response.url(), status, redirected: request.redirectedFrom() !== null })
+      opened.loads.push({
+        url: response.url(),
+        status,
+        redirected: request.redirectedFrom() !== null,
+        challenged: challengedBy({ get: name => response.headers()[name] ?? null }) !== undefined,
+      })
   })
   return opened
 }

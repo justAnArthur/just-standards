@@ -41,7 +41,7 @@ describe.skipIf(!canRun)('pressEffects', () => {
   const pressed = (name: string, role = 'button') =>
     site.visit('/press', async session => {
       const seen = await snapshot(session.page)
-      return pressEffects(session, seen, refOf(seen, role, name))
+      return (await pressEffects(session, seen, refOf(seen, role, name))).effects
     })
 
   test('a button that does nothing', async () => expect(await pressed('Noop')).toEqual(quiet), 30_000)

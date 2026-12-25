@@ -43,7 +43,8 @@ export const RunRecord = z.strictObject({
     quoteRefused: z.enum(['short', 'not_on_page', 'repeats_goal']).optional(),
   }),
   answer: z.string().optional(),
-  cost: z.strictObject({ tokensIn: count.nullable(), tokensOut: count.nullable(), usd: z.number().nonnegative() }),
+  /** `uncountedUsd`: of `usd`, what was booked at its worst case because nobody said what it cost */
+  cost: z.strictObject({ tokensIn: count.nullable(), tokensOut: count.nullable(), usd: z.number().nonnegative(), uncountedUsd: z.number().nonnegative() }),
   refusedRequests: z.array(z.strictObject({ method: z.string(), url: z.string(), atStep: count })),
   steps: z.array(EvidenceStep),
 })

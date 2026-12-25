@@ -3,7 +3,7 @@
 import type { Dialog, ElementHandle, Page } from 'playwright-core'
 import { rankedLegalLinks } from '../web/index.ts'
 import { coverOf, type CoverButton, type Look, scrollTo } from './cover.ts'
-import { act, press, type Session, settle, type Snapshot, visibleTextOf } from './page.ts'
+import { act, type Acted, press, type Session, settle, type Snapshot, visibleTextOf } from './page.ts'
 import type { Control, Cover, LastPage, PressEffects, UsableField } from './run.ts'
 
 /** More buttons than these in a cover, and it isn't said to stay. */
@@ -137,8 +137,8 @@ export async function uncover(session: Session, ref: string): Promise<Omit<Cover
 /** The accessibility tree without the refs and the focus, which a press moves by itself. */
 const treeOf = async (page: Page) => (await page.ariaSnapshot({ mode: 'ai' })).replace(/ \[(?:ref=\w+|active|cursor=pointer)\]/g, '')
 
-/** What happens during one press of `ref`; undefined where the press didn't take place. */
-export async function pressEffects(session: Session, seen: Snapshot, ref: string): Promise<PressEffects | undefined> {
+/** One click on `ref`, and what happened during it; no `effects` where the press didn't take place. */
+export async function pressEffects(session: Session, seen: Snapshot, ref: string): Promise<{ acted: Acted; effects?: PressEffects }> {
   const { page, browser } = session
   const quiet = await settle(page)
   const before = { address: page.url(), text: await visibleTextOf(page), tree: await treeOf(page) }
@@ -160,9 +160,9 @@ export async function pressEffects(session: Session, seen: Snapshot, ref: string
   const refused = gated + session.refusedActions.length
   try {
     const acted = await act(session, seen, { tool: 'click', ref })
-    if (acted.failed) return
+    if (acted.failed) return { acted }
     const idle = acted.refusal ? true : await settle(page)
-    return {
+    const effects = {
       address: page.url() !== before.address,
       text: (await visibleTextOf(page)) !== before.text,
       tree: (await treeOf(page)) !== before.tree,
@@ -172,6 +172,7 @@ export async function pressEffects(session: Session, seen: Snapshot, ref: string
       refused: !!acted.refusal || session.refused.length + session.refusedActions.length > refused,
       loading: !quiet || !idle,
     }
+    return { acted, effects }
   } finally {
     for (const [event, listener] of Object.entries(on)) page.off(event as 'popup', listener as () => void)
     browser.off('Page.frameRequestedNavigation', away)
@@ -196,13 +197,16 @@ export async function usableFields(page: Page) {
   return fields
 }
 
+/** What the page shown is called. */
+export async function whereabouts(page: Page) {
+  const [heading] = await page.$$('h1:visible')
+  return { url: page.url(), title: await page.title(), heading: heading ? (await heading.innerText()).replace(/\s+/g, ' ').trim() : '' }
+}
+
 /** The page a run ended on. */
 export async function lastPage({ page }: Session): Promise<LastPage> {
-  const [heading] = await page.$$('h1:visible')
   return {
-    url: page.url(),
-    title: await page.title(),
-    heading: heading ? (await heading.innerText()).replace(/\s+/g, ' ').trim() : '',
+    ...(await whereabouts(page)),
     text: await visibleTextOf(page),
     fields: await usableFields(page),
   }

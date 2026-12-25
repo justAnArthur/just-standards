@@ -38,7 +38,9 @@ const ADDRESSES = [
 const hasContactForm = ({ fields }: LastPage) =>
   fields.some(field => field.type === 'textarea') && fields.some(field => field.type === 'email' || field.type === 'tel')
 
-const speaksHere = (task: Task, { url, title, heading }: LastPage) => [title, heading, unescaped(new URL(url).pathname)].some(text => speaksOf(task, text))
+type Where = Pick<LastPage, 'url' | 'title' | 'heading'>
+
+const speaksHere = (task: Task, { url, title, heading }: Where) => [title, heading, unescaped(new URL(url).pathname)].some(text => speaksOf(task, text))
 
 function fits(task: Task, quote: string, last: LastPage) {
   if (task === 'price') return hasAmount(quote)
@@ -47,7 +49,8 @@ function fits(task: Task, quote: string, last: LastPage) {
   return last.fields.some(field => field.type !== 'search') && (speaksHere(task, last) || speaksOf(task, last.text))
 }
 
-const ofTask = (task: Task, control: Control, last: LastPage) => speaksOf(task, control.name) || (control.field && speaksHere(task, last))
+/** A control is the task's where its name says so, or it is a field of a page that does. */
+export const ofTask = (task: Task, control: Control, last: Where) => speaksOf(task, control.name) || (control.field && speaksHere(task, last))
 
 function quoteProof(task: Task, { record, last }: Run): Proof | undefined {
   const { quote } = record.result
@@ -97,7 +100,8 @@ function unchangedProof(task: Task, { record, last, press, moved }: Run): Proof 
 export function proofOf(task: Task, run: Run): Proof | undefined {
   const { outcome } = run.record.result
   if (outcome === 'reached') return quoteProof(task, run)
-  if (outcome !== 'not-reachable' || run.robots || run.gated) return
+  // a way of the task nobody tried may be the site's way
+  if (outcome !== 'not-reachable' || run.robots || run.gated || run.untried.length) return
   return statusProof(task, run) ?? coveredProof(task, run) ?? unchangedProof(task, run)
 }
 

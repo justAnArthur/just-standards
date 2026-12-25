@@ -259,6 +259,7 @@ function engine() {
     }
     const { buttons, cover, ...facts } = look(root, at)
     if (mode === 'buttons') return buttons
+    if (mode === 'fields') return cover ? all(cover).filter(node => isField(node) && drawn(node)) : []
     const carrier = read<(tag: string) => DomElement>(global.document, 'createElement')('div')
     ;(carrier as unknown as { textContent: string }).textContent = JSON.stringify({
       ...facts,
@@ -283,6 +284,8 @@ export const scrollTo = async (element: ElementHandle, block: 'start' | 'center'
 export interface Look extends Facts {
   /** the cover's buttons, in the order of `buttons` */
   handles: () => Promise<ElementHandle[]>
+  /** the cover's form fields */
+  fields: () => Promise<ElementHandle[]>
 }
 
 /**
@@ -302,6 +305,7 @@ export async function coverOf(page: Page, element: ElementHandle): Promise<Look>
     links: [],
     clickable: false,
     handles: none,
+    fields: none,
   }
   // the library asks the page's own world for an element's frame, which the page can break: only where there is more than one
   let frame = page.frames().length > 1 ? await element.ownerFrame() : page.mainFrame()
@@ -319,10 +323,12 @@ export async function coverOf(page: Page, element: ElementHandle): Promise<Look>
       const [holder, offset] = [target, at]
       // a corner is the covering frame's own: only the page's can be clicked from here
       const corner = frame.parentFrame() ? undefined : facts.corner
-      found = { ...facts, corner, name: self.name, field: self.field, handles: () => holder.$$(`${ENGINE}=buttons${offset}`) }
+      const handles = () => holder.$$(`${ENGINE}=buttons${offset}`)
+      const fields = () => holder.$$(`${ENGINE}=fields${offset}`)
+      found = { ...facts, corner, name: self.name, field: self.field, handles, fields }
     }
     const parent: Frame | null = frame.parentFrame()
-    if (!parent) return found ?? { ...facts, name: self.name, field: self.field, handles: none }
+    if (!parent) return found ?? { ...facts, name: self.name, field: self.field, handles: none, fields: none }
     target = await frame.frameElement()
     const outer = await target.boundingBox()
     if (!box || !outer) return { ...nothing, name: self.name, field: self.field }
