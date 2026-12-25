@@ -156,6 +156,7 @@ export default async function hreflang(ctx: Context): Promise<Outcome> {
   const declared = site.locales.map(locale => `${locale.code} (${locale.via.join(', ')})`).join(', ')
   const unread: string[] = []
   const sitemap = await sitemapMap(ctx.asset.url as string, unread)
+  const sitemapRefused = unread.length > 0
 
   const linked = new Map<Page, Alternate[]>()
   for (const page of pages) {
@@ -224,7 +225,10 @@ export default async function hreflang(ctx: Context): Promise<Outcome> {
       }
       if (code.toLowerCase() === 'x-default') continue
       if (!answer.alternates.some(back => sameUrl(back.href, page.final) || sameUrl(back.href, page.url))) {
-        problems.push(`${path}: hreflang ${code} → ${pathOf(href)}, which doesn't link back`)
+        const none = `${path}: hreflang ${code} → ${pathOf(href)}, which doesn't link back`
+        // the way back may be in the sitemap the checker wasn't given
+        if (sitemapRefused) unread.push(`${none} in its HTML or Link header, and the sitemap was refused`)
+        else problems.push(none)
       }
       if (answer.lang && primary(answer.lang) !== primary(code))
         notes.push(`${path}: hreflang ${code} → ${pathOf(href)}, a page in <html lang="${answer.lang}">`)

@@ -13,7 +13,6 @@ import {
   whyUnanswered,
 } from 'just-standards/sdk'
 import { answerOf, refusalAt, refused } from 'just-standards/sdk/firewall'
-import { unlessUnread, standing } from 'just-standards/sdk/links'
 import { htmlPages } from 'just-standards/sdk/seo'
 import { decoded, some } from 'just-standards/sdk/site'
 import { allowed, parseRobots, type Robots, rulesFor } from '../../robots.ts'
@@ -136,6 +135,8 @@ export default async function sitemap(ctx: Context): Promise<Outcome> {
   if (!Array.isArray(pages)) return pages
   const shut: string[] = []
   const robots = parseRobots(await robotsOf(asset.url, shut))
+  // which sitemap the site names isn't known: whatever a guessed one holds says nothing for certain
+  if (shut.length) return { state: 'error', reason: 'refused', evidence: `${shut.join('; ')}, so which sitemap the site names isn't known` }
   const listed = await listedOf(asset.url, robots)
   if (!listed) {
     // a sitemap the host didn't let the checker read is not a missing one
@@ -176,17 +177,7 @@ export default async function sitemap(ctx: Context): Promise<Outcome> {
   const linked = pages.filter(page => page.via === 'link').length
   const named = unread.length ? `; ${some(unread, 5, ', ')} refused the checker, not read` : ''
   const sample = `${listed.length} URLs, ${checked} sampled; ${linked} pages found by links${named}`
-  if (problems.length > 0) {
-    // a page left out of the sitemap may be one a refused robots.txt disallows; the rest is in the sitemap as read
-    const findings = problems.map(text => ({ text, kind: text.includes("linked from the site aren't in it") ? ('missing' as const) : ('wrong' as const) }))
-    const { named, kind } = standing(findings, shut)
-    return unlessUnread({ state: 'fail', evidence: `the sitemap: ${some(named, 6)} (${sample})` }, shut, kind)
-  }
+  if (problems.length > 0) return { state: 'fail', evidence: `the sitemap: ${some(problems, 6)} (${sample})` }
   if (!checked && unread.length) return { state: 'error', reason: 'refused', evidence: `no sitemap URL was read (${sample})` }
-  // without robots.txt, what it names and disallows isn't known
-  return unlessUnread(
-    { state: 'pass', evidence: `the sitemap: ${sample}, all listed; every sampled URL answers 200 on the site's host, each page once, under one spelling` },
-    shut,
-    'missing',
-  )
+  return { state: 'pass', evidence: `the sitemap: ${sample}, all listed; every sampled URL answers 200 on the site's host, each page once, under one spelling` }
 }

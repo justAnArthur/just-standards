@@ -1,4 +1,4 @@
-import { type Kind, standing, unlessUnread } from 'just-standards/sdk/links'
+import { unlessUnread } from 'just-standards/sdk/links'
 import type { Context, Outcome } from 'just-standards/sdk'
 import {
   allLocations,
@@ -14,6 +14,7 @@ import {
   textOf,
   unreachable,
   type Survey,
+  locationVerdict,
 } from 'just-standards/sdk/places'
 
 /** A time as a page or JSON-LD writes it, compared without the leading zero and the separator: 08:00, 8.00 and 8:00 are one. */
@@ -43,22 +44,21 @@ async function judge(ctx: Context, found: Survey): Promise<Outcome> {
     return unlessUnread(none, found.unread, 'missing')
   }
 
-  const findings: { text: string; kind: Kind }[] = []
-  const refused: string[] = []
+  const faults: string[] = []
+  const unknown: string[] = []
   const owners = new Map<string, string[]>()
   let good = 0
   for (const place of locations) {
     const own = await locationPage(place, found, brand)
     const { broken } = own
-    // without a page of its own found, one the host refused may be it
-    const shut = own.page ? [] : [...own.refused, ...(found.unreadContact ? [found.unreadContact] : [])]
-    refused.push(...shut)
-    const kind: Kind = shut.length ? 'missing' : 'wrong'
+    unknown.push(...own.refused)
+    // a page found in place of a refused one says nothing for certain about this location
+    if (own.refused.length) continue
     // a business with one place: its contact page (or home page) is that place's page
     const page = own.page ?? (locations.length === 1 ? (found.contact ?? found.home) : undefined)
     const note = broken.length ? ` (its url ${broken.join(', ')})` : ''
     if (!page) {
-      findings.push({ text: `${describe(place)} has no page of its own${note}`, kind })
+      faults.push(`${describe(place)} has no page of its own${note}`)
       continue
     }
     const path = pathOf(page.final)
@@ -73,25 +73,18 @@ async function judge(ctx: Context, found: Survey): Promise<Outcome> {
       place.street ? !hasAddress(text, place) && `doesn't show the address "${place.street}"` : undefined,
       !hasHours(text) ? 'shows no opening hours' : missing.length ? `shows other hours than its JSON-LD (${missing.join(', ')} not on the page)` : undefined,
     ].filter(Boolean)
-    if (lacks.length) findings.push({ text: `${describe(place)}: ${path} ${lacks.join(', ')}${note}`, kind })
+    if (lacks.length) faults.push(`${describe(place)}: ${path} ${lacks.join(', ')}${note}`)
     else good++
   }
   if (locations.length > 1) {
     for (const [path, names] of owners) {
-      if (names.length > 1) findings.unshift({ text: `${names.length} locations share ${path} instead of a page each: ${some(names, 3, ', ')}`, kind: 'wrong' })
+      if (names.length > 1) faults.unshift(`${names.length} locations share ${path} instead of a page each: ${some(names, 3, ', ')}`)
     }
   }
   const sources = [found.locations.length && `${found.locations.length} in JSON-LD`, found.listed.length && `${found.listed.length} in the business context`]
   const counted = `${locations.length} location${locations.length > 1 ? 's' : ''}: ${sources.filter(Boolean).join(', ')}`
-  if (findings.length) {
-    const { named, kind } = standing(findings, refused)
-    return unlessUnread({ state: 'fail', evidence: `${some(named, 4)} (${counted})` }, refused, kind)
-  }
-  return unlessUnread(
-    { state: 'pass', evidence: `each of the ${counted} has an indexable page with its address and opening hours (${good} pages)` },
-    refused,
-    'missing',
-  )
+  const met: Outcome = { state: 'pass', evidence: `each of the ${counted} has an indexable page with its address and opening hours (${good} pages)` }
+  return locationVerdict(found, faults, unknown, named => ({ state: 'fail', evidence: `${some(named, 4)} (${counted})` }), met)
 }
 
 export default async function locationPages(ctx: Context): Promise<Outcome> {

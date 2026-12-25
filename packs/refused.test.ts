@@ -282,20 +282,3 @@ test('a 403 for an address that does not exist says a 404 would be right', async
   for (const check of [notFound, unknownLocale, llmsTxt]) expect((await check(at)).evidence).toContain('404 would be right')
   expect((await markdown({ ...at, item: await itemOf('ai-visibility/items/markdown') })).evidence).toContain('404 would be right')
 })
-
-test('sitemap: a refused robots.txt never hides what is wrong in the sitemap', async () => {
-  const server = Bun.serve({
-    port: 0,
-    fetch(request) {
-      const { origin, pathname } = new URL(request.url)
-      if (pathname === '/robots.txt') return no()
-      if (pathname === '/sitemap.xml')
-        return new Response(`<urlset><url><loc>${origin}/</loc></url><url><loc>https://other.test/a</loc></url></urlset>`, {
-          headers: { 'content-type': 'application/xml' },
-        })
-      return pathname === '/' ? answer(html('', 'Hi')) : new Response('nope', { status: 404 })
-    },
-  })
-  servers.push(server)
-  failed(await sitemap({ ...serve({}).ctx(), asset: { id: 'site', kind: 'website', url: `http://localhost:${server.port}` } }), 'on another host')
-})

@@ -1,6 +1,6 @@
 import type { Context, Outcome } from 'just-standards/sdk'
-import { askAbout, hostOf, pathOf, unlessUnread } from 'just-standards/sdk/links'
-import { allLocations, brandOf, jsonLd, locationPage, page, survey, textOf, unreachable } from 'just-standards/sdk/places'
+import { askAbout, hostOf, pathOf } from 'just-standards/sdk/links'
+import { allLocations, brandOf, jsonLd, locationPage, page, survey, textOf, unreachable, locationVerdict } from 'just-standards/sdk/places'
 
 /** Links that announce hours: opening hours, holidays, Christmas, Easter, summer or winter hours. */
 export const NOTICE =
@@ -46,8 +46,9 @@ export async function pagesFor(ctx: Context, refused: string[] = []) {
   for (const place of allLocations(found, brand)) {
     if (urls.length >= 2 + MAX_LOCATION_PAGES) break
     const own = await locationPage(place, found, brand)
-    if (!own.page) refused.push(...own.refused)
-    else if (!urls.includes(own.page.final)) urls.push(own.page.final)
+    refused.push(...own.refused)
+    // a page found in place of a refused one is not judged for this location
+    if (!own.refused.length && own.page && !urls.includes(own.page.final)) urls.push(own.page.final)
   }
   const host = hostOf(found.home.final)
   const notices = found.links.filter(link => hostOf(link.href) === host && (NOTICE.test(link.text) || NOTICE.test(pathOf(link.href))))
@@ -71,7 +72,15 @@ export default async function hoursCurrent(ctx: Context): Promise<Outcome> {
     if (read.refused) refused.push(`${pathOf(url)} was refused`)
     if (read.html) for (const notice of await staleNotices(read.html, today)) stale.push(`${pathOf(read.final)}: ${notice}`)
   }
-  if (stale.length) return { state: 'fail', evidence: `notices of changed hours whose dates have passed (today is ${today}): ${stale.slice(0, 4).join('; ')}` }
-  if (refused.length) return unlessUnread({ state: 'na', evidence: `read ${pages.map(pathOf).join(', ')}` }, refused, 'missing')
+  const found = await survey(ctx)
+  if (!found) return unreachable(ctx)
+  const gate = locationVerdict(
+    found,
+    stale,
+    refused,
+    named => ({ state: 'fail', evidence: `notices of changed hours whose dates have passed (today is ${today}): ${named.slice(0, 4).join('; ')}` }),
+    { state: 'pass', evidence: `read ${pages.map(pathOf).join(', ')}` },
+  )
+  if (gate.state !== 'pass') return gate
   return askAbout(ctx, pages, `Today is ${today}.`)
 }
