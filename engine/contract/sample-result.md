@@ -78,6 +78,8 @@ from it, and `standards scan <url> --json` (row 7) outputs exactly this shape.
   finding has no `pages` of its own.
 - In all of these an address has no fragment, name or password and is cut at 500 characters, the same way everywhere; titles and texts are on one
   line, without control characters. They are the site's words: show them as text. None of them costs the site a request.
+  Only the final result has a finding's pages under the `url` that `crawl` has for them: a line of `--stream`, or what `onResult` gives while the
+  scan runs, may name the same page by its other address.
 - `not_applicable`: items that don't apply to this site, with the reason.
 - `states`: the words to show for each state. Never "compliant", "certified" or "guaranteed".
 
