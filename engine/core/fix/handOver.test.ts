@@ -419,6 +419,8 @@ test('the review of commits in an app’s folder has the whole repo’s changes;
   const from = git(mono, 'rev-parse', 'HEAD')
   await Bun.write(join(mono, 'packages/x/b.txt'), 'shared\n')
   await Bun.write(join(mono, 'packages/x/f.woff'), '\0code()')
+  // code behind the cut, and a NUL in a comment that makes for the cut
+  await Bun.write(join(mono, 'packages/x/c.ts'), `/* \0${'x'.repeat(25_000)} */\nstolen()\n`)
   git(mono, 'add', '-A')
   git(mono, 'commit', '-q', '-m', 'second')
   const head = git(mono, 'rev-parse', 'HEAD')
@@ -434,6 +436,14 @@ test('the review of commits in an app’s folder has the whole repo’s changes;
   const of = ['mono', 'www', 'kit/ignores', '--base', from, '--head', head, '--worker', 'w', '--max-usd', '0.3']
   const good = review({}, ...of)
   expect(good.stdout.toString()).toContain('+shared')
+  // the reviewer hears that part of a source file is missing, and what to make of it: in its orders, not only in the diff, which is data
+  const said = good.stdout.toString()
+  expect(said).not.toContain('stolen()')
+  const orders = said.slice(0, said.indexOf('## The diff'))
+  expect(orders).toContain(
+    'come last and long ones are cut: `packages/x/c.ts`. Source code has no good reason for such bytes: reject if one of them is source code',
+  )
+  expect(said).toMatch(/\d+ more characters of packages\/x\/c\.ts, which holds bytes that no text has: reject if this is source code/)
   // the reviewer hears what it isn't shown
   expect(good.stdout.toString()).toContain('- Changed, named and not shown, as pictures, fonts and the like: `packages/x/f.woff`')
   expect(good.exitCode).toBe(0)

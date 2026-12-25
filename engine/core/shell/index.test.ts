@@ -287,7 +287,7 @@ test('a change can’t hide what it holds: not by its attributes, those of git�
   git(repo, 'add', '-A')
   commit('first')
   const same = await openDiff('HEAD', repo)
-  expect(same).toEqual({ ...(await reviewableDiff('HEAD', repo)), unseen: [] })
+  expect(same).toEqual({ ...(await reviewableDiff('HEAD', repo)), unseen: [], odd: [] })
   await Bun.write(join(repo, '.gitattributes'), '*.ts -diff binary\n')
   await Bun.write(join(repo, '.git/info/attributes'), '* -diff\n')
   for (const [path, text] of [
@@ -346,10 +346,11 @@ test('compiled code comes last and is cut, so that it hides nothing else', async
   await Bun.write(join(repo, 'src/x.ts'), 'theCode()\n')
   await Bun.write(join(repo, 'src/long.ts'), `${'y'.repeat(50_000)}\n`)
   commit()
-  const { stdout } = await openDiff('HEAD~1...HEAD', repo)
+  const { stdout, odd } = await openDiff('HEAD~1...HEAD', repo)
+  expect(odd).toEqual(['a.wasm'])
   expect(stdout.indexOf('+theCode()')).toBeLessThan(stdout.indexOf('a.wasm'))
   expect(stdout.indexOf('+theCode()')).toBeGreaterThan(0)
-  expect(stdout).toMatch(/… \(\d{7} more characters of a\.wasm, which holds bytes that no text has\)/)
+  expect(stdout).toMatch(/… \(\d{7} more characters of a\.wasm, which holds bytes that no text has: reject if /)
   // a long file of text is whole
   expect(stdout).toContain('y'.repeat(50_000))
   expect(stdout.length).toBeLessThan(75_000)

@@ -266,10 +266,14 @@ const nameOf = (path: string) =>
 
 /**
  * The same for a reviewer who sees nothing else: every file is shown, whatever the change's own `.gitattributes`, or a NUL byte in it, makes
- * git call it. Only one that is inert by its name, and holds bytes that no text has, is no more than named, in `unseen`. Which file is which
+ * git call it. Only one that is inert by its name, and holds bytes that no text has, is no more than named, in `unseen`. Any other that holds such bytes is in `odd`: it comes last, and is cut. Which file is which
  * is git's to say: in the text of a diff a file can pose as another.
  */
-export async function openDiff(range: string, cwd: string, signal?: AbortSignal): Promise<{ ok: boolean; stdout: string; stderr: string; unseen: string[] }> {
+export async function openDiff(
+  range: string,
+  cwd: string,
+  signal?: AbortSignal,
+): Promise<{ ok: boolean; stdout: string; stderr: string; unseen: string[]; odd: string[] }> {
   const diff = (...args: string[]) => untrustedGit(['diff', ...PLAIN_DIFF, '--text', ...args], { cwd, signal })
   const inert = (magic: string) => INERT_NAMES.map(name => `:(${magic}icase,glob)**/*.${name}`)
   const others = [...withoutLockfiles, ...inert('exclude,')]
@@ -290,6 +294,7 @@ export async function openDiff(range: string, cwd: string, signal?: AbortSignal)
   }
   try {
     let stdout = await said('--end-of-options', range, '--', ...others)
+    const names: string[] = []
     if (stdout.includes('\0')) {
       const files = await alone(others)
       // last, and cut, so that what can be read comes first
@@ -298,9 +303,10 @@ export async function openDiff(range: string, cwd: string, signal?: AbortSignal)
         .map(({ path, text }) => {
           const shown = text.slice(0, MAX_ODD).replaceAll('\0', '\uFFFD')
           return text.length > MAX_ODD
-            ? `${shown}\n… (${text.length - MAX_ODD} more characters of ${nameOf(path)}, which holds bytes that no text has)\n`
+            ? `${shown}\n… (${text.length - MAX_ODD} more characters of ${nameOf(path)}, which holds bytes that no text has: reject if this is source code, or if what you can't see could matter)\n`
             : shown
         })
+      names.push(...files.filter(file => file.odd).map(file => nameOf(file.path)))
       stdout = [...files.filter(file => !file.odd).map(file => file.text), ...odd].join('')
     }
     const pictures = await alone(inert(''))
@@ -310,10 +316,11 @@ export async function openDiff(range: string, cwd: string, signal?: AbortSignal)
       stderr: '',
       stdout: stdout + pictures.map(file => (file.odd ? `Binary file ${nameOf(file.path)} differs\n` : file.text)).join(''),
       unseen,
+      odd: names,
     }
   } catch (error) {
     if (!(error instanceof RunError)) throw error
-    return { ok: false, stdout: '', stderr: error.message, unseen: [] }
+    return { ok: false, stdout: '', stderr: error.message, unseen: [], odd: [] }
   }
 }
 
