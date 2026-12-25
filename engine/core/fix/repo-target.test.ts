@@ -1,7 +1,7 @@
 // What a fix run does with a repo's pull request where its preview says little: read against the loop from outside, so it
 // holds wherever the code that delivers a pull request lives.
 import { afterAll, afterEach, beforeAll, expect, test } from 'bun:test'
-import { existsSync, realpathSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { chmod, link, mkdir, mkdtemp, readdir, rm, stat, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -50,7 +50,7 @@ beforeAll(async () => {
   await chmod(join(dir, 'gh'), 0o755)
   await write(
     'packs/kit/pack.yml',
-    'id: kit\nversion: 1\ntitle: Kit\nitems: [ignores, answers, live, judged, unsaid, second, sonnet, sonnet2, sonnet3, opus, later, over]\n',
+    'id: kit\nversion: 1\ntitle: Kit\nitems: [ignores, answers, live, judged, unsaid, second, sonnet, sonnet2, sonnet3, opus, later, over, must, framed]\n',
   )
   for (const [id, cost, model, extra] of [
     ['judged', '0.5', 'haiku', ''],
@@ -67,6 +67,11 @@ beforeAll(async () => {
     await write(`packs/kit/items/${id}/item.yml`, item(id, check, `cost: model\nscope: repo\n${extra}`))
   }
   await write('packs/kit/items/ignores/item.yml', item('ignores', IGNORES))
+  await write('packs/kit/items/must/item.yml', item('must', IGNORES, 'severity: must\n'))
+  await write(
+    'packs/kit/items/framed/item.yml',
+    item('framed', '{ kind: repo, expect: [{ file: package.json }] }', 'applies_when: { dependency: dep }\nscope: repo\n'),
+  )
   await write('packs/kit/items/answers/item.yml', item('answers', ANSWERS))
   await write('packs/kit/items/live/item.yml', item('live', ANSWERS, 'preview: false\n'))
   await write(
@@ -925,4 +930,52 @@ test('the worker of an app in a monorepo is told its folder', async () => {
   }
   await fixing(['kit/live'], {}, onEvent, { asset: 'www' })
   expect(told).toContain('- Its folder: `apps/www`.')
+}, 20_000)
+
+/** What the record on disk says may still be spent, each time the run tells of a change: all that is left of one that is killed there. */
+async function heldAt(items: string[], fake: Record<string, string>) {
+  const held: [string | undefined, number | undefined, number | undefined][] = []
+  await fixing(items, fake, event => {
+    if (event.type !== 'run' || event.event !== 'changed') return
+    const saved = JSON.parse(readFileSync(join(dir, 'ws/.state/runs', event.run.id, 'run.json'), 'utf8')) as RunRecord
+    held.push([saved.stage, saved.cost_usd, saved.uncounted_usd])
+  })
+  return held
+}
+
+test('a run that is killed has told of what it may have spent: each part’s most is in its file before it starts', async () => {
+  const held = await heldAt(['kit/ignores'], { ...FIXES, FAKE_COSTS: '1,2', FAKE_REVIEW_COSTS: '0.5' })
+  expect(held).toContainEqual(['working', undefined, 6])
+  // round 2, after one of $1
+  expect(held).toContainEqual(['working', 1, 5])
+  expect(held).toContainEqual(['reviewing', 2, 4])
+  expect(held.at(-1)).toEqual(['reviewing', 2, undefined])
+}, 20_000)
+
+test('a turn the worker begins by itself and dies in counts with all it may have cost', async () => {
+  const { run } = await fixing(['kit/ignores'], { ...FIXES, FAKE_FIX_FIRST: '1', FAKE_COSTS: '1', FAKE_REVIEW_COSTS: '0.5', FAKE_LAST_TURN_DIES: '1' })
+  expect(run).toMatchObject({ outcome: 'accepted', cost_usd: 1, uncounted_usd: 5 })
+}, 20_000)
+
+test('a change that hides what is checked has not mended it', async () => {
+  // the worker writes over package.json: the framework is gone from it
+  const { run } = await fixing(['kit/framed'], { FAKE_FIX: 'package.json', FAKE_COMMIT: '1', FAKE_FIX_FIRST: '1' }, undefined, {
+    asset: 'app',
+    base: firstCommit(),
+  })
+  expect(run).toMatchObject({ verified: false, unverified: ['kit/framed'] })
+  expect(run.preview?.results).toMatchObject([{ item: 'kit/framed', state: 'error', evidence: expect.stringContaining('no longer show') }])
+  expect(run.reviews).toBeUndefined()
+}, 40_000)
+
+test('a fix whose review the cap can’t pay for is refused before anything is opened', async () => {
+  await expect(fixing(['kit/must'], {}, undefined, { worker: 'capped' })).rejects.toThrow("which takes a max_cost_usd of at least $0.25; capped's is $0.2")
+  const { run } = await fixing(['kit/must'], { ...PASSES, FAKE_REVIEW_COSTS: '0.1' }, undefined, { worker: 'thrifty' })
+  expect(run.reviews).toHaveLength(1)
+}, 30_000)
+
+test('a send-back that Claude Code never takes up ends the run, with its reason', async () => {
+  const { run } = await fixing(['kit/ignores'], { FAKE_DEAF_TO: '1', FAKE_HANG_TURN: '2', STANDARDS_SENT_BACK_MS: '500' })
+  expect(run).toMatchObject({ state: 'failed', error: 'Claude Code never took up the message that sent its worker back' })
+  expect(run.uncounted_usd).toBeGreaterThan(5)
 }, 20_000)

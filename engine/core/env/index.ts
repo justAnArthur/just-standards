@@ -83,6 +83,8 @@ export const Env = z.object({
   /** How long to wait before asking a checked site again after its firewall turned the checker away (403 challenge, 429). */
   STANDARDS_RETRY_MS: ms(3_000),
   STANDARDS_PREVIEW_POLL_MS: ms(20_000),
+  /** How long a fix waits for Claude Code to take up what sends its worker back. A turn of its own can come first. */
+  STANDARDS_SENT_BACK_MS: ms(15 * 60_000),
 
   /** A GitHub token (gh reads it itself): checks also ask GitHub Packages with it, for a repo's private npm packages. */
   GH_TOKEN: z.string().optional(),

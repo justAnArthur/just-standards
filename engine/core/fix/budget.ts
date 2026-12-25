@@ -1,12 +1,7 @@
-import { type AiBudget, AiBudgetSpent, callShare, commandBudget, JUDGE_SHARE } from '../checks/index.ts'
+import { type AiBudget, AiBudgetSpent, callShare, commandBudget, JUDGE_SHARE, REVIEW_SHARE } from '../checks/index.ts'
 import { env } from '../env/index.ts'
 import type { Review, RunRecord } from '../workspace/index.ts'
 
-/**
- * The part of a run's cost cap that is kept for its reviews: measured on small fixes, a review costs about two thirds of
- * what the worker did. The worker's process gets its limit once, when it starts, for all its rounds.
- */
-export const REVIEW_SHARE = 0.4
 /**
  * The least a review on `model` starts with: under half of what the most careful judge's call on it may need, it is ended by its limit
  * before it gives a verdict, and paid for all the same.
@@ -16,37 +11,59 @@ export const leastReview = (model: string | undefined) => callShare(model, env()
 /** How long a run that a person stopped waits for judges under way to say what they cost. */
 const STOPPED_WAIT_MS = 5000
 
+/** Calls of a Haiku judge that a small cap pays for beside its tenth: a check in code can ask one for each of four languages. */
+const SMALL_LOOKS = 5
+
+interface RunBudgetOptions {
+  /** What the judges of one look at the change have to hold. */
+  lookUsd?: number
+  /** What the look before the run cost. */
+  beforeUsd?: number
+  /** The least the run's review starts with. */
+  reviewUsd?: number
+  /** Keeps the record: asked before a judge is paid, so that a run that is killed has told of it. */
+  keep?: () => Promise<void>
+  signal?: AbortSignal
+}
+
 /**
  * What a run may still spend of its cap, and what each round cost. The worker keeps to a part of its own over all rounds, since its
- * limit can't be lowered once it runs; the reviews and the AI-judged checks share the rest. A part that never says what it cost counts
- * with all it was given. `lookUsd` is what the judges of one look at the change have to hold, `beforeUsd` what the look before the run
- * cost. Claude Code looks at its limit between two answers, so a process can end over it by one answer.
+ * limit can't be lowered once it runs; the reviews and the AI-judged checks share the rest.
+ *
+ * What a part may spend is in the record's `uncounted_usd` before it starts, and what it cost takes that place once it says so. One that
+ * never says counts with all it was given, however the run ends. Claude Code looks at its limit between two answers, so a process can end
+ * over it by one answer.
  */
-export function runBudget(record: RunRecord, maxUsd: number, mode: 'fix' | 'propose', { lookUsd = 0, beforeUsd = 0 } = {}) {
+export function runBudget(
+  record: RunRecord,
+  maxUsd: number,
+  mode: 'fix' | 'propose',
+  { lookUsd = 0, beforeUsd = 0, reviewUsd = 0, keep = async () => {}, signal }: RunBudgetOptions = {},
+) {
   if (beforeUsd) record.check_cost_usd = beforeUsd
   // nobody reviews a proposal
-  const workerUsd = mode === 'fix' ? maxUsd * (1 - REVIEW_SHARE) : maxUsd
-  /** What the worker never accounted for, and the rest: only the rest takes from the reviews' part. */
-  let workerUnsaid = 0
+  const workerUsd = mode === 'fix' ? maxUsd * (1 - REVIEW_SHARE) : Math.max(0, maxUsd - beforeUsd)
+  /** The worker is at a turn, or never said what one cost. */
+  let workerDue = false
+  /** What the review under way may cost. */
+  let reviewDue = 0
+  /** What others never accounted for: it takes from the reviews' part. */
   let otherUnsaid = 0
+  /** The judges' calls under way or waiting for their turn, each with what it holds. */
+  const open = new Map<Promise<void>, number>()
   const uncounted = () => {
-    record.uncounted_usd = workerUnsaid + otherUnsaid || undefined
+    const judging = [...open.values()].reduce((sum, usd) => sum + usd, 0)
+    const working = workerDue ? Math.max(0, workerUsd - (record.cost_usd ?? 0)) : 0
+    record.uncounted_usd = working + reviewDue + otherUnsaid + judging || undefined
   }
   const reviewLeft = () => {
     // less what the worker went over by, if it did
     const worker = Math.max(workerUsd, record.cost_usd ?? 0)
     return Math.max(0, maxUsd - worker - (record.review_cost_usd ?? 0) - (record.check_cost_usd ?? 0) - otherUnsaid)
   }
-  /** The worker ended without a word on its cost: it may have used all it had. */
-  const workerSilent = () => {
-    workerUnsaid = Math.max(0, workerUsd - (record.cost_usd ?? 0))
-    uncounted()
-  }
-  const part = maxUsd * JUDGE_SHARE
+  const part = Math.max(maxUsd * JUDGE_SHARE, Math.min(maxUsd * REVIEW_SHARE - reviewUsd, SMALL_LOOKS * callShare('haiku', env().STANDARDS_AI_CALL_USD)))
   const judges = commandBudget({ usd: part, callUsd: env().STANDARDS_AI_CALL_USD, beyond: reviewLeft })
   let refusedJudge = false
-  /** The judges' calls under way or waiting for their turn, each with what it holds. */
-  const open = new Map<Promise<void>, number>()
   const refuse = (error: unknown): never => {
     refusedJudge ||= error instanceof AiBudgetSpent
     throw error
@@ -75,12 +92,21 @@ export function runBudget(record: RunRecord, maxUsd: number, mode: 'fix' | 'prop
           resolve()
           return refuse(error)
         })
+        if (signal?.aborted) {
+          await hold.settle(0)
+          open.delete(promise)
+          resolve()
+          return refuse(new AiBudgetSpent('AI checks paused: the run was stopped'))
+        }
         open.set(promise, hold.usd)
+        uncounted()
+        await keep()
         return {
           usd: hold.usd,
           async settle(usd) {
             if (!open.delete(promise)) return
             judged(usd)
+            uncounted()
             await hold.settle(usd)
             resolve()
           },
@@ -88,7 +114,21 @@ export function runBudget(record: RunRecord, maxUsd: number, mode: 'fix' | 'prop
       },
     } satisfies AiBudget as AiBudget,
     reviewLeft,
-    workerSilent,
+    /** A turn of the worker begins, asked for or not. */
+    turnBegins() {
+      workerDue = true
+      uncounted()
+    },
+    /** Its session never began: it cost nothing. */
+    neverBegan() {
+      workerDue = false
+      uncounted()
+    },
+    /** A review begins that may cost so much. */
+    reviewBegins(usd: number) {
+      reviewDue = usd
+      uncounted()
+    },
     /** Whether a judge wasn't asked because no money was left for it; not one that its own call's limit ended. */
     judgeRefused: () => refusedJudge,
     /**
@@ -111,12 +151,9 @@ export function runBudget(record: RunRecord, maxUsd: number, mode: 'fix' | 'prop
     worked(sessionUsd: number | undefined, late = false) {
       const before = record.cost_usd ?? 0
       const said = sessionUsd !== undefined && Math.max(before, sessionUsd)
-      if (said === false) workerSilent()
-      else {
-        record.cost_usd = said
-        workerUnsaid = 0
-        uncounted()
-      }
+      if (said !== false) record.cost_usd = said
+      workerDue = said === false
+      uncounted()
       const last = record.spent?.at(-1)
       if (late && last) {
         if (said !== false && said > before) last.worker_usd = (last.worker_usd ?? 0) + said - before
@@ -129,6 +166,7 @@ export function runBudget(record: RunRecord, maxUsd: number, mode: 'fix' | 'prop
     reviewed({ cost_usd, uncounted_usd = 0 }: Pick<Review, 'cost_usd' | 'uncounted_usd'>) {
       lastReview = (cost_usd ?? 0) + uncounted_usd
       if (cost_usd !== undefined) record.review_cost_usd = (record.review_cost_usd ?? 0) + cost_usd
+      reviewDue = 0
       otherUnsaid += uncounted_usd
       uncounted()
       const last = record.spent?.at(-1)
@@ -139,7 +177,7 @@ export function runBudget(record: RunRecord, maxUsd: number, mode: 'fix' | 'prop
      * worker never said what the last one cost.
      */
     another(): 'fits' | 'too_big' | 'unsaid' {
-      if (workerUnsaid) return 'unsaid'
+      if (workerDue) return 'unsaid'
       const { worker_usd = 0 } = record.spent?.at(-1) ?? {}
       const review = lastReview ?? (worker_usd * REVIEW_SHARE) / (1 - REVIEW_SHARE)
       const looked = (record.check_cost_usd ?? 0) - judgedBefore

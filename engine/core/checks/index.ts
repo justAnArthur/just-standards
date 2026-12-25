@@ -6,6 +6,7 @@ export {
   countOf,
   manualRequiresOf,
   readResults,
+  resultFor,
   resultOf,
   selectCells,
   SelectionError,
@@ -24,6 +25,7 @@ export {
   dailyBudget,
   JUDGE_SHARE,
   lookUsd,
+  REVIEW_SHARE,
   noBudget,
   runBudget,
 } from './budget.ts'

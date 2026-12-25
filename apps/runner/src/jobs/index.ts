@@ -430,6 +430,21 @@ export async function runJob(job: Job, ctx: JobContext): Promise<void> {
       if (why) throw new Error(`the packs of ${pack.repo} weren’t run: ${why}`)
     }
     const base = ['--json', '--workspace', ws]
+    const forChecks = (more: Record<string, string>) => ({
+      cwd: ws,
+      // as a check run's: none of the runner's other variables
+      env: checkEnv(ctx.environment ?? process.env, more),
+      onlyEnv: true,
+      group: true,
+    })
+    // a fix that would be refused is refused before its checks are paid for
+    const asking = ctx.spawn(
+      [...ctx.standards, 'fix', job.business.id, job.asset, ...job.items, '--worker', here.worker.id, '--dry-run', ...base],
+      forChecks({}),
+    )
+    proc = asking
+    for await (const _ of asking.lines);
+    if ((await asking.exited) !== 0 && !ended) throw new Error((await asking.stderr).trim().slice(-2000) || 'standards fix refused, and gave no reason')
     say(`checking ${job.items.join(', ')} on ${job.asset}`)
     /** What the checks before the fix cost: it is part of what the person confirmed. */
     let spentUsd = 0
@@ -437,13 +452,10 @@ export async function runJob(job: Job, ctx: JobContext): Promise<void> {
       if (ended) break
       const mayUsd = lookUsd(here.worker.max_cost_usd, spentUsd)
       let cost: number | undefined
-      proc = ctx.spawn([...ctx.standards, 'check', job.business.id, '--asset', job.asset, '--item', item, ...base], {
-        cwd: ws,
-        // as a check run's: none of the runner's other variables
-        env: checkEnv(ctx.environment ?? process.env, { STANDARDS_AI_RUN_USD: String(mayUsd) }),
-        onlyEnv: true,
-        group: true,
-      })
+      proc = ctx.spawn(
+        [...ctx.standards, 'check', job.business.id, '--asset', job.asset, '--item', item, ...base],
+        forChecks({ STANDARDS_AI_RUN_USD: String(mayUsd) }),
+      )
       for await (const text of proc.lines) {
         const note = checkNote(text)
         if (note) push('check', note)
@@ -451,6 +463,8 @@ export async function runJob(job: Job, ctx: JobContext): Promise<void> {
       }
       // one that broke off without a result may have used all it had
       spentUsd += cost ?? ((await proc.exited) === 0 ? 0 : mayUsd)
+      // told at once: whatever comes of the fix, this was spent
+      if (spentUsd) push('run', JSON.stringify({ type: 'run', event: 'changed', run: { state: 'running', check_cost_usd: spentUsd } }))
       // whatever it started and left running goes with it, before its folder does
       proc.kill()
       if (!(await proc.gone(GONE_MS))) say('its checks were still exiting: cleaning up anyway')

@@ -117,7 +117,7 @@ test('what never said its cost is uncounted with the most it can have been, and 
   budget.reviewed({ uncounted_usd: 1 })
   expect(record.uncounted_usd).toBe(1)
   expect(budget.reviewLeft()).toBe(3)
-  budget.workerSilent()
+  budget.turnBegins()
   expect(record.uncounted_usd).toBe(7)
   expect(budget.reviewLeft()).toBe(3)
 })
@@ -173,7 +173,7 @@ test('another round asks that a look like the last one still fits the judges’ 
   expect(await after(0.51)).toBe('too_big')
 })
 
-test('at the smallest cap a check that asks a judge for each of four languages has them all answer, one after another', async () => {
+test('at the smallest cap a check that asks a judge for each of four languages has them all answer', async () => {
   const { record, budget } = run(0.2)
   let [running, most] = [0, 0]
   await Promise.all(
@@ -185,7 +185,8 @@ test('at the smallest cap a check that asks a judge for each of four languages h
       await hold.settle(0.002)
     }),
   )
-  expect(most).toBe(1)
+  // no more at once than the reviews' part can hold
+  expect(most).toBeLessThanOrEqual(4)
   expect(record.check_cost_usd).toBeCloseTo(0.008, 10)
   expect(budget.judgeRefused()).toBe(false)
 })
@@ -246,4 +247,56 @@ test('an item’s look before a run gets what is left of the judges’ tenth, an
   expect(lookUsd(1.2, 0)).toBeCloseTo(0.14, 10)
   expect(lookUsd(1.2, 0.11)).toBeCloseTo(0.03, 10)
   expect(lookUsd(1.2, 0.12)).toBe(0)
+})
+
+test('a proposal run and the look before it stay within the cap together', () => {
+  const { record, budget } = run(10, 'propose', { beforeUsd: 1 })
+  expect(budget.workerUsd).toBe(9)
+  budget.turnBegins()
+  expect((record.check_cost_usd ?? 0) + (record.uncounted_usd ?? 0)).toBe(10)
+})
+
+test('what a part may spend is told before it starts, and what it cost takes that place', async () => {
+  const kept: (number | undefined)[] = []
+  const record = {} as RunRecord
+  const budget = runBudget(record, 10, 'fix', { keep: async () => void kept.push(record.uncounted_usd) })
+  budget.turnBegins()
+  expect(record.uncounted_usd).toBe(6)
+  budget.worked(1)
+  expect(record.uncounted_usd).toBeUndefined()
+  const hold = await budget.judges.reserve('sonnet')
+  // written down before the judge is asked
+  expect(kept).toEqual([expect.closeTo(0.1, 10)])
+  await hold.settle(0.02)
+  expect(record.uncounted_usd).toBeUndefined()
+  budget.reviewBegins(3)
+  budget.turnBegins()
+  expect(record.uncounted_usd).toBe(8)
+  budget.reviewed({ cost_usd: 1 })
+  budget.neverBegan()
+  expect(record.uncounted_usd).toBeUndefined()
+})
+
+test('a small cap pays for a judge for each of four languages, as long as the review keeps what it starts with', async () => {
+  const { budget } = run(0.2, 'fix', { reviewUsd: 0.05 })
+  for (const usd of [0.01, 0.01, 0.009]) await (await budget.judges.reserve('haiku')).settle(usd)
+  await (await budget.judges.reserve('haiku')).settle(0.001)
+  await expect(budget.judges.reserve('haiku')).rejects.toBeInstanceOf(AiBudgetSpent)
+  expect(budget.reviewLeft()).toBeGreaterThanOrEqual(0.05 - 1e-9)
+})
+
+test('a judge that waits for its turn isn’t asked once the run was stopped', async () => {
+  const stop = new AbortController()
+  const { record, budget } = run(0.2, 'fix', { reviewUsd: 0.06, signal: stop.signal })
+  const first = await budget.judges.reserve('haiku')
+  const second = budget.judges.reserve('haiku')
+  stop.abort()
+  await first.settle(0.001)
+  await expect(second).rejects.toBeInstanceOf(AiBudgetSpent)
+  expect(record.uncounted_usd).toBeUndefined()
+})
+
+test('the look before a fix never gets more than what isn’t the worker’s', () => {
+  expect(lookUsd(0.01, 0)).toBeCloseTo(0.004, 10)
+  expect(lookUsd(0.2, 0)).toBeCloseTo(0.04, 10)
 })

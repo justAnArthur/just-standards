@@ -51,6 +51,7 @@ import {
   type Workspace,
 } from '../core/workspace/index.ts'
 import {
+  askFix,
   fix,
   fixPrompt,
   githubLogin,
@@ -154,6 +155,7 @@ const USAGE = `standards <command> [options]
         --worker <id>  --interactive (permission questions on stdout, answers on stdin)
         --base <commit>  start from this commit (default: origin's default branch)
         --spent <usd>    what a check right before it cost: it counts in the worker's max_cost_usd
+        --dry-run        only say whether it could start: exits 1 with the reason if not, before anything is paid or opened
   runs [business…]                   the fix runs, newest first
   runs transcript <id>               everything Claude Code printed in a run
   runs sync [run…]                   read open PRs and check their previews; clean up after merged and closed ones;
@@ -221,6 +223,7 @@ const { values: flags, positionals } = parseArgs({
     'repo-code': { type: 'string' },
     base: { type: 'string' },
     spent: { type: 'string' },
+    'dry-run': { type: 'boolean' },
     help: { type: 'boolean', short: 'h' },
   },
 })
@@ -424,6 +427,7 @@ async function main() {
   // an option that does nothing here would leave its caller thinking it did
   const misplaced = command === 'scan' ? undefined : SCAN_ONLY.find(name => flags[name] !== undefined)
   if (misplaced) throw new RunError(`--${misplaced} is for standards scan, not standards ${command}`)
+  if (flags['dry-run'] && command !== 'fix') throw new RunError(`--dry-run is for standards fix, not standards ${command}`)
   if (flags.spent !== undefined && command !== 'fix') throw new RunError(`--spent is for standards fix, not standards ${command}`)
   if (flags.base !== undefined && command !== 'fix') throw new RunError(`--base is for standards fix, not standards ${command}`)
   if (flags['repo-code'] !== undefined && command !== 'check') throw new RunError(`--repo-code is for standards check, not standards ${command}`)
@@ -580,6 +584,7 @@ async function runFix(ws: Workspace, [businessId, assetId, ...items]: string[]) 
   if (flags.base !== undefined && !/^[0-9a-f]{40}$/.test(flags.base)) throw new RunError(`--base takes a whole commit, not ${flags.base}`)
   if (flags.spent !== undefined && !/^\d+(\.\d+)?$/.test(flags.spent)) throw new RunError(`--spent takes an amount in USD, not ${flags.spent}`)
   const [business] = pick(ws, [businessId])
+  if (flags['dry-run']) return askFix(ws, business!, assetId, items, flags.worker)
   warnOfTokens("the repo's own scripts will run", 'Start the fix without it: Claude Code and gh use your sign-in.')
   const record = await fix(ws, business!, assetId, items, {
     worker: flags.worker,

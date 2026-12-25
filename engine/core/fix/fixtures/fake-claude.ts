@@ -16,7 +16,7 @@
 // says none), or at its --max-budget-usd when that is less; with `cost=over` that limit ends it. `log=<file>` in the prompt
 // gets a line for each call: a judge gets none of the variables above. FAKE_REVIEW_HANGS=1 never ends a review.
 // FAKE_LATE_COST and FAKE_LAST_COST are the session's cost after a turn the worker takes by itself: before it takes up the first
-// send-back, and once its stdin is closed.
+// send-back, and once its stdin is closed. FAKE_LAST_TURN_DIES=1 begins such a turn there and dies in it. FAKE_DEAF_TO=1 never repeats a send-back.
 import { appendFileSync } from 'node:fs'
 import { lines } from '../../shell/index.ts'
 
@@ -223,7 +223,7 @@ for (let message = await next(); message; message = await next()) {
   if (process.env.FAKE_LATE_COST && turn === 2)
     say({ type: 'result', subtype: 'success', is_error: false, session_id, total_cost_usd: Number(process.env.FAKE_LATE_COST), result: 'a task of mine ended' })
   // Claude Code repeats what it is told (--replay-user-messages)
-  say({ ...message, session_id, isReplay: true })
+  if (!process.env.FAKE_DEAF_TO) say({ ...message, session_id, isReplay: true })
   // `heard` keeps the whole message, for tests to read what the worker was sent back with
   say({ type: 'assistant', session_id, heard: text, message: { role: 'assistant', content: [{ type: 'text', text: `Again: ${text.split('\n')[0]}` }] } })
   await fixTurn(turn)
@@ -231,5 +231,9 @@ for (let message = await next(); message; message = await next()) {
   endTurn(turn, 0.0123 * turn, 2 * turn, `Fixed it.\n${PR}`)
 }
 // one more turn of its own, after everybody stopped listening
+if (process.env.FAKE_LAST_TURN_DIES) {
+  say({ type: 'system', subtype: 'init', session_id })
+  process.exit(1)
+}
 if (process.env.FAKE_LAST_COST)
   say({ type: 'result', subtype: 'success', is_error: false, session_id, total_cost_usd: Number(process.env.FAKE_LAST_COST), result: 'one more' })

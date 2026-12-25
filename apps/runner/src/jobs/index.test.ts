@@ -63,6 +63,9 @@ interface Harness {
   refused: Refusal[]
   /** The checked asset's path in the workspace, as each process found it. */
   paths: string[]
+  /** What was asked with --dry-run, and why it is refused where a test says so. */
+  asked: string[][]
+  refuses?: string
 }
 
 /** A reply held back until a report carries a line it waits for: the app's answer to a run that has reached that point. */
@@ -76,7 +79,7 @@ const onceFixing = (reply: ReportAnswer | Error): Held => ({ until: line => line
 async function harness(procs: Proc[], replies: (ReportAnswer | Error | Held)[] = []) {
   const home = await mkdtemp(join(tmpdir(), 'runner-jobs-'))
   dirs.push(home)
-  const h: Harness = { reports: [], sent: [], finished: [], spawned: [], options: [], git: [], logs: [], refused: [], paths: [] }
+  const h: Harness = { reports: [], sent: [], finished: [], spawned: [], options: [], git: [], logs: [], refused: [], paths: [], asked: [] }
   const client = {
     report: async (_token: string, _run: string, report: { from: number; lines: { kind: LineKind; line: string }[]; acked: string[] }) => {
       h.sent.push({ from: report.from, acked: report.acked })
@@ -101,6 +104,11 @@ async function harness(procs: Proc[], replies: (ReportAnswer | Error | Held)[] =
     },
   } as unknown as Api
   const spawn: Spawn = (argv, options) => {
+    // whether the fix could start is asked first; it could, unless a test says why not
+    if (argv.includes('--dry-run')) {
+      h.asked.push(argv)
+      return h.refuses ? { ...fakeProc([], 1), stderr: Promise.resolve(h.refuses) } : fakeProc([])
+    }
     h.spawned.push(argv)
     h.options.push(options)
     const ws = argv[argv.indexOf('--workspace') + 1]!
@@ -454,6 +462,7 @@ test('the items are checked on the default branch, not on what is checked out, a
   const spawn = ctx.spawn
   ctx.spawn = (argv, options) => {
     const proc = spawn(argv, options)
+    if (argv.includes('--dry-run')) return proc
     seen.push(readFileSync(join(h.paths.at(-1)!, 'lint.config.js'), 'utf8').trim())
     return proc
   }
@@ -485,6 +494,7 @@ test('a signal while the items are checked stops the check with all it started, 
   const pidFile = join(home, 'linter.pid')
   // as the engine does: a linter of its own, which outlives a hangup of the terminal
   ctx.spawn = (argv, options) => {
+    if (argv.includes('--dry-run')) return fakeProc([])
     h.spawned.push(argv)
     setTimeout(() => signals.emit('SIGINT'), 300)
     return bunSpawn(
@@ -834,6 +844,36 @@ test('the checks before the fix share the judges’ part of the maximum in turn,
   // an item without AI takes nothing from the others; one that never said counts with what it may have been
   expect(await before(10, [{}, {}, { cost_usd: 0.1, uncounted_usd: 0.2 }, {}])).toEqual({ given: [1.02, 1.02, 1.02, 0.72], spent: '0.300000' })
   expect((await before(1, [{ cost_usd: 0.1 }, {}])).given).toEqual([0.12, 0])
+})
+
+test('a fix that would be refused is refused before its checks are paid for', async () => {
+  const { h, ctx } = await harness([])
+  h.refuses = 'seo/title: judged by AI, which takes a max_cost_usd of at least $0.2'
+  await runJob({ ...job, sources: [] }, ctx)
+  expect(h.asked).toEqual([['standards', 'fix', 'acme', 'www', 'seo/title', '--worker', 'careful', '--dry-run', '--json', '--workspace', expect.any(String)]])
+  expect(h.spawned).toEqual([])
+  expect(h.finished).toEqual([{ state: 'failed', error: h.refuses }])
+})
+
+test('what the checks before a fix cost is told as soon as it is spent, however the run then ends', async () => {
+  const paid = () => fakeProc([JSON.stringify({ type: 'result', item: 'seo/title', asset: 'www', state: 'fail', cost_usd: 0.6, uncounted_usd: 0.3 })])
+  const told = (h: Harness) =>
+    h.reports
+      .flat()
+      .filter(line => line.kind === 'run')
+      .map(line => JSON.parse(line.line) as object)
+  const spent = { type: 'run', event: 'changed', run: { state: 'running', check_cost_usd: expect.closeTo(0.9, 9) } }
+  // the engine then refuses the fix
+  const refused = await harness([paid(), fakeProc([], 1)])
+  await runJob({ ...job, sources: [] }, refused.ctx)
+  expect(told(refused.h)).toEqual([spent])
+  expect(refused.h.finished).toMatchObject([{ state: 'failed' }])
+  // a person stops it between the two
+  const signals = new EventEmitter()
+  const stopped = await harness([{ ...paid(), gone: async () => (signals.emit('SIGTERM'), true) }])
+  await runJob({ ...job, sources: [] }, { ...stopped.ctx, signals, exit: () => {} })
+  expect(told(stopped.h)).toEqual([spent])
+  expect(stopped.h.finished).toMatchObject([{ state: 'stopped' }])
 })
 
 test('a fix nobody confirmed a maximum for doesn’t start', async () => {

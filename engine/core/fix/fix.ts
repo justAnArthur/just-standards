@@ -2,10 +2,10 @@ import { existsSync } from 'node:fs'
 import { mkdir, unlink, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { blockersOf, callShare, type Cell, cellsOf, cleanEnv, JUDGE_SHARE, readResults } from '../checks/index.ts'
+import { blockersOf, callShare, type Cell, cellsOf, cleanEnv, JUDGE_SHARE, readResults, REVIEW_SHARE } from '../checks/index.ts'
 import { lines, run, RunError } from '../shell/index.ts'
 import { type Business, expandHome, type ProposalRef, resolveKey, type Review, type RunRecord, type Worker, type Workspace } from '../workspace/index.ts'
-import { leastReview, REVIEW_SHARE, runBudget } from './budget.ts'
+import { leastReview, runBudget } from './budget.ts'
 import { contextFile, type Finish, finishFile, type Propose, proposalFile, toolName } from './mcp.ts'
 import { review, reviewerModel } from './review.ts'
 import { cellsOfRun, placedAt } from './preview.ts'
@@ -188,7 +188,18 @@ async function validate(ws: Workspace, business: Business, assetId: string, item
   const mode = modeOf(picked)
   // a proposal asks no judge
   const lookUsd = mode === 'fix' ? payable(worker, picked) : 0
+  if (mode === 'fix') reviewable(worker, picked, lookUsd)
   return { worker, target, tools, picked, mode, lookUsd }
+}
+
+/**
+ * Refuses what a fix of these items would be refused for, by the asset's folder as it is, and starts nothing: for a caller that pays for a
+ * look at them first.
+ */
+export async function askFix(ws: Workspace, business: Business, assetId: string, keys: string[], workerId: string): Promise<void> {
+  const items = keys.map(key => resolveKey(ws, key))
+  await validate(ws, business, assetId, items, workerId)
+  await applies(ws, business, assetId, items)
 }
 
 /** Throws where something an item builds on doesn't pass yet: a worker sent before it exists would only hand the gap back to a person. */
@@ -224,6 +235,16 @@ function payable(worker: Worker, cells: Cell[]): number {
       `${judged.map(({ item }) => item.key).join(', ')}: judged by AI, which takes a max_cost_usd of at least $${needed}; ${worker.id}'s is $${worker.max_cost_usd}`,
     )
   return look
+}
+
+/** Refuses a fix whose cap can't pay for its review beside a look of its judges: the worker would be paid for a change that nobody accepts. */
+function reviewable(worker: Worker, cells: Cell[], lookUsd: number) {
+  const model = reviewerModel(worker, cells)
+  const needed = Math.ceil(Number((((leastReview(model) + lookUsd) / REVIEW_SHARE) * 100).toFixed(6))) / 100
+  if (worker.max_cost_usd < needed)
+    throw new RunError(
+      `${cells.map(({ item }) => item.key).join(', ')}: reviewed by ${model}, which takes a max_cost_usd of at least $${needed}; ${worker.id}'s is $${worker.max_cost_usd}`,
+    )
 }
 
 /**
@@ -289,7 +310,13 @@ async function runFix(ws: Workspace, business: Business, assetId: string, keys: 
     state: 'running',
     stage: 'working',
   }
-  const budget = runBudget(record, worker.max_cost_usd, mode, { lookUsd, beforeUsd: options.beforeUsd })
+  const budget = runBudget(record, worker.max_cost_usd, mode, {
+    lookUsd,
+    beforeUsd: options.beforeUsd,
+    reviewUsd: leastReview(reviewerModel(worker, picked)),
+    keep: () => writeRecord(ws, record),
+    signal: options.signal,
+  })
   /** Keeps the record as it is now, and tells whoever follows the run. */
   const save = async (stage?: RunRecord['stage']) => {
     if (stage) record.stage = stage
@@ -298,8 +325,6 @@ async function runFix(ws: Workspace, business: Business, assetId: string, keys: 
   }
 
   let ended = false
-  /** The worker's session goes on, and nobody has heard yet what its turn costs. */
-  let awaited = false
   /** `why` is the engine's own words; what anything else `said` comes after it, as others may read it (`shown`). */
   const finish = async (state: RunRecord['state'], why?: string, said?: { text: string; max: number }) => {
     await budget.judgesDone(options.signal)
@@ -316,7 +341,7 @@ async function runFix(ws: Workspace, business: Business, assetId: string, keys: 
   // The caller gets the error itself, so one of this step's own is only printed.
   begun.breakOff = async thrown => {
     if (ended) return
-    if (awaited) budget.workerSilent()
+    if (!record.session_id) budget.neverBegan()
     try {
       await (options.signal?.aborted ? finish('stopped', stoppedBy(options.signal)) : finish('failed', undefined, { text: wordsOf(thrown), max: MAX_SAID }))
     } catch (failure) {
@@ -330,6 +355,8 @@ async function runFix(ws: Workspace, business: Business, assetId: string, keys: 
   const setup = installed?.error ? { ...installed, error: await shown(ws, installed.error) } : installed
   record.setup = setup
   if (options.signal?.aborted) return finish('stopped', stoppedBy(options.signal))
+  // in the record before a cent of it is spent
+  budget.turnBegins()
   await save()
   const prompt = await fixPrompt(ws, here, assetId, items, branch, { setup, tools: needed, mode, packFiles: 'local', app_dir })
   // What the target gives the worker, and the programs the items need.
@@ -348,6 +375,7 @@ async function runFix(ws: Workspace, business: Business, assetId: string, keys: 
       detached: true,
     })
   } catch (error) {
+    budget.neverBegan()
     return finish('failed', `couldn't start ${claudeBin()}:`, { text: wordsOf(error), max: MAX_SAID })
   }
   using _worker = { [Symbol.dispose]: () => void (proc.exitCode === null && proc.signalCode === null && killGroup(proc.pid, 'SIGKILL')) }
@@ -401,12 +429,14 @@ async function runFix(ws: Workspace, business: Business, assetId: string, keys: 
       const message = parse(line)
       if (message?.type === 'system' && message.subtype === 'init') {
         record.session_id = message.session_id
-        awaited = true
+        budget.turnBegins()
       }
-      if (sentBack !== undefined && repeats(message, sentBack)) heard = true
+      if (sentBack !== undefined && repeats(message, sentBack)) {
+        heard = true
+        clearTimeout(unheard)
+      }
       if (message?.type === 'result') {
         const result = message as Result
-        awaited = !heard
         if (heard) return result
         budget.worked(result.total_cost_usd, true)
       }
@@ -421,9 +451,16 @@ async function runFix(ws: Workspace, business: Business, assetId: string, keys: 
     return finished
   }
 
+  /** Runs out where Claude Code never takes up a message; the run would wait for its result for good. */
+  let unheard: ReturnType<typeof setTimeout> | undefined
+  let neverHeard = false
   /** Sends the worker back, and waits for its result. */
   const sendBack = (text: string) => {
-    awaited = true
+    unheard = setTimeout(() => {
+      neverHeard = true
+      killGroup(proc.pid, 'SIGTERM')
+      setTimeout(() => killGroup(proc.pid, 'SIGKILL'), KILL_AFTER_MS).unref()
+    }, settings().STANDARDS_SENT_BACK_MS)
     send(JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text }] }, parent_tool_use_id: null }))
     return nextResult(text)
   }
@@ -498,6 +535,7 @@ async function runFix(ws: Workspace, business: Business, assetId: string, keys: 
       round++
       record.rounds = (record.rounds ?? 0) + 1
       await unlink(finishFile(ws.dir, id)).catch(() => {})
+      budget.turnBegins()
       await save('working')
       result = await sendBack(target.sendBack({ preview: { ...record.preview!, results: mendable }, missing: record.missing }))
       continue
@@ -520,6 +558,7 @@ async function runFix(ws: Workspace, business: Business, assetId: string, keys: 
       break
     }
     attempt++
+    budget.reviewBegins(max_usd)
     await save('reviewing')
     const verdict = await review(ws, record, {
       worker,
@@ -556,9 +595,11 @@ async function runFix(ws: Workspace, business: Business, assetId: string, keys: 
     }
     if (!mayGoOn()) break
     await unlink(finishFile(ws.dir, id)).catch(() => {})
+    budget.turnBegins()
     await save('working')
     result = await sendBack(target.sendBack({ review: verdict }))
   }
+  clearTimeout(unheard)
   open = false
   try {
     proc.stdin.end()
@@ -568,6 +609,8 @@ async function runFix(ws: Workspace, business: Business, assetId: string, keys: 
   // a turn it took by itself since then costs too
   for (let last = await output.next(); !last.done; last = await output.next()) {
     const message = parse(last.value)
+    // one that begins and has no result counts with all it may have cost
+    if (message?.type === 'system' && message.subtype === 'init') budget.turnBegins()
     if (message?.type === 'result') budget.worked((message as Result).total_cost_usd, true)
   }
   await events.end()
@@ -577,10 +620,10 @@ async function runFix(ws: Workspace, business: Business, assetId: string, keys: 
   const rejected = record.outcome !== 'proposal' && record.reviews?.at(-1)?.verdict === 'reject'
   if (rejected) record.outcome = 'rejected'
   await target.setAside(record)
-  // it was under way when it ended: a session that never began cost nothing
-  if (!result && record.session_id) budget.workerSilent()
+  if (!record.session_id) budget.neverBegan()
   // The last moment a stop counts: from here on the run has its result, and closing it changes nothing of that.
   if (stopped) return finish('stopped', `stopped by ${stopped}`)
+  if (neverHeard) return finish('failed', 'Claude Code never took up the message that sent its worker back')
   if (!result) return finish('failed', `claude exited ${code} without a result`, { text: await stderr, max: -MAX_SAID })
   if (record.max_cost_reached && result.subtype === OVER_BUDGET && mode === 'fix') {
     // unfinished work reads as a draft

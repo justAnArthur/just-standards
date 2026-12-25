@@ -191,6 +191,11 @@ export function commandBudget({ usd, callUsd = CALL_USD, beyond }: { usd: number
 
 /** The most of a fix run's cap that the AI-judged checks of all rounds may take, out of the reviews' part: a run without a review shows less. */
 export const JUDGE_SHARE = 0.1
+/**
+ * The part of a run's cost cap that is kept for its reviews: measured on small fixes, a review costs about two thirds of
+ * what the worker did. The worker's process gets its limit once, when it starts, for all its rounds.
+ */
+export const REVIEW_SHARE = 0.4
 
 /**
  * STANDARDS_AI_RUN_USD for one item's check right before a fix run with a cap of `maxUsd`, of which `spentUsd` went to the
@@ -198,7 +203,7 @@ export const JUDGE_SHARE = 0.1
  */
 export const lookUsd = (maxUsd: number, spentUsd: number) => {
   const left = maxUsd * JUDGE_SHARE - spentUsd
-  return left > ROUNDING ? left + callShare('haiku', env().STANDARDS_AI_CALL_USD) : 0
+  return left > ROUNDING ? Math.min(left + callShare('haiku', env().STANDARDS_AI_CALL_USD), Math.max(0, maxUsd * REVIEW_SHARE - spentUsd)) : 0
 }
 
 /**

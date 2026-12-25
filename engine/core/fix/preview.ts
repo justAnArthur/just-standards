@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { type AiBudget, alias, authorize, type Cell, CHECK_HEADER, cellsOf, checkCell, checkedSite, headersFor, inRun } from '../checks/index.ts'
+import { type AiBudget, alias, authorize, type Cell, CHECK_HEADER, cellsOf, checkCell, checkedSite, headersFor, inRun, resultFor } from '../checks/index.ts'
 import { ghBin, run } from '../shell/index.ts'
 import { type Business, type Preview, resolveKey, type RunRecord, secretOf, type Workspace } from '../workspace/index.ts'
 
@@ -58,6 +58,8 @@ export function checkPreview(ws: Workspace, record: RunRecord, sha: string, judg
   return inRun(() => lookAtPreview(ws, record, sha, judges))
 }
 
+const GONE = "after the change the files no longer show that this check applies: package.json can't be read, or the framework is gone from it"
+
 async function lookAtPreview(ws: Workspace, record: RunRecord, sha: string, judges?: AiBudget): Promise<Preview> {
   const checked_at = new Date().toISOString()
   const business = businessOf(ws, record)
@@ -65,12 +67,24 @@ async function lookAtPreview(ws: Workspace, record: RunRecord, sha: string, judg
   if (!business || !asset?.repo) return { sha, checked_at, results: [], note: `${record.business}/${record.asset} is gone, or has no repo` }
 
   const all = cellsOfRun(ws, record)
+  const applying = new Set(
+    cellsOf(business, ws)
+      .filter(cell => cell.asset.id === asset.id)
+      .map(cell => cell.item.key),
+  )
   const cells = all.filter(cell => cell.item.preview)
   const skipped = all.filter(cell => !cell.item.preview).map(cell => cell.item.key)
   const base = { sha, checked_at, ...(skipped.length ? { skipped } : {}) }
   if (cells.length === 0) return { ...base, results: [], note: 'only production can show these: they are checked after the merge' }
   const check = (cells: Cell[], url = asset.url) =>
-    Promise.all(cells.map(cell => checkCell(business, { asset: { ...asset, url }, item: cell.item }, ws.dir, undefined, judges)))
+    Promise.all(
+      cells.map(async cell =>
+        applying.has(cell.item.key)
+          ? checkCell(business, { asset: { ...asset, url }, item: cell.item }, ws.dir, undefined, judges)
+          : // it did when the run started: a change that hides what is checked has not mended it
+            resultFor(business, cell, { state: 'error', reason: 'prerequisite', evidence: GONE }, 0),
+      ),
+    )
 
   // An item that reads the code is checked in the worktree, whether or not the asset is also served somewhere.
   const code = await check(cells.filter(cell => readsCode(cell.item)))
@@ -111,12 +125,12 @@ function businessOf(ws: Workspace, record: RunRecord): Business | undefined {
   return business && existsSync(record.worktree) ? placedAt(business, record.asset, join(record.worktree, record.app_dir ?? '')) : business
 }
 
-/** The run's items on its asset, as its files are. */
+/** The run's items on its asset: those it was started for, also where its files no longer show their framework. */
 export function cellsOfRun(ws: Workspace, record: RunRecord): Cell[] {
   const business = businessOf(ws, record)
   // a record written before an item moved names it by its old key
   const items = record.items.map(key => resolveKey(ws, key))
-  return business ? cellsOf(business, ws).filter(cell => cell.asset.id === record.asset && items.includes(cell.item.key)) : []
+  return business ? cellsOf(business, ws, { anyStack: true }).filter(cell => cell.asset.id === record.asset && items.includes(cell.item.key)) : []
 }
 
 /** Whether any of the run's items is read from its preview deployment. */
