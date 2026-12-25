@@ -156,7 +156,7 @@ async function newRunDir(ws: Workspace, base: string) {
   await mkdir(runsDir(ws), { recursive: true })
   for (let n = 1; ; n++) {
     const id = n === 1 ? base : `${base}-${n}`
-    // what a run keeps (transcripts, a site's texts) is for this user alone
+    // what a run keeps (its transcript) is for this user alone
     const created = await mkdir(join(runsDir(ws), id), { mode: 0o700 }).then(
       () => true,
       error => (error.code === 'EEXIST' ? false : Promise.reject(error)),
