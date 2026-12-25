@@ -571,7 +571,8 @@ export async function locationPage(place: Place, found: Survey, brand: string[])
  * The outcome of a check on the site's locations. `faults` are those of known things only, those no page tried for was
  * refused; `unknown` are the refused pages of the others (`locationPage`'s `refused`). With a fault, not met, naming only
  * those; else couldn't measure, `refused`, when anything is unknown or the survey was refused any page (`Survey.unread`,
- * the contact page's among them): a refused page may state anything about any location; else `met`.
+ * the contact page's among them): a refused page may state anything about any location; else `met`. A refused sitemap
+ * isn't counted yet: it is not in `unread`.
  */
 export function locationVerdict(found: Survey, faults: string[], unknown: readonly string[], fail: (faults: string[]) => Outcome, met: Outcome): Outcome {
   if (faults.length) return fail(faults)
