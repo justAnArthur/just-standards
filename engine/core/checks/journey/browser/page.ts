@@ -48,8 +48,10 @@ export interface Session {
   refusedActions: RefusedAction[]
   /** every document the page loaded, in order */
   loads: Load[]
-  /** requests the page's own content may hang on that were refused: a run that gives up after one says nothing of the site */
+  /** requests of its main frame, or whose frame can't be told, that the page's own content may hang on and that were refused: a run that gives up after one says nothing of the site */
   hung: number
+  /** the page's frames where one was, and the frames that hold them */
+  hungFrames: Set<Frame>
 }
 
 export interface Element {
@@ -115,10 +117,24 @@ async function gate(session: Session, method: string, url: string, document: boo
 const CONTENT = new Set(['document', 'script', 'stylesheet', 'fetch', 'xhr'])
 
 /**
- * Whether the page's content may hang on a refused request of its main frame, whichever host it goes to: a shop's data
+ * Whether the content of a frame may hang on a refused request of it, whichever host it goes to: a shop's data
  * and its booking come from other hosts too. A beacon or a ping waits for nothing, nor does what a known tracker sends.
  */
 const hangsOn = (url: string, type: string) => CONTENT.has(type) && (type === 'document' || !trackerOf(url))
+
+/** `frame` and the frames that hold it, without the page itself. */
+function framesUp(frame: Frame) {
+  const frames: Frame[] = []
+  for (let at = frame, parent = at.parentFrame(); parent; at = parent, parent = at.parentFrame()) frames.push(at)
+  return frames
+}
+
+/** The frames that hold `element`, the page itself not among them; every one of the page where its own can't be told. */
+export async function framesOf(page: Page, element: ElementHandle) {
+  if (page.frames().length === 1) return []
+  const frame = await element.ownerFrame()
+  return frame ? framesUp(frame) : page.frames().filter(one => one !== page.mainFrame())
+}
 
 /** Whether a shared worker is the site's own: a page starts one of its own origin only. */
 function ofSite(site: URL, worker: string) {
@@ -159,7 +175,19 @@ export async function openSession(context: BrowserContext, site: URL, goal: stri
   await stopForms(context, action => refusedActions.push(action))
   const page = await context.newPage()
   const browser = await context.newCDPSession(page)
-  const opened: Session = { page, browser, site, robots: rulesOf(robots), barredByRobots: false, goal, refused, refusedActions, loads: [], hung: 0 }
+  const opened: Session = {
+    page,
+    browser,
+    site,
+    robots: rulesOf(robots),
+    barredByRobots: false,
+    goal,
+    refused,
+    refusedActions,
+    loads: [],
+    hung: 0,
+    hungFrames: new Set(),
+  }
   const refuseRequest = (method: string, url: string, document: boolean, barred: Barred) => refused.push({ method, url, document, ...barred })
   const own = (request: Request) => {
     try {
@@ -175,11 +203,14 @@ export async function openSession(context: BrowserContext, site: URL, goal: stri
     const document = ours && isDocument(request, page.mainFrame())
     const why = ours ? await gate(opened, request.method(), request.url(), document) : { rule: 'new-window', why: 'it would open a new window' }
     if (!why) return route.continue()
-    if (ours && request.frame() === page.mainFrame() && hangsOn(request.url(), request.resourceType())) opened.hung++
+    if (ours && hangsOn(request.url(), request.resourceType())) {
+      if (request.frame() === page.mainFrame()) opened.hung++
+      else for (const frame of framesUp(request.frame())) opened.hungFrames.add(frame)
+    }
     refuseRequest(request.method(), request.url(), document, why)
     return route.abort('aborted')
   })
-  // a socket carries messages no gate reads: none is connected
+  // a socket carries messages no gate reads: none is connected; which frame opened it isn't said, so it counts for the page
   await context.routeWebSocket(/.*/, socket => {
     if (!trackerOf(socket.url().replace(/^ws/, 'http'))) opened.hung++
     refuseRequest('WEBSOCKET', socket.url(), false, unsent)

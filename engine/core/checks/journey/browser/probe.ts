@@ -70,7 +70,7 @@ async function glanceAt(page: Page, element: ElementHandle) {
  * dialog (through the cover at the control, and in a corner) were tried, and a moment more has passed. `unsure`
  * where that can't be proven: nothing measured, a cover whose way through can't be told, or the page went elsewhere.
  */
-export async function uncover(session: Session, ref: string): Promise<Omit<Cover, 'step'>> {
+export async function uncover(session: Session, ref: string): Promise<Omit<Cover, 'step' | 'frameRefused'>> {
   const { page } = session
   const element = await handleOf(page, ref)
   const unproven = (control: Control, barred: CoverButton[] = []) => ({ control, stillCovered: false, barred, unsure: true })

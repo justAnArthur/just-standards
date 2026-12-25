@@ -20,6 +20,7 @@ import {
   type Acted,
   aim,
   type Element,
+  framesOf,
   openSession,
   type Refused,
   hostKey,
@@ -76,6 +77,8 @@ export interface Cover {
   unsure?: boolean
   /** the cover's buttons the fence bars; `asksData`: it belongs with an e-mail, phone, text or password field of the same cover */
   barred: { name: string; asksData: boolean }[]
+  /** our gate refused something that a frame holding the control may hang on: what it does is no fault of the site's */
+  frameRefused: boolean
 }
 
 /** What happened during a press of a control. */
@@ -107,6 +110,8 @@ export interface Press {
   first: PressEffects
   /** the program's own press at the end */
   again: PressEffects
+  /** as a cover's */
+  frameRefused: boolean
 }
 
 export interface Run {
@@ -436,12 +441,19 @@ async function examine({ session, errand, gathered }: Loop, steps: Recorder) {
   if (await askAgain(session, steps, gathered)) return
   const seen = await snapshot(page)
   const covered = await noteControls(page, errand.task, seen, gathered)
+  /** Asked before the control is acted on, which may take it away, and answered after, when the act's own requests are known. */
+  const holding = async (ref: string) => {
+    const handle = await handleOf(page, ref)
+    const frames = handle ? await framesOf(page, handle) : []
+    return () => frames.some(frame => session.hungFrames.has(frame))
+  }
   if (covered) {
     const began = stamp()
     const target = await steps.target(seen, { tool: 'click', ref: covered.ref })
+    const frameRefused = await holding(covered.ref)
     const found = await uncover(session, covered.ref)
     gathered.own = session.loads.length
-    gathered.cover = { step: steps.next(), ...found }
+    gathered.cover = { step: steps.next(), ...found, frameRefused: frameRefused() }
     await steps.add({ kind: 'read', target, ...began }, () => ({ kind: found.stillCovered ? 'dead-end' : 'worked' }))
     return
   }
@@ -451,13 +463,14 @@ async function examine({ session, errand, gathered }: Loop, steps: Recorder) {
   if (!element) return
   const began = stamp()
   const target = await steps.target(seen, { tool: 'click', ref: element.ref })
+  const frameRefused = await holding(element.ref)
   const { acted, effects } = await pressEffects(session, seen, element.ref)
   gathered.own = session.loads.length
   await steps.add(
     { kind: 'click', target, ...began },
     outcomeOf(acted, () => !effects || Object.values(effects).some(Boolean)),
   )
-  if (effects) gathered.press = { step: last.step, control: controlOf(element), first: last.effects, again: effects }
+  if (effects) gathered.press = { step: last.step, control: controlOf(element), first: last.effects, again: effects, frameRefused: frameRefused() }
 }
 
 async function loop(run: Loop): Promise<End> {
