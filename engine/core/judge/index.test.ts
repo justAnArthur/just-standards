@@ -48,6 +48,23 @@ describe('running a judge', () => {
     expect((await args()).slice(0, 12)).toContain('--add-dir')
   })
 
+  test('an answer’s size and the cache are held by the environment, and nothing changes without them', async () => {
+    await then(`echo '{"structured_output":{"ok":true}}'`)
+    const env = async () => new Set((await Bun.file(join(dir, 'env.txt')).text()).split('\n').filter(line => !line.startsWith('_=')))
+    await judge({ tools: [] })
+    const [plainArgs, plain] = [await args(), await env()]
+    await judge({ tools: [], maxOutputTokens: 4096, noCache: true })
+    expect(await args()).toEqual(plainArgs)
+    expect([...(await env())].filter(line => !plain.has(line)).sort()).toEqual(['CLAUDE_CODE_MAX_OUTPUT_TOKENS=4096', 'DISABLE_PROMPT_CACHING=1'])
+  })
+
+  test('a run that ended without an answer of the schema is told apart from one that failed', async () => {
+    await then(`echo '{"total_cost_usd":0.1}'`)
+    expect(await judge()).toMatchObject({ ok: false, unstructured: true, reported_usd: 0.1 })
+    await then(`echo '{"is_error":true,"total_cost_usd":0.1}'`)
+    expect(await judge()).not.toHaveProperty('unstructured')
+  })
+
   test("junk: a judge without tools has no way to the user's files: no tool, no @mention, no config of the user's", async () => {
     await then(`echo '{"structured_output":{"ok":true}}'`)
     await judge({ tools: [] })

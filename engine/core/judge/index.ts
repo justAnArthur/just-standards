@@ -73,6 +73,10 @@ export interface JudgeOptions {
   signal?: AbortSignal
   /** how long it then has to end by itself before it is killed */
   graceMs?: number
+  /** the most tokens one answer may have */
+  maxOutputTokens?: number
+  /** its prompt isn't written to the cache */
+  noCache?: true
 }
 
 /** What a judge cost is paid whatever its verdict: a judge that gave none still cost its turns. */
@@ -82,7 +86,14 @@ export type Judged<T> = {
 } & (
   | { ok: true; output: T }
   /** `prerequisite`: claude isn't installed where this ran, can't be run, or is older than CLOSED_SINCE: nothing was spent; `error`: it ran and gave no answer */
-  | { ok: false; reason: 'prerequisite' | 'error'; error: string; overBudget?: boolean }
+  | {
+      ok: false
+      reason: 'prerequisite' | 'error'
+      error: string
+      overBudget?: boolean
+      /** it ran to its end and gave no answer of the schema */
+      unstructured?: true
+    }
 )
 
 /** What claude's result says of the run, however it exited: its cost, and whether it stopped itself at --max-budget-usd. */
@@ -136,7 +147,8 @@ export async function judgeBin(): Promise<{ bin: string } | { refused: string }>
  * One judge's structured answer, or why there is none (not installed, not signed in, no answer). Throws when claude
  * exits 0 with something that isn't its JSON: what that cost is unknown, so the caller must not book it as nothing.
  */
-export async function runJudge<T>({ cwd, root = cwd, model, schema, tools, prompt, effort, maxUsd, signal, graceMs }: JudgeOptions): Promise<Judged<T>> {
+export async function runJudge<T>(options: JudgeOptions): Promise<Judged<T>> {
+  const { cwd, root = cwd, model, schema, tools, prompt, effort, maxUsd, signal, graceMs, maxOutputTokens, noCache } = options
   const claude = await judgeBin()
   if ('refused' in claude) return { ok: false, reason: 'prerequisite', error: claude.refused }
   if (signal?.aborted) return { ok: false, reason: 'error', error: 'stopped before it was asked', reported_usd: 0 }
@@ -152,7 +164,12 @@ export async function runJudge<T>({ cwd, root = cwd, model, schema, tools, promp
     proc = Bun.spawn([...args, '--restricted', '--strict-mcp-config', '--no-session-persistence'], {
       cwd,
       // an `@path` in the prompt stays text
-      env: { ...judgeEnv(), CLAUDE_CODE_DISABLE_FILE_MENTIONS: '1' },
+      env: {
+        ...judgeEnv(),
+        CLAUDE_CODE_DISABLE_FILE_MENTIONS: '1',
+        ...(maxOutputTokens ? { CLAUDE_CODE_MAX_OUTPUT_TOKENS: String(maxOutputTokens) } : {}),
+        ...(noCache ? { DISABLE_PROMPT_CACHING: '1' } : {}),
+      },
       // on stdin: prompts are long
       stdin: new Blob([prompt]),
       stdout: 'pipe',
@@ -168,6 +185,7 @@ export async function runJudge<T>({ cwd, root = cwd, model, schema, tools, promp
   const failed = { ok: false, reason: 'error', error: judgeFailure(code, stdout, stderr), overBudget, ...reported } as const
   if (code !== 0) return TOO_OLD.test(stderr) ? { ...failed, reason: 'prerequisite' } : failed
   const output = JSON.parse(stdout) as { is_error?: boolean; structured_output?: T }
-  if (output.is_error || !output.structured_output) return failed
+  if (output.is_error) return failed
+  if (!output.structured_output) return { ...failed, unstructured: true }
   return { ok: true, output: output.structured_output, ...reported }
 }
