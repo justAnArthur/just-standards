@@ -11,8 +11,8 @@ import { hostEnv, ownBun, withoutTokens } from '../env/index.ts'
 import { openDiff, run } from '../shell/index.ts'
 import { expandHome, type Review, type RunRecord, type Worker, type Workspace } from '../workspace/index.ts'
 import { ReviewInput, reviewFile, toolName } from './mcp.ts'
-import { shown } from './shown.ts'
-import { signIn } from './signIn.ts'
+import { shown } from './limits/shown.ts'
+import { signIn } from './limits/signIn.ts'
 
 /** A diff longer than this is cut: a reviewer can't judge a diff it can't read, and the cut says so. */
 const MAX_DIFF = 150_000

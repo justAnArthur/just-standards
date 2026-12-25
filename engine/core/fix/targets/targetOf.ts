@@ -1,5 +1,5 @@
-import { RunError } from '../shell/index.ts'
-import type { Asset, Business, Workspace } from '../workspace/index.ts'
+import { RunError } from '../../shell/index.ts'
+import type { Asset, Business, Workspace } from '../../workspace/index.ts'
 import { handOverTarget } from './handOver.ts'
 import { repoTarget } from './repo.ts'
 import type { FixTarget } from './target.ts'

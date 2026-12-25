@@ -3,9 +3,9 @@ import { existsSync, realpathSync, writeFileSync } from 'node:fs'
 import { chmod, mkdtemp, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { lines as readLines } from '../shell/index.ts'
-import { loadWorkspace, type RunRecord } from '../workspace/index.ts'
-import { fix, type FixOptions, reviewCommit, type RunEvent } from './fix.ts'
+import { lines as readLines } from '../../shell/index.ts'
+import { loadWorkspace, type RunRecord } from '../../workspace/index.ts'
+import { fix, type FixOptions, reviewCommit, type RunEvent } from '../fix.ts'
 import { HANDED, type HandOver, partInput } from './handOver.ts'
 
 const before = { ...process.env }
@@ -59,7 +59,7 @@ function worktreeAt(sha: string) {
 
 /** A run that hands over, and whoever takes the change: `says` answers each event, and undefined closes the input. */
 async function handing(says: (event: HandOver, stop: AbortController) => Said, fake: Record<string, string> = FIXES, options: Partial<FixOptions> = {}) {
-  Object.assign(process.env, { STANDARDS_GH_BIN: join(dir, 'gh'), STANDARDS_CLAUDE_BIN: join(import.meta.dir, 'fixtures/fake-claude.ts'), ...fake })
+  Object.assign(process.env, { STANDARDS_GH_BIN: join(dir, 'gh'), STANDARDS_CLAUDE_BIN: join(import.meta.dir, '../fixtures/fake-claude.ts'), ...fake })
   const ws = await loadWorkspace(join(dir, 'ws'))
   const folder = await mkdtemp(join(dir, 'out-'))
   const events: RunEvent[] = []
@@ -344,7 +344,7 @@ test('commits are reviewed without a run beside them, and leave none', async () 
   const head = git(widgets, 'rev-parse', 'HEAD')
   git(widgets, 'switch', '-q', 'main')
   Object.assign(process.env, {
-    STANDARDS_CLAUDE_BIN: join(import.meta.dir, 'fixtures/fake-claude.ts'),
+    STANDARDS_CLAUDE_BIN: join(import.meta.dir, '../fixtures/fake-claude.ts'),
     FAKE_REVIEWS: 'reject',
     FAKE_REVIEW_COSTS: '0.2',
     ANTHROPIC_API_KEY: 'sk-kept',
@@ -379,7 +379,7 @@ test('the command hands over on its output and takes the answers on its input', 
   const out = await mkdtemp(join(dir, 'cli-'))
   const command = (...args: string[]) => [
     'bun',
-    join(import.meta.dir, '../../cli/standards.ts'),
+    join(import.meta.dir, '../../../cli/standards.ts'),
     'fix',
     'acme',
     'site',
@@ -391,7 +391,7 @@ test('the command hands over on its output and takes the answers on its input', 
     '--json',
     ...args,
   ]
-  const env = { ...process.env, STANDARDS_GH_BIN: join(dir, 'gh'), STANDARDS_CLAUDE_BIN: join(import.meta.dir, 'fixtures/fake-claude.ts'), ...FIXES }
+  const env = { ...process.env, STANDARDS_GH_BIN: join(dir, 'gh'), STANDARDS_CLAUDE_BIN: join(import.meta.dir, '../fixtures/fake-claude.ts'), ...FIXES }
   const proc = Bun.spawn(command('--base', base, '--hand-over', out), { env, stdin: 'pipe', stdout: 'pipe', stderr: 'pipe' })
   let last: { event?: string; run?: RunRecord } = {}
   for await (const line of readLines(proc.stdout)) {
@@ -428,9 +428,9 @@ test('the review of commits in an app’s folder has the whole repo’s changes;
     join(dir, 'ws/businesses/mono.yml'),
     `id: mono\nname: Mono\nassets:\n  - { id: www, kind: website, url: "https://m.example", repo: acme/mono, path: ${join(mono, 'apps/www')} }\npacks: [kit]\n`,
   )
-  const env = { ...process.env, STANDARDS_CLAUDE_BIN: join(import.meta.dir, 'fixtures/fake-claude.ts') }
+  const env = { ...process.env, STANDARDS_CLAUDE_BIN: join(import.meta.dir, '../fixtures/fake-claude.ts') }
   const review = (more: object, ...args: string[]) =>
-    Bun.spawnSync(['bun', join(import.meta.dir, '../../cli/standards.ts'), 'review', '--workspace', join(dir, 'ws'), '--json', ...args], {
+    Bun.spawnSync(['bun', join(import.meta.dir, '../../../cli/standards.ts'), 'review', '--workspace', join(dir, 'ws'), '--json', ...args], {
       env: { ...env, ...more },
     })
   const of = ['mono', 'www', 'kit/ignores', '--base', from, '--head', head, '--worker', 'w', '--max-usd', '0.3']

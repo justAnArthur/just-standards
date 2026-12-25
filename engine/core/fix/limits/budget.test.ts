@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
-import { AiBudgetSpent, commandBudget, lookUsd } from '../checks/index.ts'
-import type { RunRecord } from '../workspace/index.ts'
+import { AiBudgetSpent, commandBudget, lookUsd } from '../../checks/index.ts'
+import type { RunRecord } from '../../workspace/index.ts'
 import { leastReview, runBudget, workerPart } from './budget.ts'
 
 /** A run's record so far, as far as its budget reads it, and the budget over it. */

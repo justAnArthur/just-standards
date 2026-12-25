@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import type { AiBudget } from '../checks/index.ts'
 import { ghBin, run, RunError } from '../shell/index.ts'
 import type { Preview, RunRecord, Workspace } from '../workspace/index.ts'
-import { shown } from './shown.ts'
+import { shown } from './limits/shown.ts'
 import { checkPreview } from './preview.ts'
 
 type WithPr = RunRecord & { pr: NonNullable<RunRecord['pr']> }

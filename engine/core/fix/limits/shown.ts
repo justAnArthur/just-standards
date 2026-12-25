@@ -1,5 +1,5 @@
-import { withoutSecrets } from '../secrets/index.ts'
-import { secretsHeld, type Workspace } from '../workspace/index.ts'
+import { withoutSecrets } from '../../secrets/index.ts'
+import { secretsHeld, type Workspace } from '../../workspace/index.ts'
 
 /**
  * What a program, a service or an error said, for a record and its events, which others read: without secrets, then no

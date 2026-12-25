@@ -5,9 +5,9 @@ import { chmodSync, existsSync, readFileSync, realpathSync } from 'node:fs'
 import { chmod, link, mkdir, mkdtemp, readdir, rm, stat, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { loadWorkspace, type RunRecord } from '../workspace/index.ts'
-import { fix, reviewRun, type RunEvent } from './fix.ts'
-import { previewOf, readRecord, syncRuns, writeRecord } from './runs.ts'
+import { loadWorkspace, type RunRecord } from '../../workspace/index.ts'
+import { fix, reviewRun, type RunEvent } from '../fix.ts'
+import { previewOf, readRecord, syncRuns, writeRecord } from '../runs.ts'
 
 const PR = 'https://github.com/acme/widgets/pull/7'
 const server = Bun.serve({ port: 0, fetch: () => new Response('<html lang="en"></html>') })
@@ -169,7 +169,7 @@ async function fixing(
   await rm(join(dir, 'judge.log'), { force: true })
   Object.assign(process.env, {
     STANDARDS_GH_BIN: join(dir, 'gh'),
-    STANDARDS_CLAUDE_BIN: join(import.meta.dir, 'fixtures/fake-claude.ts'),
+    STANDARDS_CLAUDE_BIN: join(import.meta.dir, '../fixtures/fake-claude.ts'),
     FAKE_REVIEW_COUNT: join(dir, 'reviews'),
     FAKE_GH_SHA: 'abc1234',
     ...fake,

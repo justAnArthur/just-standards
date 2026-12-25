@@ -1,6 +1,6 @@
-import { type AiBudget, AiBudgetSpent, type AiHold, callShare, commandBudget, JUDGE_SHARE } from '../checks/index.ts'
-import { env } from '../env/index.ts'
-import { REVIEW_SHARE, type Review, type RunRecord } from '../workspace/index.ts'
+import { type AiBudget, AiBudgetSpent, type AiHold, callShare, commandBudget, JUDGE_SHARE } from '../../checks/index.ts'
+import { env } from '../../env/index.ts'
+import { REVIEW_SHARE, type Review, type RunRecord } from '../../workspace/index.ts'
 
 /**
  * The least a review on `model` starts with: under half of what the most careful judge's call on it may need, it is ended by its limit

@@ -1,8 +1,8 @@
-import type { AiBudget, Setup } from '../checks/index.ts'
-import type { Preview, Result, Review, RunRecord } from '../workspace/index.ts'
-import type { Finish } from './mcp.ts'
-import type { Delivery } from './prompt.ts'
-import type { ReviewOptions } from './review.ts'
+import type { AiBudget, Setup } from '../../checks/index.ts'
+import type { Preview, Result, Review, RunRecord } from '../../workspace/index.ts'
+import type { Finish } from '../mcp.ts'
+import type { Delivery } from '../prompt.ts'
+import type { ReviewOptions } from '../review.ts'
 
 /**
  * Where a run's files come from, how its change is delivered, and who reviews it. How a worker is told to work there is in the prompt
