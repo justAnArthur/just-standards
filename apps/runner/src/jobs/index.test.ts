@@ -846,6 +846,17 @@ test('the checks before the fix share the judges’ part of the maximum in turn,
   expect((await before(1, [{ cost_usd: 0.1 }, {}])).given).toEqual([0.12, 0])
 })
 
+test('a fix, and what is asked and checked before it, goes by what this machine lets a judge cost', async () => {
+  const { h, ctx } = await harness([fakeProc([]), fakeProc([])])
+  const given: unknown[] = []
+  const { spawn } = ctx
+  ctx.spawn = (argv, options) => (given.push(options.env?.STANDARDS_AI_CALL_USD), spawn(argv, options))
+  await runJob({ ...job, sources: [] }, { ...ctx, environment: { ...ctx.environment, STANDARDS_AI_CALL_USD: '0.05' } })
+  expect(h.spawned.map(argv => argv[1])).toEqual(['check', 'fix'])
+  // the fix has all of the runner's own variables
+  expect(given.slice(0, 2)).toEqual(['0.05', '0.05'])
+})
+
 test('a fix that would be refused is refused before its checks are paid for', async () => {
   const { h, ctx } = await harness([])
   h.refuses = 'seo/title: judged by AI, which takes a max_cost_usd of at least $0.2'

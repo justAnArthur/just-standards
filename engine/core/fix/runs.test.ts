@@ -1,10 +1,11 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { existsSync, realpathSync } from 'node:fs'
-import { chmod, mkdtemp, readdir, rm } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { lines } from '../shell/index.ts'
-import type { RunRecord } from '../workspace/index.ts'
+import type { RunRecord, Workspace } from '../workspace/index.ts'
+import { recordWriter, runsDir } from './runs.ts'
 
 const CLI = join(import.meta.dir, '../../cli/standards.ts')
 const FAKE_CLAUDE = join(import.meta.dir, 'fixtures/fake-claude.ts')
@@ -511,4 +512,20 @@ describe('reviewed runs', () => {
     const license = seen.find(l => (l as { item?: string }).item === 'repo/license') as { state?: string; run?: string } | undefined
     expect(license).toMatchObject({ state: 'proposal' })
   })
+})
+
+test('of a record written many times at once, the last on disk is the newest', async () => {
+  const at = realpathSync(await mkdtemp(join(tmpdir(), 'standards-writer-')))
+  try {
+    const record = { id: 'r', uncounted_usd: 0 } as RunRecord
+    const ws = { dir: at } as Workspace
+    await mkdir(join(runsDir(ws), 'r'), { recursive: true })
+    const write = recordWriter(ws, record)
+    for (let round = 0; round < 40; round++) {
+      await Promise.all(Array.from({ length: 6 }, () => (record.uncounted_usd!++, write())))
+      expect(await Bun.file(join(runsDir(ws), 'r', 'run.json')).json()).toMatchObject({ uncounted_usd: record.uncounted_usd })
+    }
+  } finally {
+    await rm(at, { recursive: true, force: true })
+  }
 })

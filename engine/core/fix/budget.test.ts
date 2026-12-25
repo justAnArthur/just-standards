@@ -300,3 +300,22 @@ test('the look before a fix never gets more than what isn’t the worker’s', (
   expect(lookUsd(0.01, 0)).toBeCloseTo(0.004, 10)
   expect(lookUsd(0.2, 0)).toBeCloseTo(0.04, 10)
 })
+
+test('what the look before the fix cost comes from the worker’s part, where the reviews’ part can’t give it', () => {
+  const kept = { reviewUsd: 0.05, lookUsd: 0.02 }
+  // a tenth of a dollar: the reviews' part gives it
+  expect(run(1, 'fix', { ...kept, beforeUsd: 0.1 }).budget.workerUsd).toBeCloseTo(0.6, 10)
+  const { budget } = run(0.2, 'fix', { ...kept, beforeUsd: 0.03 })
+  expect(budget.workerUsd).toBeCloseTo(0.1, 10)
+  expect(budget.reviewLeft()).toBeCloseTo(0.07, 10)
+  expect(run(10, 'fix', { beforeUsd: 9 }).budget.workerUsd).toBeCloseTo(1, 10)
+  expect(run(1, 'propose', { beforeUsd: 2 }).budget.workerUsd).toBe(0)
+})
+
+test('a judge that the record couldn’t tell of isn’t asked, and gives back what it held', async () => {
+  const { record, budget } = run(10, 'fix', { keep: () => Promise.reject(new Error('disk full')) })
+  await expect(budget.judges.reserve('haiku')).rejects.toThrow('disk full')
+  await budget.judgesDone()
+  expect(record.uncounted_usd).toBeUndefined()
+  expect(record.check_cost_usd).toBeUndefined()
+})

@@ -40,6 +40,16 @@ export async function writeRecord(ws: Workspace, record: RunRecord) {
   await writeWhole(join(runsDir(ws), record.id, 'run.json'), `${JSON.stringify(record, null, 2)}\n`)
 }
 
+/** Writes `record` as it is by then, one time after another: of many asked for at once, the last on disk is the newest. */
+export function recordWriter(ws: Workspace, record: RunRecord): () => Promise<void> {
+  let writing = Promise.resolve()
+  return () => {
+    const next = writing.then(() => writeRecord(ws, record))
+    writing = next.catch(() => {})
+    return next
+  }
+}
+
 /** Newest first. */
 export async function listRuns(ws: Workspace, businesses: string[] = []) {
   const ids = await readdir(runsDir(ws)).catch(() => [])

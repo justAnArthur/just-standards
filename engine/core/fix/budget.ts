@@ -1,4 +1,4 @@
-import { type AiBudget, AiBudgetSpent, callShare, commandBudget, JUDGE_SHARE, REVIEW_SHARE } from '../checks/index.ts'
+import { type AiBudget, AiBudgetSpent, type AiHold, callShare, commandBudget, JUDGE_SHARE, REVIEW_SHARE } from '../checks/index.ts'
 import { env } from '../env/index.ts'
 import type { Review, RunRecord } from '../workspace/index.ts'
 
@@ -13,6 +13,19 @@ const STOPPED_WAIT_MS = 5000
 
 /** Calls of a Haiku judge that a small cap pays for beside its tenth: a check in code can ask one for each of four languages. */
 const SMALL_LOOKS = 5
+
+/**
+ * The worker's part of a cap, over all its rounds: what is kept for the reviews isn't its own, nor what the look before the run cost. Where
+ * that look took more than the reviews' part can give, the worker's gets smaller. Nobody reviews a proposal.
+ */
+export function workerPart(
+  maxUsd: number,
+  mode: 'fix' | 'propose',
+  { lookUsd = 0, beforeUsd = 0, reviewUsd = 0 }: Pick<RunBudgetOptions, 'lookUsd' | 'beforeUsd' | 'reviewUsd'>,
+) {
+  const free = maxUsd - beforeUsd
+  return Math.max(0, mode === 'fix' ? Math.min(maxUsd * (1 - REVIEW_SHARE), free - reviewUsd - lookUsd) : free)
+}
 
 interface RunBudgetOptions {
   /** What the judges of one look at the change have to hold. */
@@ -41,10 +54,11 @@ export function runBudget(
   { lookUsd = 0, beforeUsd = 0, reviewUsd = 0, keep = async () => {}, signal }: RunBudgetOptions = {},
 ) {
   if (beforeUsd) record.check_cost_usd = beforeUsd
-  // nobody reviews a proposal
-  const workerUsd = mode === 'fix' ? maxUsd * (1 - REVIEW_SHARE) : Math.max(0, maxUsd - beforeUsd)
+  const workerUsd = workerPart(maxUsd, mode, { lookUsd, beforeUsd, reviewUsd })
   /** The worker is at a turn, or never said what one cost. */
   let workerDue = false
+  /** It never said what the last turn that ended had cost. */
+  let workerUnsaid = false
   /** What the review under way may cost. */
   let reviewDue = 0
   /** What others never accounted for: it takes from the reviews' part. */
@@ -61,7 +75,10 @@ export function runBudget(
     const worker = Math.max(workerUsd, record.cost_usd ?? 0)
     return Math.max(0, maxUsd - worker - (record.review_cost_usd ?? 0) - (record.check_cost_usd ?? 0) - otherUnsaid)
   }
-  const part = Math.max(maxUsd * JUDGE_SHARE, Math.min(maxUsd * REVIEW_SHARE - reviewUsd, SMALL_LOOKS * callShare('haiku', env().STANDARDS_AI_CALL_USD)))
+  const part = Math.max(
+    maxUsd * JUDGE_SHARE,
+    Math.min(maxUsd - workerUsd - beforeUsd - reviewUsd, SMALL_LOOKS * callShare('haiku', env().STANDARDS_AI_CALL_USD)),
+  )
   const judges = commandBudget({ usd: part, callUsd: env().STANDARDS_AI_CALL_USD, beyond: reviewLeft })
   let refusedJudge = false
   const refuse = (error: unknown): never => {
@@ -100,8 +117,7 @@ export function runBudget(
         }
         open.set(promise, hold.usd)
         uncounted()
-        await keep()
-        return {
+        const held: AiHold = {
           usd: hold.usd,
           async settle(usd) {
             if (!open.delete(promise)) return
@@ -111,6 +127,14 @@ export function runBudget(
             resolve()
           },
         }
+        try {
+          await keep()
+        } catch (error) {
+          // it isn't asked then
+          await held.settle(0)
+          throw error
+        }
+        return held
       },
     } satisfies AiBudget as AiBudget,
     reviewLeft,
@@ -152,7 +176,7 @@ export function runBudget(
       const before = record.cost_usd ?? 0
       const said = sessionUsd !== undefined && Math.max(before, sessionUsd)
       if (said !== false) record.cost_usd = said
-      workerDue = said === false
+      workerUnsaid = workerDue = said === false
       uncounted()
       const last = record.spent?.at(-1)
       if (late && last) {
@@ -177,7 +201,7 @@ export function runBudget(
      * worker never said what the last one cost.
      */
     another(): 'fits' | 'too_big' | 'unsaid' {
-      if (workerDue) return 'unsaid'
+      if (workerUnsaid) return 'unsaid'
       const { worker_usd = 0 } = record.spent?.at(-1) ?? {}
       const review = lastReview ?? (worker_usd * REVIEW_SHARE) / (1 - REVIEW_SHARE)
       const looked = (record.check_cost_usd ?? 0) - judgedBefore

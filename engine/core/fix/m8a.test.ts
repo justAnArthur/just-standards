@@ -3,7 +3,7 @@ import { chmod, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { statusOf } from '../checks/index.ts'
-import { fix } from './fix.ts'
+import { askFix, fix } from './fix.ts'
 import { recheckLabeled } from './labels.ts'
 import { ConfigError, loadWorkspace, type Result } from '../workspace/index.ts'
 import { fixPrompt, specOf } from './prompt.ts'
@@ -23,7 +23,7 @@ ${extra}`
 beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), 'standards-m8a-'))
   const write = (path: string, text: string) => Bun.write(join(dir, path), text)
-  await write('packs/kit/pack.yml', 'id: kit\nversion: 1\ntitle: Kit\nitems: [brand, video, odd]\n')
+  await write('packs/kit/pack.yml', 'id: kit\nversion: 1\ntitle: Kit\nitems: [brand, video, clip, odd]\n')
   await write(
     'packs/kit/items/brand/item.yml',
     item('brand', 'applies_to: [repo]\ncategory: brand\nseverity: must\ncheck: { kind: repo, expect: [{ file: brand/logo.svg }] }\n'),
@@ -33,6 +33,13 @@ beforeAll(async () => {
     item(
       'video',
       `applies_to: [website]\ncategory: sharing\nrequires: [kit/brand]\ntools: [sh]\ncheck: { kind: http, requests: [{ path: /, expect: [{ status: 200 }] }] }\n`,
+    ),
+  )
+  await write(
+    'packs/kit/items/clip/item.yml',
+    item(
+      'clip',
+      `applies_to: [website]\ncategory: sharing\nrequires: [kit/video]\ncheck: { kind: http, requests: [{ path: /, expect: [{ status: 200 }] }] }\n`,
     ),
   )
   await write('packs/kit/items/video/recipe.md', 'Make the video from the brand folder.\n')
@@ -123,6 +130,14 @@ describe('requires', () => {
     const options = { worker: 'w', emit: () => {} }
     expect(fix(ws, business, 'site', ['kit/video'], options)).rejects.toThrow('kit/video on site is blocked by kit/brand: fix that first')
     expect(fix(ws, business, 'site', ['kit/odd'], options)).rejects.toThrow("kit/odd needs definitely-not-installed-xyz, which isn't installed")
+  })
+
+  test('asked before the look at its items, a fix isn’t refused for what that look may clear', async () => {
+    const ws = await loadWorkspace(dir)
+    const business = ws.businesses[0]!
+    await results(result('code', 'kit/brand', 'pass'), result('site', 'kit/video', 'fail'))
+    await askFix(ws, business, 'site', ['kit/video', 'kit/clip'], 'w')
+    await expect(askFix(ws, business, 'site', ['kit/clip'], 'w')).rejects.toThrow('kit/clip on site is blocked by kit/video')
   })
 
   test('a requires that names no loaded item is a config error', async () => {

@@ -1,7 +1,7 @@
 // What a fix run does with a repo's pull request where its preview says little: read against the loop from outside, so it
 // holds wherever the code that delivers a pull request lives.
 import { afterAll, afterEach, beforeAll, expect, test } from 'bun:test'
-import { existsSync, readFileSync, realpathSync } from 'node:fs'
+import { chmodSync, existsSync, readFileSync, realpathSync } from 'node:fs'
 import { chmod, link, mkdir, mkdtemp, readdir, rm, stat, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -162,7 +162,7 @@ async function fixing(
   items: string[],
   fake: Record<string, string>,
   onEvent: (event: RunEvent, stop: AbortController) => void = () => {},
-  { asset = 'site', worker = 'w', base }: { asset?: string; worker?: string; base?: string } = {},
+  { asset = 'site', worker = 'w', base, beforeUsd }: { asset?: string; worker?: string; base?: string; beforeUsd?: number } = {},
 ) {
   await Bun.write(join(dir, 'gh.log'), '')
   await rm(join(dir, 'reviews'), { force: true })
@@ -194,7 +194,7 @@ async function fixing(
     }
     onEvent(event, stop)
   }
-  const run = await fix(ws, ws.businesses[0]!, asset, items, { worker, signal: stop.signal, base, emit })
+  const run = await fix(ws, ws.businesses[0]!, asset, items, { worker, signal: stop.signal, base, beforeUsd, emit })
   return { run, heard, argv, reviewers, events, gh: (await Bun.file(join(dir, 'gh.log')).text()).trim().split('\n') }
 }
 
@@ -957,6 +957,44 @@ test('a turn the worker begins by itself and dies in counts with all it may have
   expect(run).toMatchObject({ outcome: 'accepted', cost_usd: 1, uncounted_usd: 5 })
 }, 20_000)
 
+test('a turn the worker begins by itself while its change is reviewed is told at once, and keeps nobody from sending it back', async () => {
+  const own = { ...FIXES, FAKE_FIX_FIRST: '1', FAKE_COSTS: '1,2', FAKE_OWN_TURN: '1' }
+  let killedAt: number | undefined
+  await fixing(['kit/ignores'], { ...own, FAKE_REVIEW_HANGS: '1' }, (event, stop) => {
+    if (event.type !== 'run' || event.run.stage !== 'reviewing' || killedAt === 9) return
+    killedAt = (JSON.parse(readFileSync(join(dir, 'ws/.state/runs', event.run.id, 'run.json'), 'utf8')) as RunRecord).uncounted_usd
+    if (killedAt === 9) stop.abort('test')
+  })
+  // the review's 4, and what is left of the worker's 6
+  expect(killedAt).toBe(9)
+  const { run } = await fixing(['kit/ignores'], { ...own, FAKE_REVIEW_HANGS: '', FAKE_REVIEWS: 'reject,accept', FAKE_REVIEW_COSTS: '0.5,0.5' })
+  expect(run).toMatchObject({ outcome: 'accepted', cost_usd: 2 })
+  expect(run.reviews).toHaveLength(2)
+}, 40_000)
+
+test('what a judge may cost is on disk, and told, before it is asked', async () => {
+  const held = await heldAt(['kit/sonnet'], { ...FIXES, FAKE_COSTS: '1,2', FAKE_REVIEW_COSTS: '0.5' })
+  expect(held).toContainEqual(['checking', expect.any(Number), 0.1])
+}, 20_000)
+
+test('a run whose record can’t be kept before a judge is asked ends, and says why', async () => {
+  let runDir = ''
+  const failing = fixing(['kit/sonnet'], {}, event => {
+    if (event.type !== 'run' || event.run.stage !== 'checking' || runDir) return
+    runDir = join(dir, 'ws/.state/runs', event.run.id)
+    chmodSync(runDir, 0o500)
+  })
+  await expect(failing).rejects.toThrow(/EACCES|permission denied/i)
+  expect(await judgeCalls()).toBe(0)
+  chmodSync(runDir, 0o700)
+}, 20_000)
+
+test('a fix is refused where the look before it took most of its cap, and before anything is opened', async () => {
+  await expect(fixing(['kit/ignores'], {}, undefined, { beforeUsd: 9 })).rejects.toThrow(
+    "the check before the fix cost $9.00 of w's max_cost_usd of $10: too little is left for the fix",
+  )
+}, 20_000)
+
 test('a change that hides what is checked has not mended it', async () => {
   // the worker writes over package.json: the framework is gone from it
   const { run } = await fixing(['kit/framed'], { FAKE_FIX: 'package.json', FAKE_COMMIT: '1', FAKE_FIX_FIRST: '1' }, undefined, {
@@ -969,7 +1007,9 @@ test('a change that hides what is checked has not mended it', async () => {
 }, 40_000)
 
 test('a fix whose review the cap can’t pay for is refused before anything is opened', async () => {
-  await expect(fixing(['kit/must'], {}, undefined, { worker: 'capped' })).rejects.toThrow("which takes a max_cost_usd of at least $0.25; capped's is $0.2")
+  await expect(fixing(['kit/must'], {}, undefined, { worker: 'capped' })).rejects.toThrow(
+    "where a cheaper reviewer takes less, which takes a max_cost_usd of at least $0.25; capped's is $0.2",
+  )
   const { run } = await fixing(['kit/must'], { ...PASSES, FAKE_REVIEW_COSTS: '0.1' }, undefined, { worker: 'thrifty' })
   expect(run.reviews).toHaveLength(1)
 }, 30_000)
