@@ -164,13 +164,61 @@ test('a known location at fault is not met beside an unknown one, and only it is
   }
 })
 
-test('a refused page that names the town of a location whose own page answered says nothing against it', async () => {
+// the refused page may state anything about the location
+test('a refused page that names the town of a location whose own page answered is not met', async () => {
   const fixture = serve({
     '/': origin => html(ld(nodeOf(origin, 'Hamburg', '/standorte/hh')), '<a href="/standorte/hh">Standort</a><a href="/filiale-hamburg">Filiale</a>'),
     '/standorte/hh': html('', `<p>Hamburger Weg 1</p>${HOURS}<a href="https://www.google.com/maps/search/?api=1&query=Hamburger+Weg+1">Karte</a>`),
     '/filiale-hamburg': no,
   })
-  for (const check of [mapLink, locationPages]) expect(stateOf(await check(fixture.ctx()))).toBe('pass')
+  for (const check of [mapLink, locationPages]) expect(stateOf(await check(fixture.ctx()))).toBe('error refused')
+})
+
+const goodPage = (town: string) => html('', `<p>${town}er Weg 1</p>${HOURS}<a href="https://www.google.com/maps/search/?api=1&query=${town}er+Weg+1">Karte</a>`)
+const fullNode = (origin: string, town: string, path: string) => ({
+  ...nodeOf(origin, town, path),
+  address: { '@type': 'PostalAddress', streetAddress: `${town}er Weg 1`, postalCode: '20095', addressLocality: town, addressCountry: 'DE' },
+  telephone: '+49 40 123456',
+  geo: { '@type': 'GeoCoordinates', latitude: 53.54, longitude: 9.96 },
+  openingHoursSpecification: [{ '@type': 'OpeningHoursSpecification', dayOfWeek: ['Monday'], opens: '08:00', closes: '18:00' }],
+})
+
+test('facts: a fact stated on no page read is not met beside a refused page', async () => {
+  await judged()
+  const fixture = serve({
+    '/': origin =>
+      html(
+        ld([nodeOf(origin, 'Hamburg', '/standorte/hh'), { '@type': 'Organization', name: 'Zebra Holding GmbH', telephone: '+49 30 999999' }]),
+        '<p>Hamburger Weg 1</p><a href="/standorte/hh">Standort</a><a href="/filiale-hamburg">Filiale</a>',
+      ),
+    '/standorte/hh': goodPage('Hamburg'),
+    '/filiale-hamburg': no,
+  })
+  const outcome = await facts(await withItem(fixture.ctx('/', { cost: 'model' }), 'content/items/facts'))
+  expect(stateOf(outcome)).toBe('error refused')
+  expect(outcome.evidence).toContain('/filiale-hamburg')
+})
+
+test('a refused contact page may hold a location the survey never learnt of', async () => {
+  const fixture = serve({
+    '/': origin => html(ld(fullNode(origin, 'Bremen', '/standorte/bremen')), '<p>Bremener Weg 1</p><a href="/kontakt">Kontakt</a>'),
+    '/standorte/bremen': goodPage('Bremen'),
+    '/kontakt': no,
+  })
+  for (const check of [mapLink, locationPages, locationsSchema]) expect(stateOf(await check(fixture.ctx()))).toBe('error refused')
+})
+
+test("a refused page that names a location's town may be another branch's", async () => {
+  const fixture = serve({
+    '/': origin =>
+      html(
+        ld(fullNode(origin, 'Hamburg', '/standorte/hamburg')),
+        '<p>Hamburger Weg 1</p><a href="/standorte/hamburg">Hamburg</a><a href="/standorte/hamburg-altona">Altona</a>',
+      ),
+    '/standorte/hamburg': goodPage('Hamburg'),
+    '/standorte/hamburg-altona': no,
+  })
+  for (const check of [mapLink, locationPages, locationsSchema]) expect(stateOf(await check(fixture.ctx()))).toBe('error refused')
 })
 
 test('M1: a home JSON-LD without an address, the page with the map refused: /kontakt is not blamed', async () => {

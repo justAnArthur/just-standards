@@ -229,8 +229,9 @@ test('locations-schema and map-link: a refused contact page never hides what a r
   failed(await mapLink(fixture.ctx()), 'has no map link')
 })
 
-test('location-pages is met when each location’s page was read, whatever other page was refused', async () => {
-  expect((await locationPages(shop().ctx())).state).toBe('pass')
+// a refused page may state anything about any location
+test('location-pages is not met beside a refused page, though each location’s page was read', async () => {
+  unread(await locationPages(shop().ctx()))
 })
 
 test('contact-reachable: a refused contact page never hides a number that is no tel: link', async () => {

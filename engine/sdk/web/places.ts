@@ -420,8 +420,6 @@ export interface Survey {
   unread: readonly string[]
   /** the same line for the contact page, when it was refused: `contact` is then undefined */
   unreadContact?: string
-  /** those of `unread`'s location pages that no location could be matched to, by its url or its name: any location's */
-  unmatched: readonly string[]
 }
 
 const surveys = runMemory<Survey | undefined>()
@@ -460,7 +458,6 @@ async function surveyFresh(ctx: Context, url: string): Promise<Survey | undefine
   const invalid: string[] = []
   const unreadContact = contact?.refused ? refusedLine(contact) : undefined
   const unread = unreadContact ? [unreadContact] : []
-  const shut: Page[] = []
   const take = async (found: Page) => {
     const { nodes, invalid: broken } = await jsonLd(found.html)
     if (broken) invalid.push(pathOf(found.final))
@@ -483,15 +480,12 @@ async function surveyFresh(ctx: Context, url: string): Promise<Survey | undefine
   for (const link of urls) if (LOCATION_PATH.test(pathOf(link)) && !NOT_A_PLACE.test(pathOf(link))) candidates.add(link)
   const extra = [...candidates].filter(link => !read.some(found => found.final === link || found.url === link)).slice(0, MAX_PAGES - read.length)
   for (const found of await Promise.all(extra.map(page))) {
-    if (found.refused) shut.push(found)
+    if (found.refused) unread.push(refusedLine(found))
     if (found.status !== 200 || !found.html) continue
     if (read.some(other => other.final === found.final)) continue
     read.push(found)
     await take(found)
   }
-  const known = [...locations, ...listed]
-  const matched = ({ url }: Page) => known.some(place => (place.url && local(place.url) === local(url)) || pageFor(place, [url], brand, home.final, known))
-  unread.push(...shut.map(refusedLine))
   return {
     home,
     contact: read.includes(contact as Page) ? contact : undefined,
@@ -504,7 +498,6 @@ async function surveyFresh(ctx: Context, url: string): Promise<Survey | undefine
     invalid,
     unread,
     unreadContact,
-    unmatched: shut.filter(found => !matched(found)).map(refusedLine),
   }
 }
 
@@ -575,14 +568,14 @@ export async function locationPage(place: Place, found: Survey, brand: string[])
 }
 
 /**
- * The outcome of a check on the site's locations, decided for each thing it judges. `faults` are those of known things
- * only, those no page tried for was refused; `unknown` are the refused pages of the others (`locationPage`'s `refused`).
- * With a fault, not met, naming only those; else couldn't measure, `refused`, when anything is unknown or the survey was
- * refused a location page no location could be matched to (`Survey.unmatched`), which may be any location's; else `met`.
+ * The outcome of a check on the site's locations. `faults` are those of known things only, those no page tried for was
+ * refused; `unknown` are the refused pages of the others (`locationPage`'s `refused`). With a fault, not met, naming only
+ * those; else couldn't measure, `refused`, when anything is unknown or the survey was refused any page (`Survey.unread`,
+ * the contact page's among them): a refused page may state anything about any location; else `met`.
  */
 export function locationVerdict(found: Survey, faults: string[], unknown: readonly string[], fail: (faults: string[]) => Outcome, met: Outcome): Outcome {
   if (faults.length) return fail(faults)
-  return unlessUnread(met, [...unknown, ...found.unmatched], 'missing')
+  return unlessUnread(met, [...new Set([...unknown, ...found.unread])], 'missing')
 }
 
 export const describe = (place: Place) => `${place.name || '(no name)'}${place.street ? ` (${place.street})` : ''}`

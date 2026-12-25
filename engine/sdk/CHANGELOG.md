@@ -36,7 +36,8 @@ challenge) now gets "couldn't measure" instead of "not met", and the checks that
   while the survey was built, `Survey.unreadContact` the contact page's, and `locationPage` returns its own `refused`. The
   survey is shared by a run's checks and is read-only: each check collects what it was refused. A location with anything in
   `refused` is unknown: it is neither at fault nor fine, another page found or not. `locationVerdict(found, faults, unknown,
-  fail, met)` is the outcome for a check on locations (`Survey.unmatched`: the refused location pages that could be anyone's), and `refusedLine(page)` names a refused page.
+  fail, met)` is the outcome for a check on locations, met only
+  when the survey was refused nothing, and `refusedLine(page)` names a refused page.
 - `just-standards/sdk/dom`: `DomFetch`'s response has `headers`.
 - `just-standards/sdk`: `checker()`, the name the checker sends, and `withChecker(userAgent)`. Send a user agent of your own
   through `withChecker`. `sameForUa` takes the site's home page as a third argument, for a page of the site that isn't it.
