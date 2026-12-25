@@ -1,4 +1,5 @@
 import { type Context, type Outcome, pathOf, select } from 'just-standards/sdk'
+import { type PageProblem, pagesFound } from 'just-standards/sdk/links'
 import { some } from 'just-standards/sdk/site'
 import { htmlPages, quote, textNodes } from '../../shared.ts'
 
@@ -105,8 +106,8 @@ export async function leftovers(html: string): Promise<string[]> {
 export default async function noPlaceholder(ctx: Context): Promise<Outcome> {
   const pages = await htmlPages(ctx)
   if (!Array.isArray(pages)) return pages
-  const failures: string[] = []
-  for (const page of pages) for (const leftover of await leftovers(page.html)) failures.push(`${pathOf(page.url)}: ${leftover}`)
+  const failures: PageProblem[] = []
+  for (const page of pages) for (const leftover of await leftovers(page.html)) failures.push({ page, said: `${pathOf(page.url)}: ${leftover}` })
   if (failures.length === 0) return { state: 'pass', evidence: `no placeholders on ${pages.length} pages (the home page and a sample of the sitemap)` }
-  return { state: 'fail', evidence: `${some(failures)} (${pages.length} pages checked)` }
+  return { state: 'fail', evidence: `${some(failures.map(({ said }) => said))} (${pages.length} pages checked)`, ...pagesFound(failures) }
 }
