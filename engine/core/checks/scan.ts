@@ -319,9 +319,10 @@ async function scanItemsOf(target: string, { partial, limit, packs, items, leftO
   // measure that failed without saying why where the home page couldn't be read either
   const turnedAway = ({ state, reason }: Result) => state === 'error' && (reason === 'refused' || (!reason && !detected))
   if (partial && results.some(turnedAway)) await lanes(scanItems(packs).filter(item => item.key === REACHABLE && !items.includes(item)))
-  const walked = options.journey ? await walk(options.journey.dir) : undefined
-  // last of all: a firewall that takes the probe for an attack may refuse whatever comes after it
+  // last of the checks: a firewall that takes the probe for an attack may refuse whatever comes after it
   await lanes(running.filter(item => item.intrusive))
+  // after every check: the walk takes neither their time nor their welcome
+  const walked = options.journey ? await walk(options.journey.dir) : undefined
 
   // of what the run remembers, so also when the time is up: a few milliseconds, or about a second for 20 pages of 20,000 links each
   const read = await inScan(run, () => crawlMap(target))

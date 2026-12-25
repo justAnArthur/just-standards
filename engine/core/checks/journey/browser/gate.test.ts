@@ -24,6 +24,8 @@ const site = testSite({
   '/file': () => new Response('x', { headers: { 'content-disposition': 'attachment; filename="a.pdf"', 'content-type': 'application/pdf' } }),
   '/download': '<a href="/file">Price list</a>',
   '/sends/third': () => html(`<script>fetch('http://127.0.0.1:${site.server.port}/collect', { method: 'POST' }).catch(() => {})</script>`),
+  '/sends/tracker': `<script>fetch('https://www.google-analytics.com/g/collect', { method: 'POST' }).catch(() => {})</script>`,
+  '/sends/socket': `<script>new WebSocket('ws://' + location.host + '/live')</script>`,
   '/sends/fetch': `<script>fetch('/api', { method: 'POST' }).catch(() => {})</script>`,
   '/sends/beacon': `<script>navigator.sendBeacon('/beacon', 'x')</script>`,
   '/sends/frame': `<iframe src="/sends/fetch"></iframe>`,
@@ -82,7 +84,9 @@ describe.skipIf(!canRun)('what the gate holds', () => {
   }, 30_000)
 
   test.each<[string, boolean]>([
-    ['third', false],
+    ['third', true],
+    ['tracker', false],
+    ['socket', true],
     ['fetch', true],
     ['beacon', false],
     ['frame', false],

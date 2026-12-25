@@ -90,16 +90,16 @@ from it, and `standards scan <url> --json` (row 7) outputs exactly this shape.
     to be quoted.
   - `state` `stopped`: both runs stopped at the same thing and the program confirmed it. This is the only finding. `proof.kind`: `covered`
     (something lies over `control`; `asks_data` where it asks for the visitor's details), `status` (a page of the way answered `status`),
-    `unchanged` (pressing `control` did nothing).
+    `unchanged` (pressing `control` did nothing a visitor would see).
   - `state` `unclear`: nothing is said of the site. `reason`: `runs_differ` (the runs didn't end alike), `no_proof` (nothing the program
     could confirm), `request_refused` (the page wanted to send something, and nothing is sent), `refused` (the site turned the checker away),
-    `page_moves` (the page changed by itself where it mattered), `time`, `budget`, `robots` (`robots.txt` keeps the way off limits),
+    `page_moves` (the page changed by itself where it mattered), `time`, `budget`, `robots` (`robots.txt` keeps the way off limits, or couldn't be asked for),
     `error` (ours).
   - `state` `not_walked`: no finding and no walk to speak of. `reason`: `no_task` (no page shows one of the three), `no_crawl` (no check of
     the scan read the site), `budget` (no room for $0.40 of AI), `prerequisite` (no Claude Code, or not signed in), `time`, `refused`,
     `unavailable` (the home page wasn't served), `error` (ours, the folder that can't be written among them). `task` is absent where none
     was chosen.
-  - `runs`: each run's `outcome`, time and `steps` (address, title, what was acted on, how it went, the picture's path). A step `refused` by
+  - `runs`: none where the walk was cut off with no time to write one down; else each run's `outcome`, time and `steps` (address, title, what was acted on, how it went, the picture's path). A step `refused` by
     `fence`, `guard` or `network` is ours, not the site's. `cost_usd` is what the model reported, `uncounted_usd` what it never reported,
     counted at its most.
   - What makes it safe without an account: the walk only reads. Only `GET` and `HEAD` are sent, no form is submitted or filled with a

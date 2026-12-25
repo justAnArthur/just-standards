@@ -15,7 +15,7 @@ You are probably here because this page's address was in a request your server l
 
 A scan asked for one (`--journey`) then has a model walk the site toward a single task, such as finding a price, twice, in a headless browser. It opens links and
 presses buttons as a visitor would, and only reads: only `GET` and `HEAD` requests are sent, no form is submitted, nothing is signed in to, and a `Disallow`
-rule of `robots.txt` is kept. It carries the checker's name, as every other request here does.
+rule of `robots.txt` is kept; where that file answers a server error or nothing, no page is walked. It carries the checker's name, as every other request here does.
 
 ## How fast
 

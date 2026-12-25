@@ -19,6 +19,8 @@ const site = testSite({
   '/logout': '<p>Gone</p>',
   '/plain': '<h1>Prices</h1><p>We make websites for small firms.</p><p>what a website costs</p>',
   '/two-ways': '<h1>Book</h1><button type="button">Book</button><a href="/elsewhere">Book online</a>',
+  '/menu': `<h1>Book</h1><button type="button">Book</button><nav style="display:none"><a href="/elsewhere">Booking in the menu</a></nav>
+    ${Array.from({ length: 300 }, (_, i) => `<a href="/topic-${i}">Topic number ${i} of the many a large menu has</a>`).join(' ')}<a href="/far">Booking far below</a>`,
   '/one-way': '<h1>Book</h1><button type="button">Book</button>',
   '/dead': '<h1>Home</h1><a href="/booking-form">Booking</a>',
   '/wall': () => new Response('x', { status: 403, headers: { 'content-type': 'text/html', 'cf-mitigated': 'challenge' } }),
@@ -189,6 +191,32 @@ describe.skipIf(!canRun)('walk', () => {
       expect(one.record.steps.map(step => step.kind)).toEqual(['open', 'click', 'stop', 'click'])
       expect(two.untried).toEqual(['Book online'])
       expect(verdictOf('booking', [two, two])).toEqual({ state: 'unclear', reason: 'no_proof' } as never)
+    },
+    60_000,
+  )
+
+  test.concurrent(
+    'a way of the task the model was never shown is one nobody tried',
+    async () => {
+      const run = await walked('/menu', [click('Book', 'button'), stuck], {}, errand('booking', 'Reach the booking form.'))
+      expect(run.untried.sort()).toEqual(['Booking far below', 'Booking in the menu'])
+      expect(proofOf('booking', run)).toBeUndefined()
+    },
+    60_000,
+  )
+
+  test.concurrent(
+    'a robots.txt that answers an error keeps the run off the site',
+    async () => {
+      const broken = testSite({ '/': '<h1>Prices</h1>', '/robots.txt': () => new Response('x', { status: 500 }) })
+      try {
+        const run = await walk(new URL('/', broken.base), of, scripted([stuck]), { run: 1, dir: join(evidence, String(++folders)) })
+        expect([run.record.result.outcome, run.robots]).toEqual(['not-measured', true])
+        expect(broken.served).not.toContain('GET /')
+      } finally {
+        // the browser is the other tests' too
+        await broken.server.stop(true)
+      }
     },
     60_000,
   )

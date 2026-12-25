@@ -1,23 +1,19 @@
 // What the program itself asks of the page when a run ends: whether a cover stays, what a press does, what the page holds.
 // The model has no part in it, and every click is one the model's rules allow.
 import type { Dialog, ElementHandle, Page } from 'playwright-core'
-import { rankedLegalLinks } from '../../web/index.ts'
+import { type DomElement, keyOf, rankedLegalLinks } from '../../web/index.ts'
 import { coverOf, type CoverButton, type Look, scrollTo } from './cover.ts'
-import { act, type Acted, press, type Session, settle, type Snapshot, visibleTextOf } from './page.ts'
+import { act, type Acted, leads, press, type Session, settle, type Snapshot, visibleTextOf } from './page.ts'
 import type { Control, Cover, LastPage, PressEffects, UsableField } from '../run.ts'
 
 /** More buttons than these in a cover, and it isn't said to stay. */
 const MAX_PRESSES = 8
 const MAX_FIELDS = 40
 const LOADING_MS = 3000
+/** Pixels around a control that are left out with it. */
+const EDGE = 4
 
 const handleOf = async (page: Page, ref: string) => (await page.getByRef(ref).elementHandles())[0]
-
-/** A control's name and whether it is a form field. */
-export async function controlOf(page: Page, element: ElementHandle): Promise<Control> {
-  const { name, field } = await coverOf(page, element)
-  return { name, field }
-}
 
 /**
  * What covers `element` wherever it is scrolled to. A sticky header or footer covers one place only, so it is covered just
@@ -131,17 +127,68 @@ export async function uncover(session: Session, ref: string): Promise<Omit<Cover
   await page.waitForTimeout(LOADING_MS)
   look = await lookAt(page, element)
   if (!look.measured || page.url() !== address) return unproven(control, barred)
+  // a cover that asks something its buttons didn't send may open once it is answered
+  if (look.covered && !barred.length && (await look.fields()).length) unsure = true
   return { control, stillCovered: look.covered, barred, ...(unsure ? { unsure } : {}) }
 }
 
 /** The accessibility tree without the refs and the focus, which a press moves by itself. */
 const treeOf = async (page: Page) => (await page.ariaSnapshot({ mode: 'ai' })).replace(/ \[(?:ref=\w+|active|cursor=pointer)\]/g, '')
 
+type Box = NonNullable<Awaited<ReturnType<ElementHandle['boundingBox']>>>
+
+/** The viewport around `box`: a control's own look changes under the pointer, and at a reduced scale that bleeds over its edge. */
+function around(page: Page, box: Box | null) {
+  const { width, height } = page.viewportSize()!
+  if (!box) return [{ x: 0, y: 0, width, height }]
+  const left = Math.max(0, Math.floor(box.x) - EDGE)
+  const top = Math.max(0, Math.floor(box.y) - EDGE)
+  const right = Math.min(width, Math.ceil(box.x + box.width) + EDGE)
+  const bottom = Math.min(height, Math.ceil(box.y + box.height) + EDGE)
+  return [
+    { x: 0, y: 0, width, height: top },
+    { x: 0, y: bottom, width, height: height - bottom },
+    { x: 0, y: top, width: left, height: bottom - top },
+    { x: right, y: top, width: width - right, height: bottom - top },
+  ].filter(part => part.width > 0 && part.height > 0)
+}
+
+/** What `parts` of the viewport look like, without the rings and shadows a pointer or the focus brings. */
+async function pictureOf(page: Page, parts: Box[]) {
+  const pictures: string[] = []
+  for (const clip of parts)
+    pictures.push(
+      (
+        await page.screenshot({ clip, animations: 'disabled', style: '*, ::before, ::after { outline: none !important; box-shadow: none !important }' })
+      ).toString('base64'),
+    )
+  return pictures.join()
+}
+
+/** Whether the focus went to something else than the pressed element or what holds it. */
+const focusLeft = (node: unknown) => {
+  const { activeElement } = (node as { ownerDocument: { activeElement: DomElement | null } }).ownerDocument
+  const pressed = node as DomElement & { contains(other: unknown): boolean }
+  return !!activeElement && !pressed.contains(activeElement) && !(activeElement as typeof pressed).contains(node)
+}
+
+/** Whether a press that shows nothing is as it should be: in a form not filled in, or of a link to the page shown. */
+async function idles(page: Page, element: ElementHandle, url?: string) {
+  if (await element.evaluate(node => (node as unknown as DomElement).matches('form:invalid *, [form]'))) return true
+  const to = url && URL.canParse(url, page.url()) ? new URL(url, page.url()).href : undefined
+  return !!to && /^https?:/.test(to) && leads(to, page.url()) && keyOf(to) === keyOf(page.url())
+}
+
 /** One click on `ref`, and what happened during it; no `effects` where the press didn't take place. */
 export async function pressEffects(session: Session, seen: Snapshot, ref: string): Promise<{ acted: Acted; effects?: PressEffects }> {
   const { page, browser } = session
   const quiet = await settle(page)
-  const before = { address: page.url(), text: await visibleTextOf(page), tree: await treeOf(page) }
+  const element = await handleOf(page, ref)
+  // the click would scroll it into view; one that can't be is the click's to report
+  await element?.scrollIntoViewIfNeeded({ timeout: 3000 }).catch(() => {})
+  const idle = !!element && (await idles(page, element, seen.refs.get(ref)?.url))
+  const parts = around(page, (await element?.boundingBox()) ?? null)
+  const before = { address: page.url(), text: await visibleTextOf(page), tree: await treeOf(page), picture: await pictureOf(page, parts) }
   const happened = { request: false, dialog: false, popup: false, download: false, away: false }
   const on = {
     request: () => void (happened.request = true),
@@ -161,16 +208,20 @@ export async function pressEffects(session: Session, seen: Snapshot, ref: string
   try {
     const acted = await act(session, seen, { tool: 'click', ref })
     if (acted.failed) return { acted }
-    const idle = acted.refusal ? true : await settle(page)
+    const settled = acted.refusal ? true : await settle(page)
     const effects = {
       address: page.url() !== before.address,
       text: (await visibleTextOf(page)) !== before.text,
       tree: (await treeOf(page)) !== before.tree,
+      picture: (await pictureOf(page, parts)) !== before.picture,
+      // an element gone with its page has no focus to tell of, and that shows above
+      focus: !!element && (await element.evaluate(focusLeft).catch(() => true)),
+      idle,
       ...happened,
       // a window the gate kept shut raises no `popup`
       popup: happened.popup || session.refused.slice(gated).some(request => request.rule === 'new-window'),
       refused: !!acted.refusal || session.refused.length + session.refusedActions.length > refused,
-      loading: !quiet || !idle,
+      loading: !quiet || !settled,
     }
     return { acted, effects }
   } finally {

@@ -13,7 +13,7 @@ export const EvidenceStep = z.strictObject({
   /** the step that brought up the page this one acted on */
   from: step.nullable(),
   kind: z.enum(['open', 'click', 'search', 'read', 'stop']),
-  via: z.enum(['link', 'typed', 'back', 'redirect']).optional(),
+  via: z.enum(['link', 'typed', 'redirect']).optional(),
   query: z.string().optional(),
   url: z.string(),
   status: count.optional(),

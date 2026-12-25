@@ -21,7 +21,7 @@ export interface Facts {
   field: boolean
   /** the covering element's words, cut short */
   by: string
-  /** what would get past the cover can't be told: a frame, a closed part, or something clickable that is no button */
+  /** what would get past the cover can't be told: a frame, a closed part, a choice to make, or something clickable that is no button */
   unsure: boolean
   buttons: CoverButton[]
   /** the cover's links to pages of the same site */
@@ -153,6 +153,11 @@ function engine() {
     }
   }
   const drawn = (node: DomElement) => rectsOf(node).length > 0 && styleOf(node).visibility !== 'hidden'
+  /** a field that is answered by choosing, not by typing */
+  const isChoice = (node: DomElement) =>
+    tagOf(node) === 'select' ||
+    (tagOf(node) === 'input' && /^(checkbox|radio|date|datetime-local|month|week|time|number|range)$/i.test(attribute(node, 'type') ?? '')) ||
+    /^(checkbox|radio|switch|option|listbox|combobox|slider|spinbutton)$/i.test(attribute(node, 'role') ?? '')
   const hasPseudo = (node: DomElement) => ['::before', '::after'].some(pseudo => !['none', 'normal', undefined].includes(styleOf(node, pseudo).content))
 
   const asksData = (button: DomElement, cover: DomElement) => {
@@ -224,6 +229,8 @@ function engine() {
     // what holds the control is over it only with a box it draws: else the control just isn't painted at this point
     const held = chain.includes(hit)
     if (held && !hasPseudo(hit)) return facts
+    // a control drawn see-through (a slide or a menu not shown yet) is nobody's to press, so nothing keeps anyone from it
+    if (chain.some(at => Number(styleOf(at).opacity) < 0.05)) return { ...facts, measured: false }
     // the outermost element that is over the control and does not hold it: the banner, not the paragraph in it
     const cover = held ? hit : (hitChain.filter(at => !chain.includes(at)).at(-1) ?? hit)
     const inside = all(cover).filter(drawn)
@@ -236,7 +243,9 @@ function engine() {
             /^(iframe|frame|object|embed)$/.test(tagOf(node)) ||
             (tagOf(node).includes('-') && !shadowOf(node) && !read<number>(node, 'childElementCount')) ||
             (!inControl(node) && (styleOf(node).cursor === 'pointer' || closes(node))),
-        )
+        ) ||
+        // what opens once something is chosen; a choice beside a field for a person's data belongs to that form
+        all(cover).some(node => isChoice(node) && !asksData(node, cover))
     const words = held ? (attribute(cover, 'aria-label') ?? '') : textOf(cover) || (attribute(cover, 'aria-label') ?? '')
     return {
       ...facts,

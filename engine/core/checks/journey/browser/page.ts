@@ -3,7 +3,7 @@
 import type { BrowserContext, CDPSession, ElementHandle, Frame, Locator, Page, Request } from 'playwright-core'
 import { assertPublic, PrivateAddressError } from '../../../guard/index.ts'
 import { challengedBy } from '../../expect.ts'
-import type { DomDocument, DomElement } from '../../web/index.ts'
+import { type DomDocument, type DomElement, trackerOf } from '../../web/index.ts'
 import { coverOf, registerCover } from './cover.ts'
 import { type RefusedAction, stopForms, wouldPost } from './forms.ts'
 import { mayOpen } from './robots.ts'
@@ -112,15 +112,13 @@ async function gate(session: Session, method: string, url: string, document: boo
   return document ? barred(session, new URL(url)) : guarded(url)
 }
 
-const DATA = new Set(['fetch', 'xhr'])
+const CONTENT = new Set(['document', 'script', 'stylesheet', 'fetch', 'xhr'])
 
 /**
- * Whether the page's content may hang on a refused request of its main frame: a document or a form, or data asked of the
- * site itself by another method than GET and HEAD. A beacon or a ping (`ping`) waits for nothing, and what goes to another
- * host is analytics, error reports, advertising.
+ * Whether the page's content may hang on a refused request of its main frame, whichever host it goes to: a shop's data
+ * and its booking come from other hosts too. A beacon or a ping waits for nothing, nor does what a known tracker sends.
  */
-const hangsOn = (site: URL, url: string, type: string, method: string) =>
-  hostKey(new URL(url)) === hostKey(site) && (type === 'document' || (DATA.has(type) && !SENT.has(method)))
+const hangsOn = (url: string, type: string) => CONTENT.has(type) && (type === 'document' || !trackerOf(url))
 
 /** Whether a shared worker is the site's own: a page starts one of its own origin only. */
 function ofSite(site: URL, worker: string) {
@@ -177,12 +175,15 @@ export async function openSession(context: BrowserContext, site: URL, goal: stri
     const document = ours && isDocument(request, page.mainFrame())
     const why = ours ? await gate(opened, request.method(), request.url(), document) : { rule: 'new-window', why: 'it would open a new window' }
     if (!why) return route.continue()
-    if (ours && request.frame() === page.mainFrame() && hangsOn(site, request.url(), request.resourceType(), request.method())) opened.hung++
+    if (ours && request.frame() === page.mainFrame() && hangsOn(request.url(), request.resourceType())) opened.hung++
     refuseRequest(request.method(), request.url(), document, why)
     return route.abort('aborted')
   })
   // a socket carries messages no gate reads: none is connected
-  await context.routeWebSocket(/.*/, socket => void refuseRequest('WEBSOCKET', socket.url(), false, unsent))
+  await context.routeWebSocket(/.*/, socket => {
+    if (!trackerOf(socket.url().replace(/^ws/, 'http'))) opened.hung++
+    refuseRequest('WEBSOCKET', socket.url(), false, unsent)
+  })
   await closeSharedWorkers(context, page, url => {
     // what the page would have loaded through it stays unread
     if (ofSite(site, url)) opened.hung++
@@ -193,8 +194,10 @@ export async function openSession(context: BrowserContext, site: URL, goal: stri
   browser.on('Fetch.requestPaused', ({ requestId, request, frameId, redirectedRequestId }) => {
     void (async () => {
       const why = redirectedRequestId && frameId === main ? await gate(opened, request.method, request.url, true) : undefined
-      if (why && hangsOn(site, request.url, 'document', request.method)) opened.hung++
-      if (why) refuseRequest(request.method, request.url, true, why)
+      if (why) {
+        opened.hung++
+        refuseRequest(request.method, request.url, true, why)
+      }
       await (why ? browser.send('Fetch.failRequest', { requestId, errorReason: 'Aborted' }) : browser.send('Fetch.continueRequest', { requestId }))
     })().catch(() => {
       // a request gone with its page has nothing to continue; one left paused ends at the run's time limit
@@ -366,7 +369,8 @@ const resolved = (address: string, base: string) => (URL.canParse(address, base)
 const withoutHash = (url: string) => url.split('#')[0]
 
 /** Whether a link goes somewhere: not where `javascript:` or a `#…` of its own page make it a button. */
-const leads = (address: string, page: string) => !address.startsWith('javascript:') && (!address.includes('#') || withoutHash(address) !== withoutHash(page))
+export const leads = (address: string, page: string) =>
+  !address.startsWith('javascript:') && (!address.includes('#') || withoutHash(address) !== withoutHash(page))
 
 /** The link of the page that `address` names. */
 function linkOf(page: Page, seen: Snapshot, address: string) {

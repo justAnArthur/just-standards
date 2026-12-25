@@ -1,6 +1,6 @@
 // The journey a scan asks for: what keeps it from starting, when a second run is made, what is held and paid, and what
 // of the scan's secret reaches a model or the result.
-import { afterAll, describe, expect, test } from 'bun:test'
+import { afterAll, describe, expect, spyOn, test } from 'bun:test'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -14,6 +14,7 @@ import { html, testSite } from './fixtures/harness.ts'
 import { done, open } from './fixtures/script.ts'
 import { journey, type JourneyOptions } from './journey.ts'
 import { Halt, type Model, type Scripted, type Step } from './model.ts'
+import * as runs from './run.ts'
 
 const SECRET = '5ecre7ForTheFirewall0123456789ab'
 const site = testSite({
@@ -142,6 +143,20 @@ describe.skipIf(!canRun)('journey', () => {
     expect(said).toMatchObject({ reason: 'time', task: 'price', cost_usd: 0, uncounted_usd: 0.1 })
     expect(said.runs).toHaveLength(1)
     expect(held.settled).toEqual([0.1])
+  }, 60_000)
+
+  test('a walk that never winds down is left, and what it spent is settled and said', async () => {
+    const hanging = spyOn(runs, 'walk').mockImplementation(() => new Promise(() => {}))
+    const held = holding()
+    const spending: Model = { ...playing([]), spent: () => ({ usd: 0.1, uncountedUsd: 0.1 }) }
+    try {
+      const { said } = await walked(site.base, spending, { budget: held.budget, signal: AbortSignal.timeout(1500) })
+      expect(hanging).toHaveBeenCalledTimes(1)
+      expect(said).toEqual({ state: 'unclear', task: 'price', reason: 'time', runs: [], cost_usd: 0, uncounted_usd: 0.1 })
+      expect(held.settled).toEqual([0.1])
+    } finally {
+      hanging.mockRestore()
+    }
   }, 60_000)
 
   test('a page that shows the bypass secret is not sent to the model, and nothing returned holds it', async () => {

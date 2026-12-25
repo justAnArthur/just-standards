@@ -24,7 +24,7 @@ export function testSite(routes: Record<string, Route> = {}) {
   const base = `http://localhost:${server.port}`
 
   /** A session on `path`, loaded and settled. */
-  const visit = <T>(path: string, fn: (session: Session) => Promise<T>, { robots = '', goal = 'Find the price' } = {}) =>
+  const visit = <T>(path: string, fn: (session: Session) => Promise<T>, { robots = '', goal = 'Find the price', scale = 1 } = {}) =>
     browsing(
       async context => {
         const url = new URL(path, base)
@@ -34,7 +34,7 @@ export function testSite(routes: Record<string, Route> = {}) {
         await settle(session.page)
         return fn(session)
       },
-      { serviceWorkers: 'block', acceptDownloads: false },
+      { serviceWorkers: 'block', acceptDownloads: false, deviceScaleFactor: scale },
     )
 
   const stop = async () => {

@@ -16,6 +16,16 @@ const site = testSite({
   '/barred': wall(`<p>Join</p><button type="button" onclick="${drop}">Subscribe</button>`),
   '/asks': wall(`<form><input type="email" name="e"><button type="button" onclick="${drop}">Subscribe</button></form>`),
   '/sends': wall(`<button type="button" onclick="fetch('/consent', { method: 'POST' }).then(() => ${drop}).catch(() => {})">Fine</button>`),
+  '/vendor': wall(`<button type="button" onclick="fetch('http://127.0.0.1:1/consent', { method: 'POST' }).then(() => ${drop}).catch(() => {})">Fine</button>`),
+  '/branch': wall(`<select id="s"><option value="">Choose your branch</option><option>Trnava</option></select>
+    <button type="button" onclick="if (document.getElementById('s').value) ${drop}">Continue</button>`),
+  '/age': wall(
+    `<label><input type="checkbox" id="c">I am 18</label><button type="button" onclick="if (document.getElementById('c').checked) ${drop}">Enter</button>`,
+  ),
+  '/postcode': wall(`<input id="t" aria-label="Postcode"><button type="button" onclick="if (document.getElementById('t').value) ${drop}">Continue</button>`),
+  '/newsletter': wall(`<form><input type="email" name="e"><label><input type="checkbox">I agree</label><button type="button">Subscribe</button></form>`),
+  '/slide': `<div style="position:relative;width:300px;height:100px"><div style="opacity:0"><button type="button">See prices</button></div>
+    <div style="position:absolute;inset:0;background:#fff">Another slide</div></div>`,
   '/frame': wall('<iframe src="/framed"></iframe>'),
   '/framed': '<button type="button">Accept all</button>',
   '/clickable': wall(`<div style="cursor:pointer" onclick="${drop}">Got it</div>`),
@@ -83,13 +93,13 @@ describe.skipIf(!canRun)('uncover', () => {
   test.concurrent(
     'a button whose request is refused is barred',
     async () => {
-      expect(await uncovered('/sends')).toMatchObject({ stillCovered: true, barred: [{ name: 'Fine' }] })
+      for (const path of ['/sends', '/vendor']) expect(await uncovered(path), path).toMatchObject({ stillCovered: true, barred: [{ name: 'Fine' }] })
       expect(site.served.filter(line => line.startsWith('POST '))).toEqual([])
     },
     90_000,
   )
 
-  test.concurrent.each(['/frame', '/clickable', '/link-only', '/held'])(
+  test.concurrent.each(['/frame', '/clickable', '/link-only', '/held', '/branch', '/age', '/postcode', '/slide'])(
     '%s can’t be proven',
     async path => expect((await uncovered(path)).unsure).toBe(true),
     90_000,
@@ -98,6 +108,16 @@ describe.skipIf(!canRun)('uncover', () => {
   test.concurrent.each(['/close-sign', '/close-leaf', '/no-thanks'])(
     '%s: a way past that is no button leaves it unproven',
     async path => expect((await uncovered(path)).unsure).toBe(true),
+    90_000,
+  )
+
+  test.concurrent(
+    'a box to tick beside an e-mail field is part of what asks for data',
+    async () => {
+      const found = await uncovered('/newsletter')
+      expect(found).toMatchObject({ stillCovered: true, barred: [{ name: 'Subscribe', asksData: true }] })
+      expect(found.unsure).toBeUndefined()
+    },
     90_000,
   )
 

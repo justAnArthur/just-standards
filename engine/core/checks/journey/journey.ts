@@ -1,5 +1,6 @@
 // The journey a scan asks for: which task, whether there is time and money for it, two runs, and what they say together.
 import { access, constants, mkdir } from 'node:fs/promises'
+import { setTimeout as sleep } from 'node:timers/promises'
 import type { Journey } from '../../workspace/index.ts'
 import { type AiBudget, AiBudgetSpent, type AiHold } from '../budget.ts'
 import { blankedAll, splitDetector } from '../bypass.ts'
@@ -15,6 +16,8 @@ export const JOURNEY_MODEL = 'claude-sonnet-5-6'
 export const JOURNEY_USD = 0.4
 const JOURNEY_MS = 240_000
 const RUN_MS = 120_000
+/** Kept of the scan's time for a run cut off to end in: its page closed, its evidence written, its money settled. */
+const WIND_DOWN_MS = 5000
 /** A finding takes two runs, each a page load and a few steps of several seconds: with less, money buys runs cut off. */
 const LEAST_MS = 60_000
 const ROUNDING = 1e-9
@@ -40,6 +43,8 @@ const notWalked = (reason: NotWalked['reason'], task?: NotWalked['task'], runs: 
   reason,
   runs,
 })
+
+const outOfTime = (task: NonNullable<NotWalked['task']>): Journey => ({ state: 'unclear', task, reason: 'time', runs: [] })
 
 /**
  * `model` as the runs see it: never sent a page that shows the bypass secret, and its cost kept whatever becomes of the
@@ -92,7 +97,7 @@ async function journeyOf(url: string, { dir, budget, signal, endsAt, model }: Jo
   if (unread) return notWalked(unread === 'refused' ? 'refused' : 'unavailable')
   const errand = await errandOf(pages, url)
   if (!errand) return notWalked('no_task')
-  const left = endsAt === undefined ? JOURNEY_MS : Math.min(JOURNEY_MS, endsAt - performance.now())
+  const left = endsAt === undefined ? JOURNEY_MS : Math.min(JOURNEY_MS, endsAt - performance.now() - WIND_DOWN_MS)
   if (signal?.aborted || left < LEAST_MS) return notWalked('time', errand.task)
   // before any money: evidence that can't be written is our error
   await mkdir(dir, { recursive: true })
@@ -114,7 +119,12 @@ async function journeyOf(url: string, { dir, budget, signal, endsAt, model }: Jo
   const asked = kept(model ?? claude({ model: JOURNEY_MODEL, hold, signal: over }))
   let said: Journey
   try {
-    said = await walked(url, { dir, signal: over, model: asked.model }, errand).catch(() => notWalked('error', errand.task))
+    const walking = walked(url, { dir, signal: over, model: asked.model }, errand).catch(() => notWalked('error', errand.task))
+    // whatever hangs past that, what was spent is still settled and said
+    const late = new Promise<Journey>(resolve => {
+      over.addEventListener('abort', () => void sleep(WIND_DOWN_MS, undefined, { ref: false }).then(() => resolve(outOfTime(errand.task))), { once: true })
+    })
+    said = await Promise.race([walking, late])
   } finally {
     await hold.settle(asked.spent().usd)
   }

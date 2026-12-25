@@ -9,6 +9,9 @@ const quiet: PressEffects = {
   address: false,
   text: false,
   tree: false,
+  picture: false,
+  focus: false,
+  idle: false,
   request: false,
   dialog: false,
   popup: false,
@@ -122,7 +125,7 @@ describe('status', () => {
   })
 
   test('a refusal status is refused, not a finding', () => {
-    for (const status of [401, 403, 407, 429, 451, 503])
+    for (const status of [401, 403, 405, 406, 407, 429, 451, 454, 455, 466, 503])
       expect(
         verdict(run => errored(run, status)),
         `${status}`,

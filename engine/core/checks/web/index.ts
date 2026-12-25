@@ -25,6 +25,7 @@ export {
   resolve,
   noteLeftOut,
   robotsOf,
+  robotsRead,
   sampled,
   sitemapOf,
   sitemapLocs,

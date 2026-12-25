@@ -1,4 +1,4 @@
-// A scan asked for a journey: the walk comes after the checks and before the probes, and whatever becomes of it, nothing
+// A scan asked for a journey: the walk comes after every check, the probes too, and whatever becomes of it, nothing
 // else of the scan is different.
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { chmod, mkdtemp, rm } from 'node:fs/promises'
@@ -55,7 +55,7 @@ const said = (summary: ScanSummary) => ({
 })
 
 describe.skipIf(!canRun)('scan with a journey', () => {
-  test('the walk is made once the checks have read the site, before the probe, and the rest is as without it', async () => {
+  test('the walk is made after every check, the probe too, and the rest is as without it', async () => {
     const plain = await scanned()
     const walking = await scanned({ journey: { dir: join(folder, 'walk') } })
     expect(plain.summary).not.toHaveProperty('journey')
@@ -63,11 +63,11 @@ describe.skipIf(!canRun)('scan with a journey', () => {
     expect(walking.landed).toEqual(plain.landed)
     expect(Journey.parse(walking.summary.journey)).toMatchObject({ state: 'reached', task: 'price', cost_usd: 0.02 })
     expect(JSON.stringify(walking.summary.journey)).not.toContain('ANSWER-nobody-is-told')
-    // the walk's requests are the only ones more, and no probe is sent before them
+    // the walk's requests are the only ones more, and they come after the probe
     const added = [...walking.served]
     for (const line of plain.served) added.splice(added.indexOf(line), 1)
     expect(added.filter(line => line !== 'GET /' && line !== 'GET /robots.txt' && line !== 'GET /favicon.ico')).toEqual([])
-    expect(walking.served.lastIndexOf('GET /')).toBeLessThan(walking.served.findIndex(line => line.includes('.env')))
+    expect(walking.served.slice(0, plain.served.length).sort()).toEqual([...plain.served].sort())
   }, 60_000)
 
   test.each<[string, Partial<ScanOptions>, Record<string, string>, string]>([

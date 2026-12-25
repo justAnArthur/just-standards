@@ -1,5 +1,6 @@
 // What a run proves and what two runs say together. Pure: the browser's facts are on the `Run`, and nothing is asked here.
 import { type Journey, JOURNEY_QUOTE_MAX, type JourneyProof, type JourneyRun, TITLE_MAX } from '../../workspace/index.ts'
+import { knownRefusal } from '../expect.ts'
 import { addressOf, EMAIL, keyOf, phonesIn, wordsOf } from '../web/index.ts'
 import { hasAmount, speaksOf, type Task } from './errand.ts'
 import type { RunRecord } from './evidence.ts'
@@ -11,8 +12,8 @@ export type Proof = JourneyProof
 type PickEach<T, K extends PropertyKey> = T extends unknown ? Pick<T, Extract<keyof T, K>> : never
 export type Verdict = PickEach<Journey, 'state' | 'reason' | 'proof'>
 
-/** Answers that say the asker was turned away, not that the page is broken. */
-const TURNED_AWAY = new Set([401, 403, 407, 429, 451, 503])
+/** Whether an answer says that the asker was turned away, not that the page is broken. */
+const turnedAway = (status: number) => knownRefusal(status, undefined, true) || [407, 451, 503].includes(status)
 
 /** An address as v1 carries it: each query parameter keeps its name and loses its value; one without `=` is all value. */
 function cleanAddress(address: string) {
@@ -66,7 +67,7 @@ function statusProof(task: Task, { record, errorPage }: Run): Proof | undefined 
   if (!step || (step.kind !== 'open' && step.kind !== 'click') || step.via === 'typed' || step.outcome.kind !== 'error') return
   if (![step.target?.name ?? '', unescaped(new URL(step.url).pathname)].some(text => speaksOf(task, text))) return
   const { status } = step.outcome
-  if (status < 400 || TURNED_AWAY.has(status) || errorPage.again !== status) return
+  if (status < 400 || turnedAway(status) || errorPage.again !== status) return
   return { kind: 'status', url: cleanAddress(step.url), status, run: record.run, step: step.n }
 }
 
@@ -118,7 +119,7 @@ function reasonOf(runs: [Run, Run], proofs: (Proof | undefined)[]): Unclear {
   if (some(run => run.robots)) return 'robots'
   if (runs.some((run, i) => run.moved && !proofs[i] && (!!run.press || run.ended === 'moves'))) return 'page_moves'
   if (some(run => run.gated || (!!run.cover?.stillCovered && run.cover.barred.some(button => !button.asksData)))) return 'request_refused'
-  if (some(run => run.ended === 'refused' || (!!run.errorPage && (run.errorPage.wall || TURNED_AWAY.has(run.errorPage.again))))) return 'refused'
+  if (some(run => run.ended === 'refused' || (!!run.errorPage && (run.errorPage.wall || turnedAway(run.errorPage.again))))) return 'refused'
   if (some(run => run.ended === 'budget')) return 'budget'
   if (some(run => run.ended === 'time')) return 'time'
   // a quote that was not taken is the run's answer, not a fault to report

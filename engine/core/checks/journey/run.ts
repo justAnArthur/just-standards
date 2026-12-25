@@ -9,9 +9,9 @@ import { JOURNEY_QUOTE_MAX } from '../../workspace/index.ts'
 import { blankedAll, splitDetector } from '../bypass.ts'
 import { answerOf, challengedBy } from '../expect.ts'
 import { pageFence } from '../kinds/index.ts'
-import { browsing, keyOf, robotsOf } from '../web/index.ts'
+import { browsing, type DomElement, keyOf, robotsRead } from '../web/index.ts'
 import { coverOf, type Look, scrollTo } from './browser/cover.ts'
-import type { Errand, Task } from './errand.ts'
+import { type Errand, speaksOf, type Task } from './errand.ts'
 import { type EvidenceStep, type RunRecord, writeEvidence } from './evidence.ts'
 import type { RefusedAction } from './browser/forms.ts'
 import { Halt, type Model, type Step, type Usage } from './model.ts'
@@ -22,6 +22,7 @@ import {
   type Element,
   openSession,
   type Refused,
+  hostKey,
   scrollOf,
   type Session,
   settle,
@@ -82,6 +83,12 @@ export interface PressEffects {
   address: boolean
   text: boolean
   tree: boolean
+  /** the viewport looks different: it scrolled, or something slid in */
+  picture: boolean
+  /** the focus went to another element */
+  focus: boolean
+  /** nothing was to happen: a form not filled in, or a link to the page shown */
+  idle: boolean
   request: boolean
   dialog: boolean
   popup: boolean
@@ -140,7 +147,7 @@ const SAME_PAGE = 3
 const QUOTE_WORDS = 3
 const SHORT_QUOTE_CHARS = 15
 /** The viewport of the engine's desktop visit is 1366 wide: pictured at this scale, 960. */
-const PICTURE_SCALE = 960 / 1366
+export const PICTURE_SCALE = 960 / 1366
 /** How long a run that is over has to hand back what it was doing: less than a scan's own wind-down. */
 const GRACE_MS = 1500
 
@@ -340,6 +347,22 @@ async function coveredEverywhere(page: Page, element: ElementHandle): Promise<Lo
 
 const handleOf = async (page: Page, ref: string) => (await page.getByRef(ref).elementHandles())[0]
 
+/** The page's links to pages of the site that speak of the task, those in a closed menu too: more than the model is shown. */
+async function linksOfTask(page: Page, task: Task) {
+  const links = await page.locator('a[href]').evaluateAll(nodes =>
+    (nodes as unknown as (DomElement & { href: unknown })[]).map(node => ({
+      to: String(node.href),
+      name: [node.getAttribute('aria-label'), node.textContent, node.getAttribute('title'), node.querySelector('img[alt]')?.getAttribute('alt')]
+        .filter(Boolean)
+        .join(' ')
+        .replace(/\s+/g, ' ')
+        .trim(),
+    })),
+  )
+  const here = hostKey(new URL(page.url()))
+  return links.filter(({ to, name }) => /^https?:/.test(to) && URL.canParse(to) && hostKey(new URL(to)) === here && speaksOf(task, name))
+}
+
 /** The controls of the task the page shows, apart from those something covers; the first of those is `covered`. */
 async function controlsOfTask(page: Page, task: Task, seen: Snapshot) {
   const here = await whereabouts(page)
@@ -360,9 +383,12 @@ async function controlsOfTask(page: Page, task: Task, seen: Snapshot) {
   }
   await page.evaluate(([x, y]) => (globalThis as unknown as Window).scrollTo(x!, y!), scrolled)
   const usable: Element[] = []
+  const hidden = await linksOfTask(page, task)
   // a field of what covers the task's controls is the cover's own, not a way to the task
   for (const { element, handle } of free) if (!(await handle.evaluate((node, others) => (others as unknown[]).includes(node), behind))) usable.push(element)
-  return { usable, covered }
+  // the same way as one the model was shown is that one
+  const listed = new Set([...seen.refs.values()].flatMap(({ url }) => (url && URL.canParse(url, page.url()) ? [keyOf(new URL(url, page.url()).href)] : [])))
+  return { usable, covered, beyond: hidden.filter(({ to }) => !listed.has(keyOf(to))) }
 }
 
 declare const scrollX: number, scrollY: number
@@ -370,7 +396,8 @@ declare const scrollX: number, scrollY: number
 type Window = { scrollTo(x: number, y: number): void }
 
 async function noteControls(page: Page, task: Task, seen: Snapshot, gathered: Gathered) {
-  const { usable, covered } = await controlsOfTask(page, task, seen)
+  const { usable, covered, beyond } = await controlsOfTask(page, task, seen)
+  for (const { name, to } of beyond) gathered.controls.set(`link ${to}`, { name, to })
   for (const element of usable)
     gathered.controls.set(keyOfControl(element), { name: element.name, ...(element.url ? { to: new URL(element.url, page.url()).href } : {}) })
   return covered
@@ -514,7 +541,7 @@ async function loop(run: Loop): Promise<End> {
     if (!acted.refusal) await settle(page)
     gathered.own = session.loads.length
     left = await stateOf(page)
-    const changed = () => action.tool === 'scroll' || action.tool === 'choose' || FIELDS.has(acted.element?.role ?? '') || before !== left
+    const changed = () => action.tool === 'scroll' || action.tool === 'choose' || FIELDS.has(acted.element?.role ?? '') || before !== left || !!effects?.picture
     const kind = action.tool === 'open' ? 'open' : action.tool === 'type' ? 'search' : action.tool === 'scroll' ? 'read' : 'click'
     const n = steps.next()
     await steps.add(
@@ -603,6 +630,7 @@ async function attempt({ site, errand, model, run, robots, signal }: Asked) {
   )
   const { end, last, viewport, gated } = done
   const visited = new Set(gathered.record.map(step => keyOf(step.url)))
+  for (const [key, { to }] of gathered.controls) if (to && gathered.tried.has(key)) visited.add(keyOf(to))
   const untried = [...gathered.controls].filter(([key, { to }]) => !gathered.tried.has(key) && !(to && visited.has(keyOf(to)))).map(([, { name }]) => name)
   const usage = total(gathered.usages)
   const ms = Math.round(performance.now() - began)
@@ -659,13 +687,16 @@ function withCostOf(run: Run, spent: RunRecord['cost'], ms: number): Run {
   }
 }
 
+/** RFC 9309, 2.3.1.4: a robots.txt that can't be asked for keeps everyone off everything. */
+const UNREACHABLE = 'User-agent: *\nDisallow: /'
+
 /**
  * One run of `errand` on `site`. A run ended by our own fault is tried once more, on what is left of its time, and the
  * second stands; nothing else is tried again. What it leaves is written into `dir`.
  */
 export async function walk(site: URL, errand: Errand, model: Model, { run, dir, maxMs = MAX_MS, signal }: WalkOptions): Promise<Run> {
   const deadline = AbortSignal.any([AbortSignal.timeout(maxMs), ...(signal ? [signal] : [])])
-  const asked = { site, errand, model, run, robots: await robotsOf(site.origin), signal: deadline }
+  const asked = { site, errand, model, run, robots: (await robotsRead(site.origin)) ?? UNREACHABLE, signal: deadline }
   const folder = join(dir, errand.task, String(run))
   const first = await attempt(asked)
   await writeEvidence(folder, blankedAll(first.result.record), first.pictures)

@@ -874,7 +874,7 @@ export const JourneyRun = z.strictObject({
       n: journeyStep,
       from: journeyStep.nullable(),
       kind: z.enum(['open', 'click', 'search', 'read', 'stop']),
-      via: z.enum(['link', 'typed', 'back', 'redirect']).optional(),
+      via: z.enum(['link', 'typed', 'redirect']).optional(),
       url: address,
       status: journeyCount.optional(),
       title: z.string().max(TITLE_MAX),
