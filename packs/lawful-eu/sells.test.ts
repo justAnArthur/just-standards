@@ -56,6 +56,23 @@ describe('what a comparison table says of another company is not this site’s o
     expect(await sign(`<table><tr><td>${inner}</td><td>Our watch: 9 €</td></tr></table>`)).toBe('the price "9 €"')
   })
 
+  // the site writes this text, and nothing can interrupt what reads it
+  test.each<[string, string]>([
+    [
+      'a name of brackets never closed',
+      `<meta property="og:site_name" content="${'('.repeat(150)}"><h2>Alternatives</h2><table><tr><th>${'('.repeat(300_000)}<th>b</table>`,
+    ],
+    ['cells that span ten thousand places each', `<table>${'<tr><td colspan=100 rowspan=100>a'.repeat(10_000)}</table>`],
+    ['one wide row over a great many empty ones', `<table><tr>${'<td colspan=100>a'.repeat(1000)}${'<tr>'.repeat(200_000)}</table>`],
+    ['many tables that span', `<table><tr><td colspan=100 rowspan=100>a${'<tr>'.repeat(99)}</table>`.repeat(1000)],
+  ])(
+    'junk: %s are read at once, and the price beside them still counts',
+    async (_, junk) => {
+      expect(await sign(`${junk}<p>Basic package: 99 € a month</p>`)).toBe('the price "99 €"')
+    },
+    5000,
+  )
+
   test('a shop’s table of goods is its own: its own brand among others, a link to a maker’s site, a button to buy', async () => {
     const goods = ['Výrobok', 'Cena', 'Viac']
     expect(await sign(table(goods, row('Garmin', '99 €', ''), row('Acme Watch', 'vypredané', '')))).toBe('the price "99 €"')
@@ -194,6 +211,10 @@ test('a statement under the heading of a part of the offer, or with an exception
   ])
     expect(await businessesOnly(`<p>${text}</p>`)).toBeUndefined()
 })
+
+test('junk: a page that writes the marks headings are found by is read at once', async () => {
+  expect(await businessesOnly(`<p>${'⁋1'.repeat(200_000)}</p><p>Our products are for businesses only.</p>`)).toBe('Our products are for businesses only')
+}, 5000)
 
 test('a consumer’s right to withdraw is heard in its usual words, and a consent taken back or a right denied is none', async () => {
   for (const text of [

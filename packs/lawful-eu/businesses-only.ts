@@ -90,7 +90,7 @@ async function blocks(html: string) {
     })
     .transform(new Response(html))
   // a block inside a heading doesn't end it
-  const text = (await visibleText(await marked.text())).replace(/⁋(\d)([^⁌]*)⁌/g, (_, level, title: string) => `¶#${level}${title.replaceAll('¶', ' ')}¶`)
+  const text = (await visibleText(await marked.text())).replace(/⁋(\d)([^⁋⁌]*)⁌/g, (_, level, title: string) => `¶#${level}${title.replaceAll('¶', ' ')}¶`)
   let open: string[] = []
   return text.split('¶').flatMap(block => {
     const [, level, title] = /^#(\d)(.*)$/.exec(block) ?? []

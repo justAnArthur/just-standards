@@ -37,7 +37,7 @@ describe('leftovers', () => {
     expect(await leftovers(html('<title>{{ignored in head}}</title>', body))).toEqual([])
   })
 
-  // norma.site/sk, 2026-12-25: a list of what an account does names what isn't there yet
+  // seen on a real page, 2026-12-25: a list of what an account does names what isn't there yet
   test('a named thing that is not there yet is an announcement; a page, a section or nothing named is unfinished', async () => {
     for (const said of [
       'Pripravujeme: opravy ako pull requesty.',

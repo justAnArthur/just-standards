@@ -16,7 +16,7 @@ type Grid = (Cell | undefined)[][]
 /** A name as a domain writes it: "Little Warden (UK)" is `littlewarden`. */
 const plain = (name: string) =>
   decode(name)
-    .replace(/\([^)]*\)/g, '')
+    .replace(/\([^()]*\)/g, '')
     .normalize('NFKD')
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, '')
@@ -27,6 +27,8 @@ function domainName(url: string) {
   return plain(site.slice(0, site.indexOf('.')))
 }
 
+/** Longer than this, what a page gives as its site's name is none. */
+const MAX_NAME = 200
 /** Shorter than this, a name found inside a longer domain says little (`go` in google). */
 const MIN_INSIDE = 5
 /** A company's name and its domain's: the same, or the name inside it (Fathom, usefathom.com). */
@@ -95,21 +97,31 @@ async function throughCells(
 
 const span = (value: string | null) => Math.min(Math.max(Number.parseInt(value ?? '1', 10) || 1, 1), 100)
 
-function gridOf(rows: Cell[][]): Grid {
+/** The most places the grids of one page's tables may have: a few bytes of spans can ask for millions. */
+const MAX_PLACES = 50_000
+
+/** The table as a grid, and its places; undefined where it would have more than `most`. */
+function gridOf(rows: Cell[][], most: number): { grid: Grid; places: number } | undefined {
   const grid: Grid = rows.map(() => [])
-  rows.forEach((row, y) => {
+  let width = 0
+  for (const [y, row] of rows.entries()) {
     let x = 0
     for (const cell of row) {
       while (grid[y]?.[x]) x++
+      width = Math.max(width, x + cell.colspan)
+      if (width * rows.length > most) return undefined
       for (let down = 0; down < cell.rowspan; down++)
         for (let right = 0; right < cell.colspan; right++) if (grid[y + down]) (grid[y + down] as Grid[number])[x + right] = cell
       x += cell.colspan
     }
-  })
-  return grid
+  }
+  return { grid, places: width * rows.length }
 }
 
-/** Every table of the page, with its title: the last heading before it and its caption. A table inside another is one of its own. */
+/**
+ * The page's tables, each with its title: the last heading before it and its caption. A table inside another is one of its
+ * own. One too large for what is left of MAX_PLACES is left out, and so read as the site's own.
+ */
 async function tablesOf(html: string, base: string) {
   const tables: { rows: Cell[][]; title: string }[] = []
   const open: typeof tables = []
@@ -156,7 +168,13 @@ async function tablesOf(html: string, base: string) {
       } else cell.acts = true
     },
   })
-  return tables.map(({ rows, title }) => ({ grid: gridOf(rows), rivals: RIVALS.test(decode(title)) }))
+  let left = MAX_PLACES
+  return tables.flatMap(({ rows, title }) => {
+    const table = gridOf(rows, left)
+    if (!table) return []
+    left -= table.places
+    return [{ grid: table.grid, rivals: RIVALS.test(decode(title)) }]
+  })
 }
 
 /**
@@ -202,7 +220,7 @@ function othersCells(grid: Grid, own: Set<string>, home: string, rivals: boolean
 export async function withoutOthersOffers(html: string, home: string) {
   if (!/<table/i.test(html)) return html
   const siteName = (await select(html, 'meta[property="og:site_name" i]'))[0]?.attrs.content ?? ''
-  const own = new Set([domainName(home), plain(siteName)].filter(name => name.length > 1))
+  const own = new Set([domainName(home), siteName.length > MAX_NAME ? '' : plain(siteName)].filter(name => name.length > 1))
   const others = new Set((await tablesOf(html, home)).flatMap(({ grid, rivals }) => othersCells(grid, own, home, rivals)).map(cell => cell.index))
   if (!others.size) return html
   let index = 0
