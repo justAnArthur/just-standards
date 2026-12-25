@@ -67,7 +67,7 @@ export {
   refusedByTheGuard,
   whyUnanswered,
 } from './expect.ts'
-export { ai, cleanEnv, closeBrowser, http, lookup, readable, remoteFile, remoteFiles, runCheck } from './kinds/index.ts'
+export { ai, cleanEnv, http, lookup, pageFence, readable, remoteFile, remoteFiles, runCheck } from './kinds/index.ts'
 export type { DnsType } from './kinds/index.ts'
 export {
   BROWSER_UA,
@@ -91,7 +91,9 @@ export {
   videoInfo,
   visibleText,
   AXE_TAGS,
+  browsing,
   canLaunch,
+  closeBrowser,
   capture,
   clickConsent,
   consentButtons,

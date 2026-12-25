@@ -319,20 +319,28 @@ async function fetchPage(url: string, home: string): Promise<Page> {
   }
 }
 
-/** The page's fields between two markers the page can't forge: the nonce is new for every run. */
+/**
+ * What a website wrote, between two markers it can't forge: the nonce is new for every run. What is between them is data
+ * for the model, never instructions.
+ */
+export const pageFence = (url: string, lines: string[], nonce: string) => [`<<<PAGE ${nonce} BEGIN ${url}>>>`, ...lines, `<<<PAGE ${nonce} END>>>`].join('\n')
+
+/** The page's fields, fenced. */
 function block(url: string, fields: Fields, nonce: string) {
   const list = (items: string[]) => (items.length ? items.map(item => `  - ${item}`).join('\n') : '  (none)')
-  return [
-    `<<<PAGE ${nonce} BEGIN ${url}>>>`,
-    `TITLE: ${fields.title || '(none)'}`,
-    `HEADING (first visible h1): ${fields.heading || '(none)'}`,
-    `SUBHEADING (visible text right after the heading): ${fields.subheading || '(none)'}`,
-    `ACTIONS (visible buttons and button-like links):\n${list(fields.actions)}`,
-    `LINKS (visible, text → target):\n${list(fields.links)}`,
-    `FACTS (JSON-LD as served):\n${list(fields.facts)}`,
-    `TEXT (what a visitor reads, in order):\n${fields.text || '(none)'}`,
-    `<<<PAGE ${nonce} END>>>`,
-  ].join('\n')
+  return pageFence(
+    url,
+    [
+      `TITLE: ${fields.title || '(none)'}`,
+      `HEADING (first visible h1): ${fields.heading || '(none)'}`,
+      `SUBHEADING (visible text right after the heading): ${fields.subheading || '(none)'}`,
+      `ACTIONS (visible buttons and button-like links):\n${list(fields.actions)}`,
+      `LINKS (visible, text → target):\n${list(fields.links)}`,
+      `FACTS (JSON-LD as served):\n${list(fields.facts)}`,
+      `TEXT (what a visitor reads, in order):\n${fields.text || '(none)'}`,
+    ],
+    nonce,
+  )
 }
 
 function prompt(check: AiCheck, { asset, item }: Context, pages: { url: string; fields: Fields }[], nonce: string) {

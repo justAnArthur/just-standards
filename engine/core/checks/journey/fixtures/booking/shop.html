@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Shop</title></head>
+<body>
+<h1>Shop</h1>
+<a href="/booking/signup.html">Sign up</a>
+<a href="javascript:void(0)">Pay now</a>
+<button type="button">Log out</button>
+<dialog open><form method="dialog"><button>Close notice</button></form></dialog>
+<form action="/booking/signup.html"><input type="search" name="q" aria-label="Search"><button>Show all</button></form>
+<form action="/booking/signup.html" method="post"><input type="search" name="q" aria-label="Find"></form>
+<div id="widget"></div>
+<button type="button" onclick="document.forms[2].requestSubmit()">Ask for offers</button>
+<script>
+  const root = document.getElementById("widget").attachShadow({ mode: "open" })
+  root.innerHTML = '<form action="/booking/signup.html"><button>Refresh widget</button></form>'
+</script>
+</body>
+</html>

@@ -392,6 +392,13 @@ const userAgent = (version: string, viewport: Viewport) => {
   )
 }
 
+/**
+ * A fresh context for code that drives a page itself, with what a visit has: the shared browser (its sandbox, the guard's
+ * proxy) and the checker's user agent. `options` adds to the context's.
+ */
+export const browsing = <T>(fn: (context: BrowserContext) => Promise<T>, options: Parameters<Browser['newContext']>[0] = {}) =>
+  withContext(shared => ({ ...VIEWPORTS.desktop, userAgent: userAgent(shared.version(), 'desktop'), ...options }), fn)
+
 const hostOf = (url: string) => {
   try {
     return new URL(local(url)).hostname

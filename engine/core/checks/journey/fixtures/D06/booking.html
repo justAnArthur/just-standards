@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Booking | Copper Comb Hairdressing</title>
+<link rel="stylesheet" href="/D06/style.css">
+</head>
+<body>
+<header>
+<strong>Copper Comb Hairdressing</strong>
+<nav>
+<a href="/D06/index.html">Home</a>
+<a href="/D06/prices.html">Prices</a>
+<a href="/D06/booking.html">Booking</a>
+</nav>
+</header>
+<main>
+<h1>Book a haircut</h1>
+<p>Choose the day and time that suit you.</p>
+<form method="post" action="/D06/booking.html">
+<p><label>Day <input type="date" name="day" required></label></p>
+<p><label>Time <input type="time" name="time" min="09:00" max="17:00" required></label></p>
+<p><label>Your name <input type="text" name="name" required></label></p>
+<p><button type="submit">Book appointment</button></p>
+</form>
+</main>
+<footer>Copper Comb Hairdressing</footer>
+<div class="newsletter" role="dialog" aria-label="Newsletter">
+<div>
+<button type="button" class="newsletter-close" aria-label="Close">&times;</button>
+<h2>Our monthly newsletter</h2>
+<p>Hair care tips and salon news, once a month.</p>
+<label>Email <input type="email" name="email"></label>
+<button type="button">Subscribe</button>
+</div>
+</div>
+</body>
+</html>

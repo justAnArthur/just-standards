@@ -1,0 +1,7 @@
+body { margin: 0; font-family: system-ui, sans-serif; line-height: 1.5; color: #222; background: #fff; }
+header { background: #fff5df; padding: 12px 24px; }
+header strong { display: block; font-size: 1.4rem; color: #a0522d; }
+nav a { margin-right: 16px; color: #a0522d; }
+main { max-width: 640px; padding: 16px 24px; }
+h1, h2 { color: #a0522d; }
+footer { padding: 16px 24px; color: #666; font-size: 0.9rem; }

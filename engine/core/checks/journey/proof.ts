@@ -69,7 +69,7 @@ function statusProof(task: Task, { record, errorPage }: Run): Proof | undefined 
 }
 
 function coveredProof(task: Task, { record, last, cover }: Run): Proof | undefined {
-  if (!cover?.stillCovered || cover.barred.some(button => !button.asksData) || !ofTask(task, cover.control, last)) return
+  if (!cover?.stillCovered || cover.unsure || cover.barred.some(button => !button.asksData) || !ofTask(task, cover.control, last)) return
   return {
     kind: 'covered',
     url: cleanAddress(last.url),

@@ -39,6 +39,8 @@ export interface Cover {
   step: number
   control: Control
   stillCovered: boolean
+  /** whether it stays can't be proven: nothing measured, or a way through that can't be told */
+  unsure?: boolean
   /** the cover's buttons the fence bars; `asksData`: it belongs with an e-mail, phone, text or password field of the same cover */
   barred: { name: string; asksData: boolean }[]
 }

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright-core'
 import { canLaunch, capture, closeBrowser, launchOptions, sharedBrowser, visit, withoutPaths } from './browser.ts'
+import { closeBrowser as closeAsExported } from '../index.ts'
 import { runCheck } from '../kinds/index.ts'
 import { inRun } from '../scan-run.ts'
 import { alias, authorize, CHECK_HEADER, checkedSite } from '../expect.ts'
@@ -182,6 +183,12 @@ describe.skipIf(!available)('browser check', () => {
   test('a missing page fails', async () => {
     expect(await run({ kind: 'browser', pages: ['/gone'], expect: [{ console: {} }] })).toMatchObject({ state: 'fail', evidence: '/gone answered 404' })
   })
+})
+
+test.skipIf(!available)('closeBrowser, as the checks export it, closes a browser no check started', async () => {
+  const shared = await sharedBrowser()
+  await closeAsExported()
+  expect(shared.isConnected()).toBe(false)
 })
 
 test.skipIf(!available)("a browser a script drives itself isn't closed by an earlier visit's idle wait", async () => {

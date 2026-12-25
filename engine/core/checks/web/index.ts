@@ -9,7 +9,7 @@ export {
   REFUSED_HEADER,
   refusedByGuard,
 } from '../../guard/index.ts'
-export { AXE_TAGS, bodyOf, type Capture, canLaunch, capture, closeBrowser, showsBypass, visit } from './browser.ts'
+export { AXE_TAGS, bodyOf, browsing, type Capture, canLaunch, capture, closeBrowser, showsBypass, visit } from './browser.ts'
 export type { AxeViolation, Focus, Visit, VisitOptions } from './browser.ts'
 export { clickConsent, consentButtons, dismissConsent } from './privacy/index.ts'
 export type { ConsentButton } from './privacy/index.ts'
@@ -42,6 +42,7 @@ export { addressOf, crawlMap, placedOn, wordsOf } from './crawl-map.ts'
 export { type FoundLink, linksFound } from './found-links.ts'
 export { type PageProblem, pagesFound } from './found-pages.ts'
 export { hidesByStyle, unseenDepth } from './hidden.ts'
+export { mayOpen } from './robots.ts'
 export { decode, select, streamed } from './html.ts'
 export { legalLinks as rankedLegalLinks } from './imprint.ts'
 export type { Element } from './html.ts'
