@@ -6,6 +6,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import type { ElementHandle, Page } from 'playwright-core'
 import { REFUSED_HEADER } from '../../guard/index.ts'
 import { JOURNEY_QUOTE_MAX } from '../../workspace/index.ts'
+import { blankedAll, splitDetector } from '../bypass.ts'
 import { answerOf, challengedBy } from '../expect.ts'
 import { pageFence } from '../kinds/index.ts'
 import { keyOf } from '../web/crawl.ts'
@@ -141,8 +142,8 @@ const QUOTE_WORDS = 3
 const SHORT_QUOTE_CHARS = 15
 /** The viewport of the engine's desktop visit is 1366 wide: pictured at this scale, 960. */
 const PICTURE_SCALE = 960 / 1366
-/** How long a run that is over has to hand back what it was doing. */
-const GRACE_MS = 5000
+/** How long a run that is over has to hand back what it was doing: less than a scan's own wind-down. */
+const GRACE_MS = 1500
 
 type Outcome = RunRecord['result']['outcome']
 type StepOutcome = EvidenceStep['outcome']
@@ -208,8 +209,11 @@ function recorder(session: Session, gathered: Gathered) {
   let shot: EvidenceStep['shot'] | undefined
   let address = page.url()
 
+  const shows = splitDetector()
   const picture = async (path: string) => {
-    gathered.pictures.set(path, await page.screenshot({ type: 'jpeg', quality: 50 }))
+    // a page that shows the bypass secret is pictured painted over
+    const mask = shows(await visibleTextOf(page)) ? [page.locator('body')] : []
+    gathered.pictures.set(path, await page.screenshot({ type: 'jpeg', quality: 50, mask }))
     return (shot = { path, scroll: await scrollOf(page) })
   }
   const name = (n: number, suffix = '') => `step-${String(n).padStart(2, '0')}${suffix}.jpg`
@@ -587,7 +591,8 @@ async function attempt({ site, errand, model, run, robots, signal }: Asked) {
         let end = await (over.signal.aborted ? Promise.resolve<End>({ outcome: 'not-measured' }) : Promise.race([looped, late]))
         if (signal.aborted) end = { outcome: 'not-measured', ended: gathered.moved ? 'moves' : 'time' }
         const nowhere: LastPage = { url: site.href, title: '', heading: '', text: '', fields: [] }
-        const last = await Promise.race([lastPage(session).catch(() => nowhere), sleep(GRACE_MS, nowhere, { ref: false })])
+        // nothing is proven by a run that was cut off
+        const last = signal.aborted ? nowhere : await Promise.race([lastPage(session).catch(() => nowhere), sleep(GRACE_MS, nowhere, { ref: false })])
         return { end, last, viewport, robots: session.barredByRobots, gated: gathered.gated || session.hung > 0 }
       } finally {
         // the context closes once this returns, which ends whatever the loop still waits for
@@ -595,6 +600,7 @@ async function attempt({ site, errand, model, run, robots, signal }: Asked) {
       }
     },
     { serviceWorkers: 'block', acceptDownloads: false, deviceScaleFactor: PICTURE_SCALE },
+    () => void (gathered.gated = true),
   )
   const { end, last, viewport, gated } = done
   const visited = new Set(gathered.record.map(step => keyOf(step.url)))
@@ -663,7 +669,7 @@ export async function walk(site: URL, errand: Errand, model: Model, { run, dir, 
   const asked = { site, errand, model, run, robots: await robotsOf(site.origin), signal: deadline }
   const folder = join(dir, errand.task, String(run))
   const first = await attempt(asked)
-  await writeEvidence(folder, first.result.record, first.pictures)
+  await writeEvidence(folder, blankedAll(first.result.record), first.pictures)
   if (first.result.record.result.outcome !== 'our-fault' || deadline.aborted) return first.result
   const second = await attempt(asked)
   const result = withCostOf(second.result, first.result.record.cost, first.result.record.ms)
@@ -671,7 +677,7 @@ export async function walk(site: URL, errand: Errand, model: Model, { run, dir, 
   const aside = `${folder}-discarded`
   await rm(aside, { recursive: true, force: true })
   await rename(folder, aside)
-  await writeEvidence(folder, result.record, second.pictures)
+  await writeEvidence(folder, blankedAll(result.record), second.pictures)
   await rename(aside, join(folder, 'discarded'))
   return result
 }

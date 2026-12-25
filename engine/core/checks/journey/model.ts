@@ -28,6 +28,8 @@ export interface Model {
   readonly name: string
   /** `signal` aborts when the run is over. `action` is unread: the loop refuses what is not an `Action`. */
   next(input: Step, signal?: AbortSignal): Promise<{ action: unknown; usage: Usage }>
+  /** what every call so far has cost, one still under way at its worst; absent where the answers alone tell it */
+  spent?(): Required<Pick<Usage, 'usd' | 'uncountedUsd'>>
 }
 
 /** Thrown where no run can go on: it is never tried again. Its message is ours: a model's own words may hold a page's. */

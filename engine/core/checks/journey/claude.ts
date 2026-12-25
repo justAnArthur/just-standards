@@ -7,6 +7,7 @@ import { z } from 'zod'
 import { type Judged, runJudge } from '../../judge/index.ts'
 import type { AiHold } from '../budget.ts'
 import { pageFence } from '../kinds/index.ts'
+import { STOP_GRACE_MS } from '../scan-run.ts'
 import { Halt, type Model, type Step, type Usage } from './model.ts'
 import { Action } from './tools.ts'
 
@@ -77,8 +78,12 @@ const worstCase = (prompt: string) =>
 export function claude({ model, hold, signal }: { model: string; hold: AiHold; signal?: AbortSignal }): Model {
   /** what every call so far has cost, one whose cost is unknown at its worst */
   let booked = 0
+  let uncounted = 0
+  /** the worst case of the call under way */
+  let asking = 0
   return {
     name: `${model} via claude -p`,
+    spent: () => ({ usd: booked + asking, uncountedUsd: uncounted + asking }),
     async next(input, stepSignal) {
       const over = AbortSignal.any([signal, stepSignal].filter(at => at !== undefined))
       const prompt = [
@@ -96,6 +101,7 @@ export function claude({ model, hold, signal }: { model: string; hold: AiHold; s
           if (worst > left + ROUNDING) throw new Halt('budget', 'the hold leaves no room for another step')
           const cwd = await mkdtemp(join(tmpdir(), 'journey-judge-'))
           let judged: Judged<{ action?: unknown }> | undefined
+          asking = worst
           try {
             // a judge that throws says nothing safe to repeat, nor what it cost
             judged = await runJudge<{ action?: unknown }>({
@@ -109,6 +115,7 @@ export function claude({ model, hold, signal }: { model: string; hold: AiHold; s
               maxTurns: 1,
               maxUsd: left,
               signal: over,
+              graceMs: STOP_GRACE_MS,
               maxOutputTokens: MAX_TOKENS,
               noCache: true,
             }).catch(() => undefined)
@@ -118,7 +125,9 @@ export function claude({ model, hold, signal }: { model: string; hold: AiHold; s
           // a claude that couldn't be started spent nothing
           const reported = judged?.reported_usd ?? (judged && !judged.ok && judged.reason === 'prerequisite' ? 0 : undefined)
           const cost = reported ?? worst
+          asking = 0
           booked += cost
+          if (reported === undefined) uncounted += cost
           usage.usd += cost
           if (reported === undefined) usage.uncountedUsd += cost
           if (judged?.ok) return { action: judged.output.action, usage }

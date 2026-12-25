@@ -18,12 +18,14 @@ import {
   type Result,
   type SiteTiming,
   type Crawl,
+  type Journey,
 } from '../workspace/index.ts'
 import { type AiBudget, budgetFromEnv } from './budget.ts'
 import { type CellState, checkCell, resultFor, SelectionError, type Tally, tally } from './cells.ts'
 import { checkedSite } from './expect.ts'
 import { jurisdictionOf, type JurisdictionFound } from './features.ts'
 import { scannable } from '../guard/index.ts'
+import { journey } from './journey/index.ts'
 import { blankedAll, withBypass } from './bypass.ts'
 import { Bill, inScan, ScanRun } from './scan-run.ts'
 import { crawlMap, hostOf, placedOn } from './web/index.ts'
@@ -158,6 +160,12 @@ export interface ScanOptions extends ScanSelection {
    * `x-vercel-protection-bypass` to the site's own origin over HTTPS and nowhere else, and blanked in all the scan returns.
    */
   bypass?: string
+  /**
+   * Also have an agent walk the site toward one task (a booking, a price, a way to make contact), once the checks have
+   * read it: a model's cost, up to $0.40 of the AI budget, and up to four minutes. Its evidence is written into `dir`. It
+   * changes no result, count or other key, whatever becomes of it. It needs a crawl, which a check of the scan makes.
+   */
+  journey?: { dir: string }
 }
 
 export interface ScanSummary {
@@ -181,6 +189,8 @@ export interface ScanSummary {
   /** the pages the shared crawl read, if a check asked for it and it ended in time */
   crawl?: Crawl
   jurisdiction?: JurisdictionFound
+  /** what the walk asked for with `journey` found */
+  journey?: Journey
   /** the v1 result says what it covers: a partial scan, or one asked to */
   coverage?: true
   results: Result[]
@@ -264,6 +274,12 @@ async function scanItemsOf(target: string, { partial, limit, packs, items, leftO
   const run = new ScanRun({ url: target, signal: limit?.signal, endsAt: limit?.endsAt })
   const results: Result[] = []
   const unfinished: string[] = []
+  /** The journey says of its own failure only that it failed: nothing of it is the scan's. */
+  const walk = async (dir: string): Promise<Journey> => {
+    const notWalked = (reason: 'error' | 'time'): Journey => ({ state: 'not_walked', reason, runs: [] })
+    const walking = inScan(run, () => journey(target, { dir, budget: ai.budget, signal: limit?.signal, endsAt: limit?.endsAt })).catch(() => notWalked('error'))
+    return limit ? Promise.race([walking, limit.gone.then(() => notWalked('time'))]) : walking
+  }
   const measure = async (item: LoadedItem): Promise<Result> => {
     const bill = new Bill()
     const began = performance.now()
@@ -303,6 +319,7 @@ async function scanItemsOf(target: string, { partial, limit, packs, items, leftO
   // measure that failed without saying why where the home page couldn't be read either
   const turnedAway = ({ state, reason }: Result) => state === 'error' && (reason === 'refused' || (!reason && !detected))
   if (partial && results.some(turnedAway)) await lanes(scanItems(packs).filter(item => item.key === REACHABLE && !items.includes(item)))
+  const walked = options.journey ? await walk(options.journey.dir) : undefined
   // last of all: a firewall that takes the probe for an attack may refuse whatever comes after it
   await lanes(running.filter(item => item.intrusive))
 
@@ -335,6 +352,7 @@ async function scanItemsOf(target: string, { partial, limit, packs, items, leftO
     site_timing: run.site.timing,
     ...(map ? { crawl: map.crawl } : {}),
     ...(jurisdiction ? { jurisdiction } : {}),
+    ...(walked ? { journey: walked } : {}),
     ...(partial || options.coverage ? { coverage: true as const } : {}),
     results: results.map(result => placedOn(result, urls)),
   }

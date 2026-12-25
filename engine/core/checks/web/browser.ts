@@ -394,10 +394,18 @@ const userAgent = (version: string, viewport: Viewport) => {
 
 /**
  * A fresh context for code that drives a page itself, with what a visit has: the shared browser (its sandbox, the guard's
- * proxy) and the checker's user agent. `options` adds to the context's.
+ * proxy), the checker's user agent and, in a scan with one, the site's bypass secret on the requests to its own origins.
+ * `options` adds to the context's. `lost` is told of a request that couldn't be passed on: what the page then lacks says
+ * nothing of the site.
  */
-export const browsing = <T>(fn: (context: BrowserContext) => Promise<T>, options: Parameters<Browser['newContext']>[0] = {}) =>
-  withContext(shared => ({ ...VIEWPORTS.desktop, userAgent: userAgent(shared.version(), 'desktop'), ...options }), fn)
+export const browsing = <T>(fn: (context: BrowserContext) => Promise<T>, options: Parameters<Browser['newContext']>[0] = {}, lost: () => void = () => {}) =>
+  withContext(
+    shared => ({ ...VIEWPORTS.desktop, userAgent: userAgent(shared.version(), 'desktop'), ...options }),
+    async context => {
+      await carryBypass(context, () => {}, lost)
+      return fn(context)
+    },
+  )
 
 const hostOf = (url: string) => {
   try {

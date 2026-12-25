@@ -39,6 +39,7 @@ import {
   Interval,
   BUNDLED_PACKS,
   loadPacks,
+  type Journey,
   type LoadedItem,
   loadWorkspace,
   readSources,
@@ -140,6 +141,9 @@ const USAGE = `standards <command> [options]
         --without <pack/item>…       don't run these items of the scan, and ask nothing for them: each couldn't be measured,
                                      and says it was left out; one that isn't in the scan is refused
         --coverage                   say what the result covers for a full scan too: needed to join it with later ones
+        --journey <dir>              after the checks, a model (claude) walks the site toward one task, a booking, a price
+                                     or a way to make contact, and only reads it: up to $0.40 of the AI budget and four
+                                     minutes; its pictures and steps go into <dir>. No result, count or exit code changes
         --owner-agreed               the site's owner agreed to the named items that need it: an intrusive probe
                                      (security/exposed-files), or an item for saved sites only
         --check-bypass               send the site's own firewall secret, read from STANDARDS_SECRET_CHECK_BYPASS, to the site
@@ -229,6 +233,7 @@ const { values: flags, positionals } = parseArgs({
     without: { type: 'string', multiple: true },
     coverage: { type: 'boolean' },
     'owner-agreed': { type: 'boolean' },
+    journey: { type: 'string' },
     'check-bypass': { type: 'boolean' },
     'repo-code': { type: 'string' },
     base: { type: 'string' },
@@ -242,7 +247,7 @@ const { values: flags, positionals } = parseArgs({
 })
 
 /** Options of `scan` that no other command reads. */
-const SCAN_ONLY = ['interval', 'without', 'coverage', 'owner-agreed', 'check-bypass', 'max-seconds', 'stream', 'screenshot'] as const
+const SCAN_ONLY = ['interval', 'without', 'coverage', 'owner-agreed', 'check-bypass', 'max-seconds', 'stream', 'screenshot', 'journey'] as const
 
 const json = flags.json || !process.stdout.isTTY
 const tty = process.stdout.isTTY
@@ -774,6 +779,12 @@ async function bench(file: string | undefined, maxRunUsd: number | undefined, op
 /** The share of the time limit the screenshots may take: what is left is for the checks, also when the browser hangs. */
 const SHOTS_SHARE = 0.15
 
+/** One line of what the walk found; `stopped` alone is a finding. */
+function journeyLine(journey: Journey) {
+  const said = journey.state === 'reached' || journey.state === 'stopped' ? journey.proof.kind : journey.reason
+  return `journey${journey.task ? ` (${journey.task})` : ''}: ${journey.state.replace('_', ' ')} (${said})`
+}
+
 /** `--max-seconds`, counted from the start of the process; undefined without one. */
 function scanLimit() {
   const given = flags['max-seconds']
@@ -821,8 +832,9 @@ function scanBypass() {
 async function scanUrl(url: string | undefined) {
   if (!url)
     throw new RunError(
-      'usage: standards scan <url> [--json] [--stream] [--screenshot <dir>] [--max-seconds <n>] [--item <pack/item>…] [--interval <interval>…] [--without <pack/item>…] [--owner-agreed] [--check-bypass]',
+      'usage: standards scan <url> [--json] [--stream] [--screenshot <dir>] [--max-seconds <n>] [--item <pack/item>…] [--interval <interval>…] [--without <pack/item>…] [--owner-agreed] [--check-bypass] [--journey <dir>]',
     )
+  if (flags.journey === '') throw new RunError('--journey needs a folder')
   const selection = scanSelection()
   const bypass = scanBypass()
   const packs = await loadPacks([BUNDLED_PACKS])
@@ -855,6 +867,7 @@ async function scanUrl(url: string | undefined) {
       bypass,
       coverage: flags.coverage,
       without: flags.without,
+      ...(flags.journey ? { journey: { dir: flags.journey } } : {}),
       ...(onResult ? { onResult } : {}),
       ...(limit ? { maxSeconds: limit.left() / 1000 } : {}),
     })
@@ -867,6 +880,7 @@ async function scanUrl(url: string | undefined) {
     if (summary.left_out.length) console.log(paint(90, `left out on purpose: ${summary.left_out.length} (${summary.left_out.join(', ')})`))
     for (const entry of summary.manual) console.log(`  ${GLYPH.manual} ${entry.item.padEnd(28)} ${paint(90, short(entry.look_at.join('; ')))}`)
     if (summary.jurisdiction) console.log(paint(90, `jurisdiction: ${summary.jurisdiction.evidence}`))
+    if (summary.journey) console.log(paint(90, journeyLine(summary.journey)))
   } finally {
     await closeBrowser()
   }
