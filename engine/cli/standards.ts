@@ -19,6 +19,7 @@ import {
   BypassError,
   scan,
   type ScanSelection,
+  leftOutOf,
   selectItems,
   withBypass,
   MAX_SECONDS,
@@ -136,6 +137,8 @@ const USAGE = `standards <command> [options]
         --interval daily|weekly|monthly…
                                      only the items re-checked this often; with --item, both. The result says what it
                                      covers ("coverage"), and joinResults (just-standards/report) joins several into one
+        --without <pack/item>…       don't run these items of the scan, and ask nothing for them: each couldn't be measured,
+                                     and says it was left out; one that isn't in the scan is refused
         --coverage                   say what the result covers for a full scan too: needed to join it with later ones
         --owner-agreed               the site's owner agreed to the named items that need it: an intrusive probe
                                      (security/exposed-files), or an item for saved sites only
@@ -223,6 +226,7 @@ const { values: flags, positionals } = parseArgs({
     screenshot: { type: 'string' },
     'max-seconds': { type: 'string' },
     interval: { type: 'string', multiple: true },
+    without: { type: 'string', multiple: true },
     coverage: { type: 'boolean' },
     'owner-agreed': { type: 'boolean' },
     'check-bypass': { type: 'boolean' },
@@ -238,7 +242,7 @@ const { values: flags, positionals } = parseArgs({
 })
 
 /** Options of `scan` that no other command reads. */
-const SCAN_ONLY = ['interval', 'coverage', 'owner-agreed', 'check-bypass', 'max-seconds', 'stream', 'screenshot'] as const
+const SCAN_ONLY = ['interval', 'without', 'coverage', 'owner-agreed', 'check-bypass', 'max-seconds', 'stream', 'screenshot'] as const
 
 const json = flags.json || !process.stdout.isTTY
 const tty = process.stdout.isTTY
@@ -817,13 +821,13 @@ function scanBypass() {
 async function scanUrl(url: string | undefined) {
   if (!url)
     throw new RunError(
-      'usage: standards scan <url> [--json] [--stream] [--screenshot <dir>] [--max-seconds <n>] [--item <pack/item>…] [--interval <interval>…] [--owner-agreed] [--check-bypass]',
+      'usage: standards scan <url> [--json] [--stream] [--screenshot <dir>] [--max-seconds <n>] [--item <pack/item>…] [--interval <interval>…] [--without <pack/item>…] [--owner-agreed] [--check-bypass]',
     )
   const selection = scanSelection()
   const bypass = scanBypass()
   const packs = await loadPacks([BUNDLED_PACKS])
   // said before anything is asked of the site or of its name
-  selectItems(packs, selection)
+  leftOutOf(selectItems(packs, selection), flags.without)
   const limit = scanLimit()
   // a URL that can't be scanned (not http(s), a private address) is the caller's error, said plainly
   await (limit ? within(limit.up, url) : scannable(url)).catch(error => {
@@ -850,6 +854,7 @@ async function scanUrl(url: string | undefined) {
       ...selection,
       bypass,
       coverage: flags.coverage,
+      without: flags.without,
       ...(onResult ? { onResult } : {}),
       ...(limit ? { maxSeconds: limit.left() / 1000 } : {}),
     })
@@ -859,6 +864,7 @@ async function scanUrl(url: string | undefined) {
     if (summary.unfinished.length)
       console.log(paint(33, `the scan's time ran out: ${summary.unfinished.length} checks unfinished (${summary.unfinished.join(', ')})`))
     if (summary.paused.length) console.log(paint(33, `AI checks paused: ${summary.paused.length} (${summary.paused.join(', ')})`))
+    if (summary.left_out.length) console.log(paint(90, `left out on purpose: ${summary.left_out.length} (${summary.left_out.join(', ')})`))
     for (const entry of summary.manual) console.log(`  ${GLYPH.manual} ${entry.item.padEnd(28)} ${paint(90, short(entry.look_at.join('; ')))}`)
     if (summary.jurisdiction) console.log(paint(90, `jurisdiction: ${summary.jurisdiction.evidence}`))
   } finally {

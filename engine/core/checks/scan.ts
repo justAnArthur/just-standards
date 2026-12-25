@@ -119,6 +119,17 @@ export function selectItems(packs: Map<string, LoadedPack>, selection: ScanSelec
   )
 }
 
+/**
+ * Those of the scan's `items` that `names` leaves out, an item's old key included. A name the scan has no item for is an
+ * error: a host would take that check for left out while it runs under another name, or never was in the scan.
+ */
+export function leftOutOf(items: LoadedItem[], names: string[] = []): Set<LoadedItem> {
+  const found = names.map(name => items.find(item => item.key === name) ?? items.find(item => item.aliases.includes(name)))
+  const unknown = names.filter((_, i) => !found[i])
+  if (unknown.length) throw new SelectionError(`the scan can't leave out what isn't in it: ${unknown.join(', ')}`)
+  return new Set(found.flatMap(item => item ?? []))
+}
+
 /** The item that says whether the site lets the checker in: what a refused result is read with. */
 const REACHABLE = 'ai-visibility/reachable'
 
@@ -136,6 +147,11 @@ export interface ScanOptions extends ScanSelection {
   maxSeconds?: number
   /** Say in the v1 result what it covers (`coverage`) for a full scan too: for a host that joins its result with others. */
   coverage?: boolean
+  /**
+   * Item keys of this scan that aren't run and ask nothing, of the site or of a model: each is a result that couldn't be
+   * measured for our own limit (`budget`), whose evidence says it was left out on purpose. A key that isn't in the scan is refused.
+   */
+  without?: string[]
   /**
    * The secret the site's firewall lets the checker through for, sent as `x-standards-check` and
    * `x-vercel-protection-bypass` to the site's own origin over HTTPS and nowhere else, and blanked in all the scan returns.
@@ -155,6 +171,8 @@ export interface ScanSummary {
   manual: { item: string; title: string; look_at: string[] }[]
   /** AI-judged items paused because the daily AI budget is spent */
   paused: string[]
+  /** items left out on purpose (`without`) */
+  left_out: string[]
   /** items that hadn't finished when the scan's time ran out */
   unfinished: string[]
   /** how the site answered this scan: what tells a slow site from the scan's own time limit */
@@ -169,6 +187,9 @@ export interface ScanSummary {
 
 /** Whether an item loads pages in the browser: the slow lane. */
 const loadsPages = (item: LoadedItem) => item.check.kind === 'browser'
+
+/** What a check left out with `without` says. */
+const LEFT_OUT = 'this check was left out of the scan on purpose: nothing was asked'
 
 const OUT_OF_TIME = "the scan's time ran out before this check finished"
 
@@ -216,8 +237,11 @@ async function scanWithin(limit: ReturnType<typeof timeLimit> | undefined, url: 
   const started_at = new Date().toISOString()
   const packs = options.packs ?? (await loadPacks([BUNDLED_PACKS]))
   const items = selectItems(packs, options)
+  const leftOut = leftOutOf(items, options.without)
   const target = await (limit ? within(limit.up, url) : scannable(url))
-  return withBypass(target, options.bypass, () => scanItemsOf(target, { partial: isPartial(options) || undefined, limit, packs, items, started_at }, options))
+  return withBypass(target, options.bypass, () =>
+    scanItemsOf(target, { partial: isPartial(options) || undefined, limit, packs, items, leftOut, started_at }, options),
+  )
 }
 
 interface Scanning {
@@ -225,10 +249,11 @@ interface Scanning {
   limit?: ReturnType<typeof timeLimit>
   packs: Map<string, LoadedPack>
   items: LoadedItem[]
+  leftOut: Set<LoadedItem>
   started_at: string
 }
 
-async function scanItemsOf(target: string, { partial, limit, packs, items, started_at }: Scanning, options: ScanOptions): Promise<ScanSummary> {
+async function scanItemsOf(target: string, { partial, limit, packs, items, leftOut, started_at }: Scanning, options: ScanOptions): Promise<ScanSummary> {
   // before the first read of it: its pacing, its retries and its secret are then the same whichever item reads first
   checkedSite(target)
   const asset: Asset = { id: 'site', kind: 'website', url: target }
@@ -255,18 +280,20 @@ async function scanItemsOf(target: string, { partial, limit, packs, items, start
     // a check that ends once the time is up may have been cut short on the way: what it says isn't a measure
     return result && !limit.signal.aborted ? { ...result, ...bill.costs } : outOfTime()
   }
+  const land = (result: Result) => {
+    results.push(result)
+    options.onResult?.(result)
+  }
   const lane = async (queue: LoadedItem[]) => {
     const worker = async () => {
-      for (let item = queue.shift(); item; item = queue.shift()) {
-        const result = blankedAll(await measure(item))
-        results.push(result)
-        options.onResult?.(result)
-      }
+      for (let item = queue.shift(); item; item = queue.shift()) land(blankedAll(await measure(item)))
     }
     await Promise.all(Array.from({ length: Math.min(CONCURRENCY, queue.length) }, worker))
   }
   const lanes = (queue: LoadedItem[]) => Promise.all([lane(queue.filter(item => !loadsPages(item))), lane(queue.filter(loadsPages))])
-  await lanes(items.filter(item => !item.intrusive))
+  for (const item of leftOut) land(resultFor(business, { asset, item }, { state: 'error', reason: 'budget', evidence: LEFT_OUT }, 0))
+  const running = items.filter(item => !leftOut.has(item))
+  await lanes(running.filter(item => !item.intrusive))
   // read from the home page the checks read; with the time up and no home page read, unknown
   const detecting = inScan(run, () => jurisdictionOf(asset))
   const detected = await (limit ? Promise.race([detecting, limit.gone.then(() => Bun.sleep(WIND_DOWN_MS)).then(() => undefined)]) : detecting)
@@ -276,7 +303,7 @@ async function scanItemsOf(target: string, { partial, limit, packs, items, start
   const turnedAway = ({ state, reason }: Result) => state === 'error' && (reason === 'refused' || (!reason && !detected))
   if (partial && results.some(turnedAway)) await lanes(scanItems(packs).filter(item => item.key === REACHABLE && !items.includes(item)))
   // last of all: a firewall that takes the probe for an attack may refuse whatever comes after it
-  await lanes(items.filter(item => item.intrusive))
+  await lanes(running.filter(item => item.intrusive))
 
   // of what the run remembers, so also when the time is up: a few milliseconds, or about a second for 20 pages of 20,000 links each
   const read = await inScan(run, () => crawlMap(target))
@@ -287,6 +314,7 @@ async function scanItemsOf(target: string, { partial, limit, packs, items, start
   const met = new Set(results.filter(result => result.state === 'pass').map(result => result.item))
   const implied_by = Object.fromEntries(items.filter(item => met.has(item.key)).flatMap(item => item.implies.map(key => [key, item.key])))
   const states = results.map((result): CellState => (implied_by[result.item] ? 'na' : result.state))
+  const left_out = [...leftOut].map(item => item.key)
   const byKey = new Map(urlItems(packs).map(item => [item.key, item]))
   const manual = results.flatMap(result => {
     const item = byKey.get(result.item)!
@@ -300,7 +328,8 @@ async function scanItemsOf(target: string, { partial, limit, packs, items, start
     implied_by,
     tally: tally(states),
     manual,
-    paused: results.filter(result => result.reason === 'budget').map(result => result.item),
+    paused: results.filter(result => result.reason === 'budget' && !left_out.includes(result.item)).map(result => result.item),
+    left_out,
     unfinished,
     site_timing: run.site.timing,
     ...(map ? { crawl: map.crawl } : {}),

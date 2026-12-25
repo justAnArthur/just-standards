@@ -78,6 +78,30 @@ const server = loopback({
 })
 afterAll(() => server.stop(true))
 
+test('standards scan --without says of each check named that it was left out, and refuses one the scan doesn’t have', async () => {
+  const run = async (...args: string[]) => {
+    const env = { ...process.env, STANDARDS_PRIVATE_HOSTS: '*', STANDARDS_AI_DAILY_USD: '', STANDARDS_AI_LEDGER: '' }
+    const proc = Bun.spawn(['bun', CLI, 'scan', `http://localhost:${server.port}/`, '--json', '--item', 'seo/one-h1', '--item', 'seo/titles', ...args], {
+      stdout: 'pipe',
+      stderr: 'pipe',
+      env,
+    })
+    const [stdout, stderr, code] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited])
+    return { stdout, stderr, code }
+  }
+  const { stdout, stderr, code } = await run('--without', 'seo/titles')
+  expect([stderr, code]).toEqual(['', 0])
+  const { findings } = JSON.parse(stdout) as ScanReport
+  expect(findings.find(finding => finding.item === 'seo/titles')).toMatchObject({
+    state: 'couldnt_measure',
+    reason: 'budget',
+    evidence: expect.stringContaining('left out of the scan on purpose'),
+  })
+  expect(findings.find(finding => finding.item === 'seo/one-h1')!.state).toBe('met')
+  const refused = await run('--without', 'content/hero')
+  expect(refused).toEqual({ stdout: '', stderr: "the scan can't leave out what isn't in it: content/hero\n", code: 1 })
+})
+
 test('standards scan --json has the sample result’s structure and keeps its rules', async () => {
   const sample = (await Bun.file(SAMPLE).json()) as Json
   // no AI budget: the AI-judged items show as couldn't measure, a state the sample doesn't have

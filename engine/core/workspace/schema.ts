@@ -753,8 +753,8 @@ export type State = 'pass' | 'fail' | 'error' | 'manual' | 'na'
  * v1 scan result carries it as `reason` on a `couldnt_measure` finding (engine/contract/sample-result.md), so a host
  * reads it instead of the evidence's wording.
  *
- * - `budget`: an AI-judged item paused because the daily AI budget is spent ("AI checks paused today"); our limit, not
- *   the site.
+ * - `budget`: an AI-judged item paused because the daily AI budget is spent ("AI checks paused today"), or an item the
+ *   scan's host left out of it (`without`), which its evidence says; our limit, not the site.
  * - `refused`: the host refused the checker instead of answering for the page: a 401, 403, 429, 454, 455 or 466, a
  *   firewall's bot challenge, on the home page (or on any page once the home page was refused) a 405 or 406, or a deployment
  *   behind Vercel's sign-in.

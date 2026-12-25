@@ -1,6 +1,6 @@
 // The anonymous scan (row 7): anonymous items only, fastest first, streamed; the AI judge behind `cost: model` and the
 // daily AI budget (O9), paused with the reason `budget` when it is spent (O8) while the rest runs.
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test'
+import { afterAll, beforeAll, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 import { chmod, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -98,6 +98,35 @@ describe('scan', () => {
     expect(summary.paused).toEqual(['scanned/judged'])
     // streamed one by one, every item once
     expect(streamed.sort()).toEqual(['scanned/fast', 'scanned/judged', 'scanned/national', 'scanned/reviewed', 'scanned/undeclared'])
+  })
+
+  test('an item left out asks nobody, and says it was left out on purpose; the rest runs, and it is in no list of paused ones', async () => {
+    // a judge that would answer, with room in the budget
+    const budget = dailyBudget({ usd: 1, ledger: join(dir, 'left-out') })
+    const asked = spyOn(budget, 'reserve')
+    const streamed: string[] = []
+    const summary = await scan(url, { packs, budget, without: ['scanned/judged'], onResult: result => streamed.push(result.item) })
+    const results = byItem(summary.results)
+    expect(asked).not.toHaveBeenCalled()
+    expect(results['scanned/judged']).toMatchObject({
+      state: 'error',
+      reason: 'budget',
+      evidence: expect.stringContaining('left out of the scan on purpose'),
+      ms: 0,
+    })
+    expect(results['scanned/judged']).not.toHaveProperty('cost_usd')
+    expect(results['scanned/fast']!.state).toBe('pass')
+    expect([summary.left_out, summary.paused, summary.unfinished]).toEqual([['scanned/judged'], [], []])
+    expect(streamed.sort()).toEqual(['scanned/fast', 'scanned/judged', 'scanned/national', 'scanned/reviewed', 'scanned/undeclared'])
+  })
+
+  test('what isn’t in the scan can’t be left out of it: refused by name, before the site is asked', async () => {
+    const nowhere = 'http://nobody.invalid/'
+    await expect(scan(nowhere, { packs, without: ['scanned/fast', 'scanned/none', 'scanned/typo'] })).rejects.toThrow(
+      "the scan can't leave out what isn't in it: scanned/none, scanned/typo",
+    )
+    // of a partial scan, one that only the full scan runs
+    await expect(scan(nowhere, { packs, items: ['scanned/fast'], without: ['scanned/judged'] })).rejects.toThrow('scanned/judged')
   })
 
   test('an item without cost: model is refused by the AI judge itself, whatever the budget', async () => {
