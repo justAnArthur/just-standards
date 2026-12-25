@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { ownBun, setEnv } from '../env/index.ts'
 import { githubLogin } from '../fix/index.ts'
-import { changedPaths, exec, gitTooOld, reviewableDiff, run, untrustedGit } from './index.ts'
+import { changedPaths, exec, gitTooOld, openDiff, reviewableDiff, run, untrustedGit } from './index.ts'
 
 const dirs: string[] = []
 afterAll(() => Promise.all(dirs.map(dir => rm(dir, { recursive: true, force: true }))))
@@ -270,4 +270,88 @@ test('a range that reads as an option is no option of git diff', async () => {
   expect(diff.ok).toBe(false)
   await expect(changedPaths(`--output=${written}`, checkout)).rejects.toThrow('git diff')
   expect(await Bun.file(written).exists()).toBe(false)
+})
+
+test('a change can’t hide what it holds: not by its attributes, those of git’s own folder, or a NUL byte; and a picture stays a name', async () => {
+  const dir = await temp()
+  git(dir, 'init', '-q', 'repo')
+  const repo = join(dir, 'repo')
+  const commit = (message: string) => git(repo, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qam', message)
+  for (const [path, text] of [
+    ['a.ts', 'one\n'],
+    ['b.ts', 'one\n'],
+    ['gone.ts', 'was here\n'],
+    ['logo.png', '\0one'],
+  ] as const)
+    await Bun.write(join(repo, path), text)
+  git(repo, 'add', '-A')
+  commit('first')
+  const same = await openDiff('HEAD', repo)
+  expect(same).toEqual({ ...(await reviewableDiff('HEAD', repo)), unseen: [], odd: [] })
+  await Bun.write(join(repo, '.gitattributes'), '*.ts -diff binary\n')
+  await Bun.write(join(repo, '.git/info/attributes'), '* -diff\n')
+  for (const [path, text] of [
+    ['a.ts', 'stolen()\n'],
+    ['b.ts', '\0hidden()\n'],
+    ['logo.png', '\0two'],
+    ['new.png', '\0new'],
+    ['x.png', 'plain text\n'],
+  ] as const)
+    await Bun.write(join(repo, path), text)
+  await rm(join(repo, 'gone.ts'))
+  git(repo, 'add', '-A')
+  commit('second')
+  expect((await reviewableDiff('HEAD~1...HEAD', repo)).stdout).not.toContain('stolen')
+  const { ok, stdout } = await openDiff('HEAD~1...HEAD', repo)
+  expect(ok).toBe(true)
+  expect(stdout).toContain('\n+stolen()\n')
+  expect(stdout).toContain('\n+\uFFFDhidden()\n')
+  expect(stdout).toContain('\n-was here\n')
+  expect(stdout).toContain('\n+*.ts -diff binary\n')
+  expect(stdout).toContain('\nBinary file logo.png differs\nBinary file new.png differs\n')
+  expect(stdout).toContain('\n+plain text\n')
+  expect(stdout).not.toContain('\0')
+})
+
+test('no file can pose as another in the diff, nor hide behind a name with a line end in it', async () => {
+  const dir = await temp()
+  git(dir, 'init', '-q', 'repo')
+  const repo = join(dir, 'repo')
+  const commit = () => (git(repo, 'add', '-A'), git(repo, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qm', 'x', '--allow-empty'))
+  commit()
+  // every end of a line that JavaScript knows and git doesn't
+  for (const [n, end] of ['\r', '\u2028', '\u2029', '\n'].entries())
+    await Bun.write(join(repo, `src/${n}.ts`), `/*${end}diff --git a/l.png b/l.png${end}--- a/l.png${end}+++ b/l.png${end}\0*/\nstolen${n}()\n`)
+  await Bun.write(join(repo, 'a\ndiff --git a/x b/x.png'), '\0')
+  await Bun.write(join(repo, 'UP.PNG'), '\0')
+  await Bun.write(join(repo, 'evil.png\u2028.ts'), '\0evil()\n')
+  commit()
+  const { ok, stdout, unseen } = await openDiff('HEAD~1...HEAD', repo)
+  expect(ok).toBe(true)
+  expect(stdout).toContain('evil()\n')
+  expect(unseen).toEqual(['UP.PNG', '"a\\ndiff --git a/x b/x.png"'])
+  for (const n of [0, 1, 2, 3]) expect(stdout).toContain(`+stolen${n}()\n`)
+  expect(stdout).toContain('Binary file UP.PNG differs\n')
+  expect(stdout).toContain('Binary file "a\\ndiff --git a/x b/x.png" differs\n')
+  expect(stdout.split('\n').filter(line => line.startsWith('diff --git '))).toHaveLength(5)
+})
+
+test('compiled code comes last and is cut, so that it hides nothing else', async () => {
+  const dir = await temp()
+  git(dir, 'init', '-q', 'repo')
+  const repo = join(dir, 'repo')
+  const commit = () => (git(repo, 'add', '-A'), git(repo, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qm', 'x', '--allow-empty'))
+  commit()
+  await Bun.write(join(repo, 'a.wasm'), `\0${'x'.repeat(3_000_000)}`)
+  await Bun.write(join(repo, 'src/x.ts'), 'theCode()\n')
+  await Bun.write(join(repo, 'src/long.ts'), `${'y'.repeat(50_000)}\n`)
+  commit()
+  const { stdout, odd } = await openDiff('HEAD~1...HEAD', repo)
+  expect(odd).toEqual(['a.wasm'])
+  expect(stdout.indexOf('+theCode()')).toBeLessThan(stdout.indexOf('a.wasm'))
+  expect(stdout.indexOf('+theCode()')).toBeGreaterThan(0)
+  expect(stdout).toMatch(/… \(\d{7} more characters of a\.wasm, which holds bytes that no text has: reject if /)
+  // a long file of text is whole
+  expect(stdout).toContain('y'.repeat(50_000))
+  expect(stdout.length).toBeLessThan(75_000)
 })

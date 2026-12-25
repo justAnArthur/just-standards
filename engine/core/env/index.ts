@@ -65,7 +65,7 @@ export const Env = z.object({
   STANDARDS_AI_RUN_USD: z.coerce.number().nonnegative().optional(),
   /**
    * What each AI judge call holds of the budget while it runs, so calls at once can't overshoot it; settled at its cost. It
-   * is a Haiku call's: in `standards check`, where each item keeps its model, Sonnet holds 5 times it, Opus 10, any other 20.
+   * is a Haiku call's: in `standards check` and a fix run, where each item keeps its model, Sonnet holds 5 times it, Opus 10, any other 20.
    */
   STANDARDS_AI_CALL_USD: z.coerce.number().positive().default(0.02),
 
@@ -89,6 +89,10 @@ export const Env = z.object({
   /** How long to wait before asking a checked site again after its firewall turned the checker away (403 challenge, 429). */
   STANDARDS_RETRY_MS: ms(3_000),
   STANDARDS_PREVIEW_POLL_MS: ms(20_000),
+  /** How long a fix waits for Claude Code to take up what sends its worker back. A turn of its own can come first. */
+  STANDARDS_SENT_BACK_MS: ms(15 * 60_000),
+  /** How long a fix that handed its change over waits for each answer: a preview of it and its checks, or a review. */
+  STANDARDS_ANSWER_MS: ms(30 * 60_000),
 
   /** A GitHub token (gh reads it itself): checks also ask GitHub Packages with it, for a repo's private npm packages. */
   GH_TOKEN: z.string().optional(),
@@ -237,6 +241,12 @@ const ENGINE_ONLY = /^(NODE_AUTH_TOKEN|NPM_TOKEN|YARN_NPM_AUTH_TOKEN|BUN_AUTH_TO
  */
 export function hostEnv(): Record<string, string> {
   return inherited(process.env, name => !ENGINE_ONLY.test(name))
+}
+
+/** The values no text may show that others read: the engine's own variables, and GitHub and packages tokens in whatever variable. */
+export const heldSecrets = (): string[] => {
+  const tokens = new Set(tokenVars())
+  return Object.entries(process.env).flatMap(([name, value]) => (value && (ENGINE_ONLY.test(name) || tokens.has(name)) ? [value] : []))
 }
 
 /** Windows names it `Path` too. */

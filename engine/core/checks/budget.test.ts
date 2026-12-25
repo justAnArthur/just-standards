@@ -4,8 +4,12 @@ import { Bill } from './scan-run.ts'
 import { setEnv } from '../env/index.ts'
 
 describe('commandBudget', () => {
-  const held = async (budget: ReturnType<typeof commandBudget>, model: string, calls: number) =>
-    (await Promise.allSettled(Array.from({ length: calls }, () => budget.reserve(model)))).flatMap(hold => (hold.status === 'fulfilled' ? [hold.value] : []))
+  /** The calls of `calls` at once that start now: not those refused, nor those that wait for others to end. */
+  const held = async (budget: ReturnType<typeof commandBudget>, model: string, calls: number) => {
+    const waits = Bun.sleep(5).then(() => undefined)
+    const asked = Array.from({ length: calls }, () => Promise.race([budget.reserve(model).catch(() => undefined), waits]))
+    return (await Promise.all(asked)).filter(hold => hold !== undefined)
+  }
 
   test('a call holds what its model may need, and an unknown model what the dearest may', async () => {
     const usd = async (model?: string) => (await commandBudget({ usd: 10, callUsd: 0.02 }).reserve(model)).usd
@@ -36,8 +40,21 @@ describe('commandBudget', () => {
     const [hold] = await held(budget, 'haiku', 1)
     await hold!.settle(0)
     await hold!.settle(0)
-    expect(await held(budget, 'haiku', 9)).toHaveLength(5)
+    const all = await held(budget, 'haiku', 5)
+    expect(all).toHaveLength(5)
+    // what is held may come back; what is spent doesn't
+    await budget.check()
+    for (const hold of all) await hold.settle(0.02)
     await expect(budget.check()).rejects.toBeInstanceOf(AiBudgetSpent)
+    expect(await held(budget, 'haiku', 9)).toEqual([])
+  })
+
+  test('a call waits only for those under way: once they ended and it still doesn’t fit, it is refused', async () => {
+    const budget = commandBudget({ usd: 0.03, callUsd: 0.02 })
+    const [first] = await held(budget, 'haiku', 1)
+    const second = budget.reserve('haiku')
+    await first!.settle(0.02)
+    await expect(second).rejects.toBeInstanceOf(AiBudgetSpent)
   })
 
   test('junk: a budget of 0 lets nothing through, however little a call is said to need', async () => {

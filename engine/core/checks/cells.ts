@@ -64,8 +64,11 @@ function adopted(ref: string, ws: Workspace): LoadedItem[] {
   return [...own, ...moved]
 }
 
-/** The cells a business has: each adopted pack's items at its version, on the assets of a matching kind; each item once. */
-export function cellsOf(business: Business, ws: Workspace): Cell[] {
+/**
+ * The cells a business has: each adopted pack's items at its version, on the assets of a matching kind; each item once. With
+ * `anyStack`, also the items of a stack that no asset's folder shows: for one whose files aren't there to be read yet.
+ */
+export function cellsOf(business: Business, ws: Workspace, { anyStack = false } = {}): Cell[] {
   const seen = new Set<string>()
   // read once per call, never kept past it: a caller that looks again after an upgrade in the folder gets the new version
   const versions = new Map<string, string | undefined>()
@@ -73,7 +76,9 @@ export function cellsOf(business: Business, ws: Workspace): Cell[] {
     adopted(ref, ws).flatMap(item => {
       if (seen.has(item.key)) return []
       seen.add(item.key)
-      return business.assets.filter(asset => item.applies_to.includes(asset.kind) && usesDependency(item, asset, versions)).map(asset => ({ asset, item }))
+      return business.assets
+        .filter(asset => item.applies_to.includes(asset.kind) && (anyStack || usesDependency(item, asset, versions)))
+        .map(asset => ({ asset, item }))
     }),
   )
 }

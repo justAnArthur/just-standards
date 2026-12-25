@@ -3,7 +3,7 @@
 import '../core/env/started-in.ts'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import {
   BASELINE,
@@ -51,6 +51,7 @@ import {
   type Workspace,
 } from '../core/workspace/index.ts'
 import {
+  askFix,
   fix,
   fixPrompt,
   githubLogin,
@@ -62,6 +63,7 @@ import {
   recheckLabeled,
   requireContext,
   reviewedStatus,
+  reviewCommit,
   reviewRun,
   scanReport,
   serveMcp,
@@ -153,6 +155,10 @@ const USAGE = `standards <command> [options]
   fix <business> <asset> <item…>     a worker fixes the items in a new worktree and opens a PR; NDJSON
         --worker <id>  --interactive (permission questions on stdout, answers on stdin)
         --base <commit>  start from this commit (default: origin's default branch)
+        --spent <usd>    what a check right before it cost: it counts in the worker's max_cost_usd
+        --hand-over <folder>  push nothing: write each round's commits into <folder> as a git bundle, say so on stdout, and wait on
+                         stdin for what became of them; needs --base, a commit that is there
+        --dry-run        only say whether it could start: exits 1 with the reason if not, before anything is paid or opened
   runs [business…]                   the fix runs, newest first
   runs transcript <id>               everything Claude Code printed in a run
   runs sync [run…]                   read open PRs and check their previews; clean up after merged and closed ones;
@@ -176,6 +182,9 @@ const USAGE = `standards <command> [options]
   github status                      who gh is signed in as
   github login                       sign gh in through the browser
   review <run>                       the independent review of a run's diff, again (its worktree must still exist); NDJSON
+  review <business> <asset> <item…>  the same of any commits in the asset's checkout; exits 2 without a verdict, 1 when it can't start
+        --base <commit>  --head <commit>  --worker <id>  --max-usd <usd>
+        --evidence <file>  JSON, by item: what its check said of the change
   mcp --run <id> [--role reviewer]   the MCP server of a run (stdio): finish, context and propose for its worker, review for its reviewer
   hook context --run <id>            the PreToolUse hook of a run: refuses edits, commits and PRs until its context note exists
 
@@ -219,6 +228,11 @@ const { values: flags, positionals } = parseArgs({
     'check-bypass': { type: 'boolean' },
     'repo-code': { type: 'string' },
     base: { type: 'string' },
+    spent: { type: 'string' },
+    'dry-run': { type: 'boolean' },
+    'hand-over': { type: 'string' },
+    head: { type: 'string' },
+    evidence: { type: 'string' },
     help: { type: 'boolean', short: 'h' },
   },
 })
@@ -422,7 +436,13 @@ async function main() {
   // an option that does nothing here would leave its caller thinking it did
   const misplaced = command === 'scan' ? undefined : SCAN_ONLY.find(name => flags[name] !== undefined)
   if (misplaced) throw new RunError(`--${misplaced} is for standards scan, not standards ${command}`)
-  if (flags.base !== undefined && command !== 'fix') throw new RunError(`--base is for standards fix, not standards ${command}`)
+  if (flags['dry-run'] && command !== 'fix') throw new RunError(`--dry-run is for standards fix, not standards ${command}`)
+  if (flags.spent !== undefined && command !== 'fix') throw new RunError(`--spent is for standards fix, not standards ${command}`)
+  if (flags['hand-over'] !== undefined && command !== 'fix') throw new RunError(`--hand-over is for standards fix, not standards ${command}`)
+  for (const name of ['head', 'evidence'] as const)
+    if (flags[name] !== undefined && command !== 'review') throw new RunError(`--${name} is for standards review, not standards ${command}`)
+  if (flags.base !== undefined && command !== 'fix' && command !== 'review')
+    throw new RunError(`--base is for standards fix and review, not standards ${command}`)
   if (flags['repo-code'] !== undefined && command !== 'check') throw new RunError(`--repo-code is for standards check, not standards ${command}`)
 
   // These run without a loaded workspace: there may not be one yet, and the MCP server must start fast.
@@ -557,7 +577,8 @@ async function main() {
   if (command === 'runs') return runs(ws, rest)
   if (command === 'pr') return pr(ws, rest)
   if (command === 'review') {
-    if (!rest[0]) throw new RunError('usage: standards review <run> [--worker <id>]')
+    if (rest.length > 1) return reviewOfCommit(ws, rest)
+    if (!rest[0] || flags.base || flags.head || flags.evidence || flags['max-usd']) throw new RunError(REVIEW_USAGE)
     return line(await reviewRun(ws, rest[0], { worker: flags.worker, emit: line }))
   }
   if (command === 'worker') return worker(ws, rest)
@@ -570,19 +591,52 @@ async function main() {
   throw new ConfigError(`unknown command ${command}\n\n${USAGE}`)
 }
 
+const REVIEW_USAGE =
+  'usage: standards review <run> [--worker <id>], or <business> <asset> <item…> --base <commit> --head <commit> --worker <id> --max-usd <usd>'
+const COMMIT = /^[0-9a-f]{40}$/
+
+function evidenceOf(said: unknown): Record<string, string> {
+  if (!said || typeof said !== 'object' || Array.isArray(said) || Object.values(said).some(text => typeof text !== 'string'))
+    throw new RunError('--evidence takes a JSON object: by item, what its check said')
+  return said as Record<string, string>
+}
+
+/** Ends the process: 0 with a verdict, 2 without. */
+async function reviewOfCommit(ws: Workspace, [businessId, assetId, ...items]: string[]): Promise<never> {
+  const { base, head, worker } = flags
+  const max_usd = Number(flags['max-usd'])
+  if (!businessId || !assetId || !items.length || !worker || !COMMIT.test(base ?? '') || !COMMIT.test(head ?? '') || !(max_usd > 0 && Number.isFinite(max_usd)))
+    throw new RunError(REVIEW_USAGE)
+  const [business] = pick(ws, [businessId])
+  const evidence = flags.evidence
+    ? evidenceOf(
+        await Bun.file(flags.evidence)
+          .json()
+          .catch(() => undefined),
+      )
+    : undefined
+  const review = await reviewCommit(ws, business!, assetId, items, { worker, base: base!, head: head!, max_usd, evidence, signal: stopSignal(), emit: line })
+  line({ type: 'review', review })
+  process.exit(review.verdict === 'error' ? 2 : 0)
+}
+
 async function runFix(ws: Workspace, [businessId, assetId, ...items]: string[]) {
   if (!businessId || !assetId || items.length === 0 || !flags.worker) {
     throw new RunError('usage: standards fix <business> <asset> <item…> --worker <id> [--interactive]')
   }
-  if (flags.base !== undefined && !/^[0-9a-f]{40}$/.test(flags.base)) throw new RunError(`--base takes a whole commit, not ${flags.base}`)
+  if (flags.base !== undefined && !COMMIT.test(flags.base)) throw new RunError(`--base takes a whole commit, not ${flags.base}`)
+  if (flags.spent !== undefined && !/^\d+(\.\d+)?$/.test(flags.spent)) throw new RunError(`--spent takes an amount in USD, not ${flags.spent}`)
   const [business] = pick(ws, [businessId])
+  if (flags['dry-run']) return askFix(ws, business!, assetId, items, flags.worker)
   warnOfTokens("the repo's own scripts will run", 'Start the fix without it: Claude Code and gh use your sign-in.')
   const record = await fix(ws, business!, assetId, items, {
     worker: flags.worker,
     interactive: flags.interactive,
-    input: flags.interactive ? lines(Bun.stdin.stream()) : undefined,
+    input: flags.interactive || flags['hand-over'] ? lines(Bun.stdin.stream()) : undefined,
+    ...(flags['hand-over'] ? { handOver: { folder: resolve(flags['hand-over']) } } : {}),
     signal: stopSignal(),
     ...(flags.base ? { base: flags.base } : {}),
+    ...(flags.spent ? { beforeUsd: Number(flags.spent) } : {}),
     emit: line,
   })
   // stdin may still be open, and would keep the process alive.

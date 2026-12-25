@@ -33,7 +33,8 @@ export const JobWorker = z.strictObject({
   effort: effort.optional(),
   permission_mode: z.enum(['manual', 'acceptEdits', 'auto', 'dontAsk', 'plan', 'bypassPermissions']),
   allow: z.array(z.string().min(1).max(200)).max(100).default([]),
-  max_cost_usd: z.number().positive().max(500).optional(),
+  /** What the person confirmed, for everything the fix costs: without it none runs. */
+  max_cost_usd: z.number().positive().max(500),
   context_window: z.number().int().min(100_000).max(1_000_000).optional(),
   review: z.strictObject({ must_model: model.optional(), model: model.optional(), effort: effort.optional() }).optional(),
 })

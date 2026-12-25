@@ -2,7 +2,47 @@
 
 What changed for pack authors, newest first. The SDK ships in the `just-standards` package; its version is the package's.
 
-## 0.16.1 (not released yet)
+## 0.17.0
+
+### For hosts
+
+- **A worker's `max_cost_usd` is the most a whole fix run may cost**: worker, reviews, AI-judged checks and every round together. Before,
+  each review could take half of it on top, so a run could cost up to twice as much. 60% is the worker's own limit now (`review.share` of a worker says how much is
+  kept for the reviews, 0.4 unless set), and no further round starts unless half of the first and a review like the last still fit. An item judged by AI needs a cap of $0.20 (Haiku), $1 (Sonnet) or $2 (Opus) at least, or the run is refused. Upgrade step: raise
+  `max_cost_usd` where runs now end at their maximum.
+- **A look before a fix is part of its cap**: `standards fix --spent <usd>` takes what a check right before it cost. The runner says it, and refuses a
+  fix without a `max_cost_usd`. `standards fix --dry-run` says whether a fix could start, before that check is paid for. `just-standards/budget` has the budgets of the AI judge for a host that starts checks itself.
+- **A command's AI budget lets a call wait for those under way** instead of refusing it: a check that asks a judge for each language gets all its answers.
+- **What a run may still spend is in `run.json` before it is spent** (`uncounted_usd`), so one that is killed has told of it. It is the most, not what was spent. A fix whose `max_cost_usd` can't pay for its review, or of which the
+  check before it left too little (`--spent`), is refused: $0.25 for a `must` item with the default reviewer.
+- **A fix can hand its change over instead of opening a pull request**: `standards fix --hand-over <folder> --base <commit>` writes each round's commits as a git bundle, says so with a `change` line, and waits on
+  its input for a `checked` and, after `review_wanted`, a `reviewed` line, at most `STANDARDS_ANSWER_MS` (30 minutes) each. It starts no `gh` and pushes nothing. The `change` line names the most its checks may cost (`max_usd`). New lines only with that option; `run.json` and the other lines are as before.
+- **`standards review <business> <asset> <item…> --base <commit> --head <commit> --worker <id> --max-usd <usd>`** reviews any commits of a checkout, without a run.
+- **A change can't hide from its reviewer any more**: files that a `.gitattributes` calls binary are shown in the diff like any other. Only pictures, fonts and the like are named instead, and the reviewer is told which. That holds for the reviews of runs and of commits; `review-pr` blocks on such a file, as before.
+- **A worker can sign in with an API key**: `auth: api_key` in `workers.yml` gives it and its reviewer `ANTHROPIC_API_KEY`, whose account pays. Without the key the run is refused, never started on the profile's login. Whatever the worker runs can read that key: only for a machine made for one run.
+- **`run.json` says what a run cost and where it is** (additive): `spent` per round, `check_cost_usd`, `uncounted_usd`, `max_cost_reached`,
+  `stage`, `app_dir`. `standards fix --json` tells each change with a `run` line whose `event` is `changed`, between `started` and
+  `finished`. Upgrade step: a reader that takes any `run` line for the end looks at `event`.
+- **A fix works in an app's folder of a monorepo**: an asset whose `path` is a folder of a repo gets a worktree of the whole repo, with
+  its dependencies installed at the nearest lockfile and its checks read in that folder.
+- **A fix of a framework's check works through the runner**: whether the asset has the framework is read from the files the run works in, no
+  longer from the person's own checkout, which may not be there. Where it doesn't apply, the run is refused and its files go again.
+- **`just-standards/sites`: what may be written on a customer's site.** `refusedText(path, text)` says why a text can't be changed at
+  all, `refusedChange(path, before, after)` why a change isn't one of plain words on one line: as data, for a host's own sentences. The
+  Norma plugin asks the same on the site. A path the plugin has none of is refused as that (`why: 'path'`). No Bun, no files.
+- **A fix run that breaks off ends.** When `fix` throws (a host's listener that fails, a full disk), its Claude Code is killed and the
+  record ends as `failed`, with the error's message (cut to 300 characters), or as `stopped` when a person had stopped it. Before, the record said `running` for good
+  and the worker went on.
+- **A run's `run.json` is written whole.** It goes to a file beside it (`run.json.<random>.tmp`) that then takes its place, so a crash
+  leaves the old record or the new one, never half of one.
+- **A run's files are for their user alone:** `run.json` and `events.ndjson` have mode 600, their folder 700. Before, everyone on the machine
+  could read them.
+- **What a run's record quotes shows no secret the engine knows of:** its `error`, `setup.error`, a review's `error` and a preview's `note`.
+  Left out, before a long text is cut: the values it holds (its own tokens and keys, `STANDARDS_SECRET_*`,
+  GitHub and packages tokens, the workspace's `secrets.yml`; as they are, in an address, or each alone in base64, and split by a line break), private
+  keys, passwords in addresses, and lines with a credential in its issuer's format. Values under 8 characters are not looked for.
+
+## 0.16.1
 
 A host that refuses the checker is not measured, and every request names the checker.
 

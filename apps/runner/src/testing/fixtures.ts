@@ -1,6 +1,6 @@
 // For tests: a stand-in for GitHub's API, and a runner's folder with repos marked.
 import { constants } from 'node:fs'
-import { mkdir, open, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, open, readFile, writeFile, symlink } from 'node:fs/promises'
 import { delimiter, dirname, join } from 'node:path'
 import { setEnv } from 'just-standards/env'
 import type { Fetch } from '../api/index.ts'
@@ -90,10 +90,10 @@ export async function withoutWaiting<T>(pipe: string, work: Promise<T>): Promise
 }
 
 /**
- * A bare origin in `dir` with `files` in one commit, and a git config of the test's own (GIT_CONFIG_GLOBAL, until `restore`)
+ * A bare origin in `dir` with `files`, and `links` by where each leads, in one commit, and a git config of the test's own (GIT_CONFIG_GLOBAL, until `restore`)
  * in which `https://github.com/<repo>.git` leads to it and git-lfs is set up as `git lfs install` does.
  */
-export async function localOrigin(dir: string, repo: string, files: Record<string, string>) {
+export async function localOrigin(dir: string, repo: string, files: Record<string, string>, links: Record<string, string> = {}) {
   const work = join(dir, 'work')
   const origin = join(dir, 'origin.git')
   const config = join(dir, 'gitconfig')
@@ -122,6 +122,10 @@ export async function localOrigin(dir: string, repo: string, files: Record<strin
   for (const [name, text] of Object.entries(files)) {
     await mkdir(dirname(join(work, name)), { recursive: true })
     await writeFile(join(work, name), text)
+  }
+  for (const [name, target] of Object.entries(links)) {
+    await mkdir(dirname(join(work, name)), { recursive: true })
+    await symlink(target, join(work, name))
   }
   git(work, 'add', '-A')
   git(work, 'commit', '-qm', 'first')

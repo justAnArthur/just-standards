@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from 'bun:test'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { readFileSync } from 'node:fs'
 import { EventEmitter } from 'node:events'
 import { tmpdir } from 'node:os'
@@ -8,7 +8,9 @@ import { type Api, ApiError, type Job, type LineKind, type ReportAnswer, RunEnde
 import { type FakeRepo, fakeGithub, hungLfs, lfsFiles, listener, localOrigin, marks, sha } from '../testing/fixtures.ts'
 import { gate } from '../trust/index.ts'
 import { env, ownBun, setEnv } from 'just-standards/env'
-import { bunGit, bunSpawn, lineOf, type Proc, proposalOf, runJob, type Spawn } from './index.ts'
+import { appFolder, unpushed } from '../git/index.ts'
+import { bunGit, bunSpawn, lineOf, type Proc, proposalOf, runJob, type Spawn, writeWorkspace } from './index.ts'
+import type { JobWorker } from './worker.ts'
 
 const dirs: string[] = []
 afterEach(async () => {
@@ -60,6 +62,9 @@ interface Harness {
   refused: Refusal[]
   /** The checked asset's path in the workspace, as each process found it. */
   paths: string[]
+  /** What was asked with --dry-run, and why it is refused where a test says so. */
+  asked: string[][]
+  refuses?: string
 }
 
 /** A reply held back until a report carries a line it waits for: the app's answer to a run that has reached that point. */
@@ -73,7 +78,7 @@ const onceFixing = (reply: ReportAnswer | Error): Held => ({ until: line => line
 async function harness(procs: Proc[], replies: (ReportAnswer | Error | Held)[] = []) {
   const home = await mkdtemp(join(tmpdir(), 'runner-jobs-'))
   dirs.push(home)
-  const h: Harness = { reports: [], sent: [], finished: [], spawned: [], options: [], git: [], logs: [], refused: [], paths: [] }
+  const h: Harness = { reports: [], sent: [], finished: [], spawned: [], options: [], git: [], logs: [], refused: [], paths: [], asked: [] }
   const client = {
     report: async (_token: string, _run: string, report: { from: number; lines: { kind: LineKind; line: string }[]; acked: string[] }) => {
       h.sent.push({ from: report.from, acked: report.acked })
@@ -98,6 +103,11 @@ async function harness(procs: Proc[], replies: (ReportAnswer | Error | Held)[] =
     },
   } as unknown as Api
   const spawn: Spawn = (argv, options) => {
+    // whether the fix could start is asked first; it could, unless a test says why not
+    if (argv.includes('--dry-run')) {
+      h.asked.push(argv)
+      return h.refuses ? { ...fakeProc([], 1), stderr: Promise.resolve(h.refuses) } : fakeProc([])
+    }
     h.spawned.push(argv)
     h.options.push(options)
     const ws = argv[argv.indexOf('--workspace') + 1]!
@@ -181,7 +191,23 @@ test('a job: the workspace, the check, then the fix, its lines reported and the 
 
   expect(h.spawned).toEqual([
     ['standards', 'check', 'acme', '--asset', 'www', '--item', 'seo/title', '--json', '--workspace', ws],
-    ['standards', 'fix', 'acme', 'www', 'seo/title', '--worker', 'careful', '--base', sha('a'), '--interactive', '--json', '--workspace', ws],
+    [
+      'standards',
+      'fix',
+      'acme',
+      'www',
+      'seo/title',
+      '--worker',
+      'careful',
+      '--base',
+      sha('a'),
+      '--spent',
+      '0.000000',
+      '--interactive',
+      '--json',
+      '--workspace',
+      ws,
+    ],
   ])
   const sent = h.reports.flat()
   expect(sent.map(l => l.kind)).toEqual(['runner', 'check', 'run', 'claude', 'run'])
@@ -435,6 +461,7 @@ test('the items are checked on the default branch, not on what is checked out, a
   const spawn = ctx.spawn
   ctx.spawn = (argv, options) => {
     const proc = spawn(argv, options)
+    if (argv.includes('--dry-run')) return proc
     seen.push(readFileSync(join(h.paths.at(-1)!, 'lint.config.js'), 'utf8').trim())
     return proc
   }
@@ -466,6 +493,7 @@ test('a signal while the items are checked stops the check with all it started, 
   const pidFile = join(home, 'linter.pid')
   // as the engine does: a linter of its own, which outlives a hangup of the terminal
   ctx.spawn = (argv, options) => {
+    if (argv.includes('--dry-run')) return fakeProc([])
     h.spawned.push(argv)
     setTimeout(() => signals.emit('SIGINT'), 300)
     return bunSpawn(
@@ -597,9 +625,9 @@ test('a fix that did not get to its end says where its work is, before the recor
 })
 
 /** The job's repo as a real origin, and the runner's real git and processes on it. */
-async function onRealOrigin(files: Record<string, string>, procs: Proc[] = []) {
+async function onRealOrigin(files: Record<string, string>, procs: Proc[] = [], links?: Record<string, string>) {
   const made = await harness(procs)
-  const origin = await localOrigin(made.home, 'acme/site', files)
+  const origin = await localOrigin(made.home, 'acme/site', files, links)
   made.github.repos[0] = { ...SITE, main: [origin.head] }
   return { ...made, ...origin, ctx: { ...made.ctx, git: bunGit } }
 }
@@ -632,6 +660,47 @@ test('the engine runs on the runner’s own copy: a check, then the fix in its w
   }
 }, 60_000)
 
+test('a check of a framework is fixed where the repo has it, though the runner’s own copy is never checked out, and nowhere else', async () => {
+  const next = JSON.stringify({ name: 'site', dependencies: { next: '^16.0.0' } })
+  for (const [files, appDir] of [
+    [{ 'package.json': next }, undefined],
+    [{ 'package.json': '{}', 'apps/www/package.json': next }, 'apps/www'],
+    [{ 'package.json': next, 'apps/www/package.json': '{}' }, 'apps/www'],
+  ] as [Record<string, string>, string | undefined][]) {
+    const { h, ctx, home, restore } = await onRealOrigin(files)
+    const claude = join(home, 'claude')
+    await writeFile(claude, '#!/bin/sh\nexit 0\n', { mode: 0o755 })
+    const unset = setEnv({ STANDARDS_CLAUDE_BIN: claude })
+    try {
+      await runJob(
+        {
+          ...job,
+          sources: [],
+          business: { id: 'acme', name: 'Acme', packs: ['nextjs'], assets: [{ id: 'site', kind: 'repo', repo: 'acme/site', ...(appDir ? { appDir } : {}) }] },
+          asset: 'site',
+          items: ['nextjs/global-error'],
+        },
+        { ...ctx, spawn: bunSpawn, standards: ownBun(Bun.resolveSync('just-standards/cli', import.meta.dir)), environment: process.env },
+      )
+      const has = files[join(appDir ?? '', 'package.json')] === next
+      const started = h.reports.flat().filter(line => line.kind === 'run')
+      const branches = await bunGit(['-C', join(home, 'data/repos/1'), 'branch', '--list', 'standards/*'], {})
+      if (has) {
+        expect((JSON.parse(started[0]!.line) as { run: { items: string[] } }).run.items).toEqual(['nextjs/global-error'])
+        expect(branches.stdout).toContain('standards/')
+      } else {
+        expect(started).toEqual([])
+        expect(JSON.stringify(h.finished)).toContain('nextjs/global-error does not apply to acme/site')
+        // what was opened to find out went again
+        expect(branches.stdout).toBe('')
+      }
+    } finally {
+      unset()
+      restore()
+    }
+  }
+}, 90_000)
+
 const gitLfs = Bun.which('git-lfs')
 const NO_LFS = 'git-lfs is not installed, so that no LFS server outside GitHub is reached is not tested'
 if (!gitLfs) console.warn(`NOT TESTED: ${NO_LFS}`)
@@ -650,4 +719,177 @@ test.skipIf(!gitLfs && !env().CI)('a repo whose .lfsconfig names a server outsid
     restore()
     server.stop()
   }
+})
+
+test('the workspace has the asset at the path it is given, and nothing of appDir, which the engine doesn’t know', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'runner-app-'))
+  dirs.push(home)
+  const assets = [{ ...job.business.assets[0]!, appDir: 'apps/www' }]
+  const ctx = { dataDir: join(home, 'data'), git: bunGit }
+  const ws = await writeWorkspace(
+    { ...job, worker: job.worker as JobWorker, sources: [], business: { ...job.business, assets } },
+    '/x/apps/www',
+    new Map(),
+    ctx,
+  )
+  const written = JSON.parse(await readFile(join(ws, 'businesses', 'acme.yml'), 'utf8')) as { assets: object[] }
+  expect(written.assets).toEqual([{ ...job.business.assets[0]!, path: '/x/apps/www' }])
+})
+
+test('an app’s folder that is a link out of the checkout is no folder of it', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'runner-app-'))
+  dirs.push(home)
+  const checkout = join(home, 'checkout')
+  await mkdir(join(checkout, 'apps/www'), { recursive: true })
+  await mkdir(join(home, 'elsewhere'))
+  await symlink(join(home, 'elsewhere'), join(checkout, 'apps/out'))
+  expect(await appFolder(checkout, 'apps/www')).toBe(join(checkout, 'apps/www'))
+  expect(await appFolder(checkout, 'apps/out')).toBeUndefined()
+})
+
+test('a fix whose app has no folder in the repo, or only a file of that name, fails before anything of it is checked', async () => {
+  for (const appDir of ['apps/gone', 'README.md']) {
+    const { h, ctx, restore } = await onRealOrigin({ 'README.md': 'root\n' }, [])
+    try {
+      const assets = [{ ...job.business.assets[0]!, appDir }]
+      await runJob({ ...job, sources: [], business: { ...job.business, assets } }, ctx)
+      expect(h.finished).toEqual([{ state: 'failed', error: `acme/site has no folder ${appDir}` }])
+      expect(h.spawned).toEqual([])
+    } finally {
+      restore()
+    }
+  }
+})
+
+test('a fix whose app’s folder is a link out of the repo ends before anything runs in it', async () => {
+  const { h, ctx, restore } = await onRealOrigin({ 'README.md': 'root\n' }, [], { 'apps/out': tmpdir() })
+  try {
+    const assets = [{ ...job.business.assets[0]!, appDir: 'apps/out' }]
+    await runJob({ ...job, sources: [], business: { ...job.business, assets } }, ctx)
+    expect(h.finished).toEqual([{ state: 'failed', error: 'the folder apps/out of acme/site leads out of it' }])
+    expect(h.spawned).toEqual([])
+  } finally {
+    restore()
+  }
+})
+
+test('a fix of an app in a monorepo: checked and fixed in its folder of the runner’s own copy', async () => {
+  const { h, ctx, home, restore } = await onRealOrigin({ 'apps/www/README.md': 'app\n' }, [
+    fakeProc([]),
+    fakeProc([JSON.stringify({ type: 'run', event: 'finished', run: { id: 'r', state: 'done' } })]),
+  ])
+  try {
+    const assets = [{ ...job.business.assets[0]!, appDir: 'apps/www' }]
+    await runJob({ ...job, sources: [], business: { ...job.business, assets } }, ctx)
+    expect(h.finished).toEqual([])
+    expect(h.spawned.map(argv => argv[1])).toEqual(['check', 'fix'])
+    expect(h.paths).toEqual([join(home, 'data/checks', job.id, '.worktrees/std-www/apps/www'), join(home, 'data/repos/1/apps/www')])
+    // the folders that only said where the app is are gone: nothing in the copy reads as work of its own
+    expect(await unpushed(join(home, 'data/repos/1'), { repo: 'acme/site' }, ctx.git)).toEqual([])
+  } finally {
+    restore()
+  }
+}, 30_000)
+
+test('the engine fixes an app of a monorepo from the runner’s own copy, and leaves no folder of its own in it', async () => {
+  const { h, ctx, home, restore } = await onRealOrigin({ 'apps/www/README.md': 'app\n' })
+  const claude = join(home, 'claude')
+  await writeFile(claude, '#!/bin/sh\nexit 0\n', { mode: 0o755 })
+  const unset = setEnv({ STANDARDS_CLAUDE_BIN: claude })
+  try {
+    const assets = [{ id: 'site', kind: 'repo' as const, repo: 'acme/site', appDir: 'apps/www' }]
+    await runJob(
+      {
+        ...job,
+        sources: [],
+        business: { id: 'acme', name: 'Acme', packs: ['security-source'], assets },
+        asset: 'site',
+        items: ['security-source/tracked-secrets'],
+      },
+      { ...ctx, spawn: bunSpawn, standards: ownBun(Bun.resolveSync('just-standards/cli', import.meta.dir)), environment: process.env },
+    )
+    const copy = join(home, 'data/repos/1')
+    const record = h.reports.flat().find(line => line.kind === 'run')
+    expect(record).toBeDefined()
+    const { run } = JSON.parse(record!.line) as { run: { worktree: string; app_dir?: string } }
+    expect(run.app_dir).toBe('apps/www')
+    // git names the root it is at, links resolved
+    expect(run.worktree).toStartWith(join(await realpath(copy), '.worktrees/std-'))
+    expect(await Bun.file(join(copy, 'apps/www/README.md')).exists()).toBe(false)
+    expect(await unpushed(copy, { repo: 'acme/site' }, ctx.git)).toEqual([])
+  } finally {
+    unset()
+    restore()
+  }
+}, 60_000)
+
+test('the checks before the fix share the judges’ part of the maximum in turn, and the fix is told what they cost', async () => {
+  const before = async (max_cost_usd: number, costs: object[]) => {
+    const items = costs.map((_, i) => `seo/${i}`)
+    const result = (cost: object) => fakeProc([JSON.stringify({ type: 'result', item: 'seo/x', asset: 'www', state: 'fail', ...cost })])
+    const procs = [...costs.map(result), fakeProc([JSON.stringify({ type: 'run', event: 'finished', run: { id: 'r', state: 'done' } })])]
+    const { h, ctx } = await harness(procs)
+    await runJob({ ...job, sources: [], items, worker: { ...(job.worker as object), max_cost_usd } }, ctx)
+    const fix = h.spawned.at(-1)!
+    return {
+      given: h.options.slice(0, items.length).map(options => Number(Number(options.env?.STANDARDS_AI_RUN_USD).toFixed(6))),
+      spent: fix[fix.indexOf('--spent') + 1],
+    }
+  }
+  // a tenth, and one more call on Haiku: a check may ask one for each language
+  expect(await before(10, [{}])).toEqual({ given: [1.02], spent: '0.000000' })
+  // Haiku, then Sonnet, at a maximum of $1.20: what Haiku left is enough for a Sonnet call of 0.1
+  expect(await before(1.2, [{ cost_usd: 0.002 }, { cost_usd: 0.05 }])).toEqual({ given: [0.14, 0.138], spent: '0.052000' })
+  // an item without AI takes nothing from the others; one that never said counts with what it may have been
+  expect(await before(10, [{}, {}, { cost_usd: 0.1, uncounted_usd: 0.2 }, {}])).toEqual({ given: [1.02, 1.02, 1.02, 0.72], spent: '0.300000' })
+  expect((await before(1, [{ cost_usd: 0.1 }, {}])).given).toEqual([0.12, 0])
+})
+
+test('a fix, and what is asked and checked before it, goes by what this machine lets a judge cost', async () => {
+  const { h, ctx } = await harness([fakeProc([]), fakeProc([])])
+  const given: unknown[] = []
+  const { spawn } = ctx
+  ctx.spawn = (argv, options) => (given.push(options.env?.STANDARDS_AI_CALL_USD), spawn(argv, options))
+  await runJob({ ...job, sources: [] }, { ...ctx, environment: { ...ctx.environment, STANDARDS_AI_CALL_USD: '0.05' } })
+  expect(h.spawned.map(argv => argv[1])).toEqual(['check', 'fix'])
+  // the fix has all of the runner's own variables
+  expect(given.slice(0, 2)).toEqual(['0.05', '0.05'])
+})
+
+test('a fix that would be refused is refused before its checks are paid for', async () => {
+  const { h, ctx } = await harness([])
+  h.refuses = 'seo/title: judged by AI, which takes a max_cost_usd of at least $0.2'
+  await runJob({ ...job, sources: [] }, ctx)
+  expect(h.asked).toEqual([['standards', 'fix', 'acme', 'www', 'seo/title', '--worker', 'careful', '--dry-run', '--json', '--workspace', expect.any(String)]])
+  expect(h.spawned).toEqual([])
+  expect(h.finished).toEqual([{ state: 'failed', error: h.refuses }])
+})
+
+test('what the checks before a fix cost is told as soon as it is spent, however the run then ends', async () => {
+  const paid = () => fakeProc([JSON.stringify({ type: 'result', item: 'seo/title', asset: 'www', state: 'fail', cost_usd: 0.6, uncounted_usd: 0.3 })])
+  const told = (h: Harness) =>
+    h.reports
+      .flat()
+      .filter(line => line.kind === 'run')
+      .map(line => JSON.parse(line.line) as object)
+  const spent = { type: 'run', event: 'changed', run: { state: 'running', check_cost_usd: expect.closeTo(0.9, 9) } }
+  // the engine then refuses the fix
+  const refused = await harness([paid(), fakeProc([], 1)])
+  await runJob({ ...job, sources: [] }, refused.ctx)
+  expect(told(refused.h)).toEqual([spent])
+  expect(refused.h.finished).toMatchObject([{ state: 'failed' }])
+  // a person stops it between the two
+  const signals = new EventEmitter()
+  const stopped = await harness([{ ...paid(), gone: async () => (signals.emit('SIGTERM'), true) }])
+  await runJob({ ...job, sources: [] }, { ...stopped.ctx, signals, exit: () => {} })
+  expect(told(stopped.h)).toEqual([spent])
+  expect(stopped.h.finished).toMatchObject([{ state: 'stopped' }])
+})
+
+test('a fix nobody confirmed a maximum for doesn’t start', async () => {
+  const { max_cost_usd: _, ...worker } = job.worker as { max_cost_usd: number }
+  const { h, ctx } = await harness([])
+  await runJob({ ...job, sources: [], worker }, ctx)
+  expect(h.spawned).toEqual([])
+  expect(h.finished).toMatchObject([{ state: 'failed', error: expect.stringContaining('max_cost_usd') }])
 })

@@ -4,6 +4,7 @@
 import { appendFile, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { env } from '../env/index.ts'
+import { REVIEW_SHARE } from '../workspace/index.ts'
 
 /** The AI judge was asked when the daily AI budget is spent, or when none is set. */
 export class AiBudgetSpent extends Error {}
@@ -47,6 +48,8 @@ const SHARES: [RegExp, number][] = [
 ]
 /** Fable's and Mythos's, and any name not known here: the dearest. */
 const DEAREST = 20
+/** The most one judge call on `model` holds of a command's budget (`commandBudget`). */
+export const callShare = (model: string | undefined, callUsd = CALL_USD) => callUsd * shareOf(model)
 const shareOf = (model: string | undefined) => SHARES.find(([name]) => name.test(model ?? ''))?.[1] ?? DEAREST
 
 /** Sums of shares such as 0.1 + 0.2 land a hair over the cap they fill. */
@@ -139,21 +142,29 @@ export function runBudget({ usd, callUsd = CALL_USD }: { usd: number; callUsd?: 
 /**
  * A budget of `usd` for one command that runs each item on its own model (`standards check`). A call holds all it may
  * need, `callUsd` times its model's share, or doesn't start: never on a rest too small for it, as Claude Code checks
- * its limit only after each response. So what is spent and held together never passes `usd`. What
+ * its limit only after each response. One that would fit once those under way have ended waits for them: most cost a
+ * part of what they hold, and a check may ask several at once. So what is spent and held together never passes `usd`. What
  * still can: a judge running then that ends over its own share, by the response it was on.
+ *
+ * With `beyond`, `usd` is a part of something larger: a call starts while any of the part is free, and what it needs past
+ * that comes out of `beyond()`, all that is left of the whole.
  */
-export function commandBudget({ usd, callUsd = CALL_USD }: { usd: number; callUsd?: number }): AiBudget {
+export function commandBudget({ usd, callUsd = CALL_USD, beyond }: { usd: number; callUsd?: number; beyond?: () => number }): AiBudget {
   let spent = 0
   let held = 0
+  /** Resolves when a call under way ends. */
+  let ending = Promise.withResolvers<void>()
   const spend = async (cost: number) => {
     if (cost > 0) spent += cost
   }
   const left = () => Math.max(0, usd - spent - held)
+  const fits = (share: number) => left() > ROUNDING && share <= (beyond ? beyond() - held : left()) + ROUNDING
   return {
     // nothing is awaited between reading what is left and holding it
     async reserve(model) {
-      const share = callUsd * shareOf(model)
-      if (left() <= ROUNDING || share > left() + ROUNDING)
+      const share = callShare(model, callUsd)
+      while (!fits(share) && held > ROUNDING) await ending.promise
+      if (!fits(share))
         throw new AiBudgetSpent(
           `AI checks paused: $${left().toFixed(4)} of this run's AI budget ($${usd.toFixed(2)}) is free, and a call${model ? ` on ${model}` : ''} may need $${share.toFixed(2)}`,
         )
@@ -166,14 +177,28 @@ export function commandBudget({ usd, callUsd = CALL_USD }: { usd: number; callUs
           settled = true
           held -= share
           await spend(cost)
+          ending.resolve()
+          ending = Promise.withResolvers<void>()
         },
       }
     },
+    // what calls under way hold may come back: only what is spent refuses
     async check() {
-      if (left() <= ROUNDING) throw new AiBudgetSpent(`AI checks paused: this run's AI budget ($${usd.toFixed(2)}) is spent`)
+      if (usd - spent <= ROUNDING) throw new AiBudgetSpent(`AI checks paused: this run's AI budget ($${usd.toFixed(2)}) is spent`)
     },
     spend,
   }
+}
+
+/** The most of a fix run's cap that the AI-judged checks of all rounds may take, out of the reviews' part: a run without a review shows less. */
+export const JUDGE_SHARE = 0.1
+/**
+ * STANDARDS_AI_RUN_USD for one item's check right before a fix run with a cap of `maxUsd`, of which `spentUsd` went to the
+ * items before it: the judges' part of the cap, as in the run itself. The last call may take a little more than is free of it: a check in code asks one for each language, say, on Haiku.
+ */
+export const lookUsd = (maxUsd: number, spentUsd: number) => {
+  const left = maxUsd * JUDGE_SHARE - spentUsd
+  return left > ROUNDING ? Math.min(left + callShare('haiku', env().STANDARDS_AI_CALL_USD), Math.max(0, maxUsd * REVIEW_SHARE - spentUsd)) : 0
 }
 
 /**

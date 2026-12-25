@@ -5,22 +5,36 @@ import engine from '../../../package.json' with { type: 'json' }
 
 export class PromptError extends Error {}
 
-const RULES = (branch: string) => `## How to work
+/** How a worker hands its change over. */
+export interface Delivery {
+  /** What its change is called. */
+  what: string
+  /** The prompt's lines on handing it over, and on how the run ends. */
+  how: string
+}
+
+const RULES = (branch: string, { what, how }: Delivery) => `## How to work
 
 - You are in a git worktree of this asset, on the branch \`${branch}\`. Change files only here.
-- Do every standard below in this pull request. Size is not a reason to leave one out: a change that touches many files, needs a framework detail looked up, or seems to deserve a pull request of its own still belongs here.
+- Do every standard below in this ${what}. Size is not a reason to leave one out: a change that touches many files, needs a framework detail looked up, or seems to deserve a pull request of its own still belongs here.
 - Before any edit, write your context note: call \`context\` (\`mcp__standards__context\`) with the failing evidence in your own words, the layer that owns the fix (this site's code, a shared toolkit, the UI library, CMS content, infrastructure, a person) and whether that is this repo, the files you will touch and their callers, the existing helpers you will reuse (search by name and by behaviour), and a plan in at most five lines. Edits, commits and pull requests are refused until it exists. If this repo doesn't own the fix, don't edit: call \`propose\` instead.
 - A pass must be a real solution: an independent reviewer reads your diff against each standard's rubric and its Forbidden shortcuts before the run counts. Never take one of those shortcuts, never satisfy the check only for the pages or user agent it reads, and keep the diff to the standard.
 - Make the smallest change that makes each check pass. Follow the repo's own conventions (AGENTS.md, CLAUDE.md, linters) over the recipe where they differ.
 - Make what a standard needs from what the repo has: its design system, brand assets, content and docs. Don't leave a file for a person to add when you can make it.
 - Run the repo's own checks (typecheck, lint, tests) before committing, when it has them.
 - Commit with Conventional Commits (\`feat:\`, \`fix:\`, \`docs:\`, \`chore:\`). No \`Co-Authored-By\` trailer and no tool or AI credit in commits or the pull request.
-- Push the branch and open a pull request with \`gh pr create\`. Its body says what changed and how to verify each standard, including any check to run after merging.
+${how}`
+
+/** How a change is handed over as a pull request: where every fix goes that nobody takes otherwise. */
+export const PULL_REQUEST: Delivery = {
+  what: 'pull request',
+  how: `- Push the branch and open a pull request with \`gh pr create\`. Its body says what changed and how to verify each standard, including any check to run after merging.
 - When a standard needs something only a person can give (a secret, a paid account, a legal fact that is neither on the site nor in the business context), do the rest, open the pull request as a draft (\`gh pr create --draft\`), and say what is missing in its body.
 - Then wait for the pull request's checks: \`gh pr checks <number> --watch\`, with a 10-minute timeout on the command. When it reports no checks, go on. When one fails, read why (\`gh run view <run-id> --log-failed\` for a GitHub Actions run), fix it, push, and wait again. After two rounds of fixes, or when a failing check has no log you can read (a deploy preview), stop and say in the summary what still fails.
 - Never push to the default branch, never force-push, never merge.
 - End your last message with the pull request URL alone on its last line.
-- When you are done, call the \`finish\` tool (\`mcp__standards__finish\`) with the pull request URL, a short summary of what you changed, and \`missing\`: what a person must provide or fix before the pull request can merge (nothing else: checks to run after merging belong in the PR body). Then stop. Without a pull request, call it anyway, leave out the URL and say why in the summary.`
+- When you are done, call the \`finish\` tool (\`mcp__standards__finish\`) with the pull request URL, a short summary of what you changed, and \`missing\`: what a person must provide or fix before the pull request can merge (nothing else: checks to run after merging belong in the PR body). Then stop. Without a pull request, call it anyway, leave out the URL and say why in the summary.`,
+}
 
 const readText = async (path: string) => {
   const file = Bun.file(path)
@@ -92,6 +106,10 @@ interface Background {
   /** `propose`: investigate and file a proposal; change nothing. */
   mode?: 'fix' | 'propose'
   setup?: Setup
+  /** How the worker hands its change over; a pull request, unless the run's target says otherwise. */
+  delivery?: Delivery
+  /** The asset's folder in the worktree, when it isn't all of it. */
+  app_dir?: string
   /** Programs the items need, checked to be installed. */
   tools?: string[]
   /** `portable` unless the worker runs on this machine. */
@@ -101,7 +119,7 @@ interface Background {
 }
 
 /** What every brief starts with: the asset, the sites it shares a repo with, the business context and the notes of its packs. */
-async function intro(ws: Workspace, business: Business, cells: Cell[], { setup, tools = [] }: Background = {}) {
+async function intro(ws: Workspace, business: Business, cells: Cell[], { setup, tools = [], app_dir }: Background = {}) {
   const asset = cells[0]!.asset
   const siblings = business.assets.filter(other => other.id !== asset.id && other.repo && other.repo.toLowerCase() === asset.repo?.toLowerCase())
   const facts = [
@@ -109,13 +127,15 @@ async function intro(ws: Workspace, business: Business, cells: Cell[], { setup, 
     `- Asset: ${asset.id} (${asset.kind}${asset.stack ? `, stack ${asset.stack}` : ''})`,
     asset.url && `- Live URL: ${asset.url}`,
     asset.repo && `- GitHub: ${asset.repo}`,
+    app_dir &&
+      `- Its folder: \`${app_dir}\`. The checks read the code there; you are at the root of the whole repo, whose shared packages and rules hold for it too.`,
     siblings.length > 0 &&
       `- The same repo also serves: ${siblings.map(other => `${other.id}${other.url ? ` (${other.url})` : ''}`).join(', ')}. A change to shared code changes them too: keep them working.`,
-    setup?.ok && `- Dependencies: installed with \`${setup.command}\``,
+    setup?.ok && `- Dependencies: installed with \`${setup.command}\`${setup.dir ? ` in \`${setup.dir}\`` : ''}`,
     setup?.note && `- ${setup.note}`,
     setup &&
       !setup.ok &&
-      `- Dependencies: \`${setup.command}\` failed, so install them yourself before running the repo's checks:\n\n\`\`\`text\n${setup.error}\n\`\`\``,
+      `- Dependencies: \`${setup.command}\`${setup.dir ? ` in \`${setup.dir}\`` : ''} failed, so install them yourself before running the repo's checks:\n\n\`\`\`text\n${setup.error}\n\`\`\``,
     tools.length > 0 && `- Installed for these standards: ${tools.map(tool => `\`${tool}\``).join(', ')}`,
   ].filter(Boolean)
   const context = await readText(contextFile(ws, business.id))
@@ -158,7 +178,7 @@ export async function fixPrompt(ws: Workspace, business: Business, assetId: stri
     ...(await intro(ws, business, cells, background)),
     `The standards below fail on this asset. Make them pass.`,
     ...sections,
-    RULES(branch),
+    RULES(branch, background.delivery ?? PULL_REQUEST),
   ].join('\n\n')
 }
 

@@ -1,8 +1,10 @@
 import { existsSync } from 'node:fs'
-import { readdir } from 'node:fs/promises'
+import { open, readdir, rename, rm } from 'node:fs/promises'
 import { join } from 'node:path'
+import type { AiBudget } from '../checks/index.ts'
 import { ghBin, run, RunError } from '../shell/index.ts'
 import type { Preview, RunRecord, Workspace } from '../workspace/index.ts'
+import { shown } from './limits/shown.ts'
 import { checkPreview } from './preview.ts'
 
 type WithPr = RunRecord & { pr: NonNullable<RunRecord['pr']> }
@@ -15,8 +17,37 @@ export function runDir(ws: Pick<Workspace, 'dir'>, id: string) {
   return join(runsDir(ws), id)
 }
 
+/** Writes a file so that a crash leaves the old one or the new one, never half of it. */
+export async function writeWhole(path: string, text: string) {
+  // two writes at once, of two processes or of one, each have a file of their own
+  const whole = `${path}.${crypto.randomUUID()}.tmp`
+  try {
+    const file = await open(whole, 'w', 0o600)
+    try {
+      await file.writeFile(text)
+      await file.sync()
+    } finally {
+      await file.close()
+    }
+    await rename(whole, path)
+  } catch (error) {
+    await rm(whole, { force: true })
+    throw error
+  }
+}
+
 export async function writeRecord(ws: Workspace, record: RunRecord) {
-  await Bun.write(join(runsDir(ws), record.id, 'run.json'), `${JSON.stringify(record, null, 2)}\n`)
+  await writeWhole(join(runsDir(ws), record.id, 'run.json'), `${JSON.stringify(record, null, 2)}\n`)
+}
+
+/** Writes `record` as it is by then, one time after another: of many asked for at once, the last on disk is the newest. */
+export function recordWriter(ws: Workspace, record: RunRecord): () => Promise<void> {
+  let writing = Promise.resolve()
+  return () => {
+    const next = writing.then(() => writeRecord(ws, record))
+    writing = next.catch(() => {})
+    return next
+  }
 }
 
 /** Newest first. */
@@ -64,10 +95,12 @@ async function defaultBranch(checkout: string) {
  * `commit`, from that one: the caller has seen whose it is, and origin may have moved on or lead elsewhere since. `signal`
  * stops it, what it downloads included.
  */
-export async function createWorktree(checkout: string, itemId: string, commit?: string, signal?: AbortSignal) {
+export async function createWorktree(checkout: string, itemId: string, commit?: string, signal?: AbortSignal, fetch = true) {
   if (!existsSync(checkout)) throw new RunError(`${checkout} does not exist`)
-  const fetched = await run(['git', 'fetch', 'origin'], checkout, signal)
-  if (!fetched.ok) throw new RunError(`git fetch origin in ${checkout}: ${fetched.stderr}`)
+  if (fetch) {
+    const fetched = await run(['git', 'fetch', 'origin'], checkout, signal)
+    if (!fetched.ok) throw new RunError(`git fetch origin in ${checkout}: ${fetched.stderr}`)
+  }
   const base = commit ?? (await defaultBranch(checkout))
   for (let n = 1; ; n++) {
     const name = n === 1 ? itemId : `${itemId}-${n}`
@@ -93,11 +126,11 @@ async function cleanUp(record: RunRecord) {
 }
 
 /** The preview check, or a note saying why there is none: it must not stop a sync. */
-export async function previewOf(ws: Workspace, record: RunRecord, sha: string): Promise<Preview> {
+export async function previewOf(ws: Workspace, record: RunRecord, sha: string, judges?: AiBudget): Promise<Preview> {
   try {
-    return await checkPreview(ws, record, sha)
+    return await checkPreview(ws, record, sha, judges)
   } catch (error) {
-    return { sha, checked_at: new Date().toISOString(), results: [], note: (error as Error).message }
+    return { sha, checked_at: new Date().toISOString(), results: [], note: await shown(ws, (error as Error).message) }
   }
 }
 

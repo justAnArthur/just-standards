@@ -94,6 +94,12 @@ export type Worker = z.infer<typeof Worker>
 /** A run's id: it names folders here, so it is one name and nothing that leads out of its folder. */
 const RunId = z.string().regex(/^[\w-]{1,80}$/)
 
+/** An app's folder inside its repo: never absolute, never up out of it. */
+const AppDir = z
+  .string()
+  .regex(/^[\w@.-]+(\/[\w@.-]+)*$/)
+  .refine(dir => !dir.split('/').includes('..'), 'appDir stays inside the repo')
+
 /** A fix run this machine claimed: the engine workspace to write, and what `standards fix` takes. */
 export const Job = z.object({
   id: RunId,
@@ -109,6 +115,7 @@ export const Job = z.object({
           id: z.string().regex(/^[a-z0-9][a-z0-9-]*$/),
           kind: z.enum(['website', 'repo']),
           repo: z.string().regex(/^[\w.-]+\/[\w.-]+$/),
+          appDir: AppDir.optional(),
           url: z.url({ protocol: /^https?$/ }).optional(),
           stack: z.string().max(200).optional(),
         }),
@@ -148,12 +155,7 @@ export const CheckJob = z.object({
         kind: z.enum(['website', 'repo']),
         url: z.string().optional(),
         repo: repoName.optional(),
-        /** A folder inside the repo: never absolute, never up out of it. */
-        appDir: z
-          .string()
-          .regex(/^[\w@.-]+(\/[\w@.-]+)*$/)
-          .refine(dir => !dir.split('/').includes('..'), 'appDir stays inside the repo')
-          .optional(),
+        appDir: AppDir.optional(),
         checkBypass: z.string().optional(),
       }),
     ),

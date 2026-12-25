@@ -2,14 +2,15 @@
 // --interactive`, whose lines go to the web app in batches; the app's answers to Claude Code's permission questions
 // come back and go to the run's stdin. Only the public CLI is used.
 import { allow, deny } from '@justanarthur/kit-claude-code/protocol'
-import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { lookUsd } from 'just-standards/budget'
 import { withoutTokens } from 'just-standards/env'
 import { type Api, ApiError, type Checkout, Disconnected, type Job, type LineKind, RunEnded } from '../api/index.ts'
 import { checkEnv, expandHome } from '../env/index.ts'
-import { checksOut, committer, freshClone, ghSignInEnv, type Git, guardedGit, quietArgs } from '../git/index.ts'
+import { appFolder, checksOut, committer, freshClone, ghSignInEnv, type Git, guardedGit, quietArgs } from '../git/index.ts'
 import { runFolder, skippedLink } from '../machine/index.ts'
 import type { Admitted, Gate } from '../trust/index.ts'
 import { refuseJob } from './refuse.ts'
@@ -96,7 +97,8 @@ export async function writeWorkspace(
 ): Promise<string> {
   const dir = workspaceOf(ctx.dataDir, job.business.id)
   await mkdir(join(dir, 'businesses'), { recursive: true })
-  const business = { ...job.business, assets: job.business.assets.map(asset => ({ ...asset, path })) }
+  const [{ appDir: _, ...asset }] = job.business.assets as [Job['business']['assets'][number]]
+  const business = { ...job.business, assets: [{ ...asset, path }] }
   // JSON is YAML: the engine reads these as its own files.
   await writeFile(join(dir, 'businesses', `${job.business.id}.yml`), `${JSON.stringify(business, null, 2)}\n`)
   await writeFile(join(dir, 'workers.yml'), `${JSON.stringify([job.worker], null, 2)}\n`)
@@ -181,6 +183,16 @@ function checkNote(text: string): string | undefined {
     if (value.type !== 'result') return undefined
     const evidence = (value.evidence ?? '').replace(/\s+/g, ' ').slice(0, 300)
     return `${value.item} on ${value.asset}: ${value.state}${evidence ? `, ${evidence}` : ''}`
+  } catch {
+    return undefined
+  }
+}
+
+/** What a result line of `standards check --json` says its AI judges cost, or may have; undefined for any other line. */
+function costIn(text: string): number | undefined {
+  try {
+    const value = JSON.parse(text) as { type?: string; cost_usd?: number; uncounted_usd?: number }
+    return value.type === 'result' ? (value.cost_usd ?? 0) + (value.uncounted_usd ?? 0) : undefined
   } catch {
     return undefined
   }
@@ -388,7 +400,18 @@ export async function runJob(job: Job, ctx: JobContext): Promise<void> {
     push('runner', note)
     const into = join(folder, '.worktrees', `std-${job.asset}`)
     await mkdir(join(into, '..'), { recursive: true })
+    /** Where the app would be in the runner's own copy, which is never checked out. */
+    let place = repoDir
     remove = async () => {
+      // left there, the empty folders would read as work of its own (unpushed)
+      for (let at = place; at !== repoDir; at = dirname(at))
+        if (
+          !(await rmdir(at).then(
+            () => true,
+            () => false,
+          ))
+        )
+          break
       await ctx.git(quietArgs(repoDir, 'worktree', 'remove', '--force', into))
       await rm(folder, { recursive: true, force: true })
       await ctx.git(quietArgs(repoDir, 'worktree', 'prune'))
@@ -397,27 +420,51 @@ export async function runJob(job: Job, ctx: JobContext): Promise<void> {
     const added = git(quietArgs(repoDir, 'worktree', 'add', '--detach', '--quiet', into, from), ghSignInEnv(own[0]))
     await must(added, `make a worktree of ${known.repo}`)
     const worker = { ...job, worker: here.worker }
-    const ws = await writeWorkspace(worker, into, asked.admitted.packs, { ...ctx, git })
+    const appDir = job.business.assets[0]!.appDir
+    const app = appDir ? await appFolder(into, appDir) : into
+    if (!app) throw new Error(`the folder ${appDir} of ${job.repo} leads out of it`)
+    if (appDir && !(await stat(app).catch(() => undefined))?.isDirectory()) throw new Error(`${job.repo} has no folder ${appDir}`)
+    const ws = await writeWorkspace(worker, app, asked.admitted.packs, { ...ctx, git })
     for (const { known: pack, commit } of asked.admitted.packs.values()) {
       const why = await ctx.gate.packStands(pack, commit, own)
       if (why) throw new Error(`the packs of ${pack.repo} weren’t run: ${why}`)
     }
     const base = ['--json', '--workspace', ws]
+    const forChecks = (more: Record<string, string>) => ({
+      cwd: ws,
+      // as a check run's: none of the runner's other variables
+      env: checkEnv(ctx.environment ?? process.env, more),
+      onlyEnv: true,
+      group: true,
+    })
+    // a fix that would be refused is refused before its checks are paid for
+    const asking = ctx.spawn(
+      [...ctx.standards, 'fix', job.business.id, job.asset, ...job.items, '--worker', here.worker.id, '--dry-run', ...base],
+      forChecks({}),
+    )
+    proc = asking
+    for await (const _ of asking.lines);
+    if ((await asking.exited) !== 0 && !ended) throw new Error((await asking.stderr).trim().slice(-2000) || 'standards fix refused, and gave no reason')
     say(`checking ${job.items.join(', ')} on ${job.asset}`)
+    /** What the checks before the fix cost: it is part of what the person confirmed. */
+    let spentUsd = 0
     for (const item of job.items) {
       if (ended) break
-      proc = ctx.spawn([...ctx.standards, 'check', job.business.id, '--asset', job.asset, '--item', item, ...base], {
-        cwd: ws,
-        // as a check run's: none of the runner's other variables
-        env: checkEnv(ctx.environment ?? process.env, {}),
-        onlyEnv: true,
-        group: true,
-      })
+      const mayUsd = lookUsd(here.worker.max_cost_usd, spentUsd)
+      let cost: number | undefined
+      proc = ctx.spawn(
+        [...ctx.standards, 'check', job.business.id, '--asset', job.asset, '--item', item, ...base],
+        forChecks({ STANDARDS_AI_RUN_USD: String(mayUsd) }),
+      )
       for await (const text of proc.lines) {
         const note = checkNote(text)
         if (note) push('check', note)
+        cost = costIn(text) ?? cost
       }
-      await proc.exited
+      // one that broke off without a result may have used all it had
+      spentUsd += cost ?? ((await proc.exited) === 0 ? 0 : mayUsd)
+      // told at once: whatever comes of the fix, this was spent
+      if (spentUsd) push('run', JSON.stringify({ type: 'run', event: 'changed', run: { state: 'running', check_cost_usd: spentUsd } }))
       // whatever it started and left running goes with it, before its folder does
       proc.kill()
       if (!(await proc.gone(GONE_MS))) say('its checks were still exiting: cleaning up anyway')
@@ -425,7 +472,10 @@ export async function runJob(job: Job, ctx: JobContext): Promise<void> {
     if (!ended) {
       await stands()
       // the fix makes its own worktree in that copy, from the same commit
-      await writeWorkspace(worker, repoDir, asked.admitted.packs, { ...ctx, git })
+      // that copy is never checked out: its folder only says where in the repo the app is
+      place = join(repoDir, appDir ?? '')
+      await mkdir(place, { recursive: true })
+      await writeWorkspace(worker, place, asked.admitted.packs, { ...ctx, git })
     }
     // asked right before it starts: a stop finds only what runs
     if (ended) {
@@ -435,7 +485,21 @@ export async function runJob(job: Job, ctx: JobContext): Promise<void> {
     }
     say(`fixing with ${here.worker.id}`)
     proc = ctx.spawn(
-      [...ctx.standards, 'fix', job.business.id, job.asset, ...job.items, '--worker', here.worker.id, '--base', from, '--interactive', ...base],
+      [
+        ...ctx.standards,
+        'fix',
+        job.business.id,
+        job.asset,
+        ...job.items,
+        '--worker',
+        here.worker.id,
+        '--base',
+        from,
+        '--spent',
+        spentUsd.toFixed(6),
+        '--interactive',
+        ...base,
+      ],
       {
         cwd: ws,
         // the engine's fetch and Claude Code's push sign in with your gh

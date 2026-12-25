@@ -1,10 +1,11 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { existsSync, realpathSync } from 'node:fs'
-import { chmod, mkdtemp, readdir, rm } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { lines } from '../shell/index.ts'
-import type { RunRecord } from '../workspace/index.ts'
+import type { RunRecord, Workspace } from '../workspace/index.ts'
+import { recordWriter, runsDir } from './runs.ts'
 
 const CLI = join(import.meta.dir, '../../cli/standards.ts')
 const FAKE_CLAUDE = join(import.meta.dir, 'fixtures/fake-claude.ts')
@@ -183,7 +184,8 @@ describe('standards fix', () => {
     ])
     // edits, commits and PRs wait for the context note
     expect(init.argv.at(-6)).toBe('--settings')
-    expect(init.argv.slice(-4, -2)).toEqual(['--max-budget-usd', '10'])
+    // 40% of the cap of 10 is kept for the reviews
+    expect(init.argv.slice(-4, -2)).toEqual(['--max-budget-usd', '6'])
     const hook = JSON.parse(init.argv.at(-5)).hooks.PreToolUse[0]
     expect(hook.matcher).toBe('Edit|Write|MultiEdit|NotebookEdit|Bash')
     // both start away from the worktree, whose files would have a say in what Bun runs
@@ -472,6 +474,8 @@ describe('reviewed runs', () => {
     const run = finished(seen)
     expect(run.outcome).toBe('unreviewed')
     expect(run.reviews?.[0]).toMatchObject({ verdict: 'error', error: expect.stringContaining('this one is 2.1.298') })
+    // it never started, so it can have cost nothing
+    expect(run.uncounted_usd).toBeUndefined()
     expect(seen.some(l => l.type === 'reviewer')).toBe(false)
   })
 
@@ -499,6 +503,8 @@ describe('reviewed runs', () => {
     const [init, text] = claudeLines(seen)
     expect(init.argv).toEqual(expect.arrayContaining(['--disallowedTools', 'Edit', 'Write', 'MultiEdit', 'NotebookEdit']))
     expect(text.message.content[0].text).toContain('Propose how Acme / widgets should meet these standards')
+    // nobody reviews a proposal: its worker may spend the whole cap
+    expect(init.argv[init.argv.indexOf('--max-budget-usd') + 1]).toBe('10')
   })
 
   test('status reads the runs: a proposal shows as one', async () => {
@@ -506,4 +512,20 @@ describe('reviewed runs', () => {
     const license = seen.find(l => (l as { item?: string }).item === 'repo/license') as { state?: string; run?: string } | undefined
     expect(license).toMatchObject({ state: 'proposal' })
   })
+})
+
+test('of a record written many times at once, the last on disk is the newest', async () => {
+  const at = realpathSync(await mkdtemp(join(tmpdir(), 'standards-writer-')))
+  try {
+    const record = { id: 'r', uncounted_usd: 0 } as RunRecord
+    const ws = { dir: at } as Workspace
+    await mkdir(join(runsDir(ws), 'r'), { recursive: true })
+    const write = recordWriter(ws, record)
+    for (let round = 0; round < 40; round++) {
+      await Promise.all(Array.from({ length: 6 }, () => (record.uncounted_usd!++, write())))
+      expect(await Bun.file(join(runsDir(ws), 'r', 'run.json')).json()).toMatchObject({ uncounted_usd: record.uncounted_usd })
+    }
+  } finally {
+    await rm(at, { recursive: true, force: true })
+  }
 })

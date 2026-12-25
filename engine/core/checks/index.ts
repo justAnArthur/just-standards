@@ -6,6 +6,7 @@ export {
   countOf,
   manualRequiresOf,
   readResults,
+  resultFor,
   resultOf,
   selectCells,
   SelectionError,
@@ -14,14 +15,26 @@ export {
 } from './cells.ts'
 export type { Cell, CellState, CellStatus, Count, Selection, Tally } from './cells.ts'
 export type { AiSettings, Context } from './context.ts'
-export { AiBudgetSpent, AiNotDeclared, budgetFromEnv, commandBudget, commandBudgetFromEnv, dailyBudget, noBudget, runBudget } from './budget.ts'
+export {
+  AiBudgetSpent,
+  AiNotDeclared,
+  budgetFromEnv,
+  callShare,
+  commandBudget,
+  commandBudgetFromEnv,
+  dailyBudget,
+  JUDGE_SHARE,
+  lookUsd,
+  noBudget,
+  runBudget,
+} from './budget.ts'
 export type { AiBudget, AiHold } from './budget.ts'
 export { MAX_SECONDS, needsOwner, scan, scanItems, SCAN_MODEL, selectItems, urlItems, within } from './scan.ts'
 export { BypassError, withBypass } from './bypass.ts'
 export { aside, inRun, runMemory, scanRun, STOP_GRACE_MS } from './scan-run.ts'
 export { scannable } from '../guard/index.ts'
 export type { ScanOptions, ScanSelection, ScanSummary } from './scan.ts'
-export { installDeps, managerOf } from './deps.ts'
+export { installDeps, installFolder, managerOf } from './deps.ts'
 export type { Setup } from './deps.ts'
 export { type DirectVersion, directVersions, LINKED } from '../install/index.ts'
 export { PrivateAddressError } from './web/index.ts'

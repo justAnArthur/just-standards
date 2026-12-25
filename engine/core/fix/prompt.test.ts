@@ -41,3 +41,20 @@ test('packs from a source or the workspace are named without a path', () => {
   expect(packLocation({ ...pack, source: 'workspace' }, 'portable')).toBe('`packs/seo` in the standards workspace')
   expect(packLocation({ ...pack, source: 'acme' }, 'portable')).toBe('`packs/seo` in the `acme` pack source')
 })
+
+test('an app of a monorepo is named by its folder; an asset that is the whole repo is not', async () => {
+  const folder = (prompt: string) => prompt.split('\n').find(line => line.startsWith('- Its folder:'))
+  expect(folder(await fixPrompt(ws, business(), 'site', ['seo/robots'], 'fix/robots', { app_dir: 'apps/www' }))).toStartWith(
+    '- Its folder: `apps/www`. The checks read the code there; you are at the root of the whole repo',
+  )
+  expect(folder(await fixPrompt(ws, business(), 'site', ['seo/robots'], 'fix/robots'))).toBeUndefined()
+})
+
+test('dependencies installed below the root name their folder, installed or failed; at the root they name none', async () => {
+  const line = async (setup: { command: string; ok: boolean; dir?: string; error?: string }) =>
+    (await fixPrompt(ws, business(), 'site', ['seo/robots'], 'fix/robots', { setup })).split('\n').find(line => line.startsWith('- Dependencies:'))
+  const command = 'bun install --frozen-lockfile'
+  expect(await line({ command, ok: true, dir: 'apps/api' })).toBe(`- Dependencies: installed with \`${command}\` in \`apps/api\``)
+  expect(await line({ command, ok: true })).toBe(`- Dependencies: installed with \`${command}\``)
+  expect(await line({ command, ok: false, dir: 'apps/api', error: 'no' })).toStartWith(`- Dependencies: \`${command}\` in \`apps/api\` failed`)
+})
