@@ -418,6 +418,7 @@ test('the review of commits in an app’s folder has the whole repo’s changes;
   git(mono, 'commit', '-q', '-m', 'first')
   const from = git(mono, 'rev-parse', 'HEAD')
   await Bun.write(join(mono, 'packages/x/b.txt'), 'shared\n')
+  await Bun.write(join(mono, 'packages/x/f.woff'), '\0code()')
   git(mono, 'add', '-A')
   git(mono, 'commit', '-q', '-m', 'second')
   const head = git(mono, 'rev-parse', 'HEAD')
@@ -433,6 +434,8 @@ test('the review of commits in an app’s folder has the whole repo’s changes;
   const of = ['mono', 'www', 'kit/ignores', '--base', from, '--head', head, '--worker', 'w', '--max-usd', '0.3']
   const good = review({}, ...of)
   expect(good.stdout.toString()).toContain('+shared')
+  // the reviewer hears what it isn't shown
+  expect(good.stdout.toString()).toContain('- Changed, named and not shown, as pictures, fonts and the like: `packages/x/f.woff`')
   expect(good.exitCode).toBe(0)
   expect(review({ FAKE_REVIEW_DIES: '1' }, ...of).exitCode).toBe(2)
   await Bun.write(join(dir, 'broken.json'), '{')

@@ -244,26 +244,11 @@ const PLAIN_DIFF = [
  * What a binary file is by its name when there is nothing in it to review: pictures, fonts, sound, film, documents and archives. One NUL
  * byte, or a line in a `.gitattributes`, makes git call any file binary.
  */
-export const INERT =
-  /\.(png|jpe?g|gif|webp|avif|heic|ico|icns|bmp|tiff?|psd|woff2?|ttf|otf|eot|mp[34]|m4[av]|mov|webm|og[gv]|wav|flac|pdf|docx?|xlsx?|pptx?|zip|gz|tgz|br|7z)$/i
-
-/**
- * A diff made with `--text`, with the inert files that aren't text taken out again, in git's own words. Not left to git, which goes by the
- * `.gitattributes` of the change itself.
- */
-function withoutInert(diff: string): string {
-  if (!diff.includes('\0')) return diff
-  return diff
-    .split(/^(?=diff --git )/m)
-    .map(section => {
-      if (!section.includes('\0')) return section
-      const [from, to] = [section.match(/^--- (.*)$/m)?.[1], section.match(/^\+\+\+ (.*)$/m)?.[1]]
-      const path = (to === '/dev/null' ? from : to)?.replace(/[\t"]+$/, '') ?? ''
-      if (!from || !to || !INERT.test(path)) return section.replaceAll('\0', '\uFFFD')
-      return `${section.slice(0, section.search(/^--- /m))}Binary files ${from} and ${to} differ\n`
-    })
-    .join('')
-}
+const INERT_NAMES =
+  'png jpg jpeg gif webp avif heic ico icns bmp tif tiff psd woff woff2 ttf otf eot mp3 mp4 m4a m4v mov webm ogg ogv wav flac pdf doc docx xls xlsx ppt pptx zip gz tgz br 7z'.split(
+    ' ',
+  )
+export const INERT = new RegExp(`\\.(${INERT_NAMES.join('|')})$`, 'i')
 
 /**
  * `git diff <range>` of a folder without its lockfiles, so a size cut never hides the code behind them. What git calls binary is only named:
@@ -272,10 +257,64 @@ function withoutInert(diff: string): string {
 export const reviewableDiff = (range: string, cwd: string, signal?: AbortSignal) =>
   untrustedGit(['diff', ...PLAIN_DIFF, '--end-of-options', range, '--', ...withoutLockfiles], { cwd, signal })
 
-/** The same for a reviewer who sees nothing else: whatever the change calls binary is shown, unless it is inert by its name. */
-export async function openDiff(range: string, cwd: string, signal?: AbortSignal) {
-  const diff = await untrustedGit(['diff', ...PLAIN_DIFF, '--text', '--end-of-options', range, '--', ...withoutLockfiles], { cwd, signal })
-  return { ...diff, stdout: withoutInert(diff.stdout) }
+/** How much of a file that holds a NUL byte is shown: compiled code would push everything else out of sight. */
+const MAX_ODD = 20_000
+
+/** A path in a line of ours: a name can hold a line end too. */
+const nameOf = (path: string) =>
+  /\p{C}|[\u2028\u2029]/u.test(path) ? JSON.stringify(path).replace(/[\u2028\u2029]/g, sign => `\\u${sign.charCodeAt(0).toString(16)}`) : path
+
+/**
+ * The same for a reviewer who sees nothing else: every file is shown, whatever the change's own `.gitattributes`, or a NUL byte in it, makes
+ * git call it. Only one that is inert by its name, and holds bytes that no text has, is no more than named, in `unseen`. Which file is which
+ * is git's to say: in the text of a diff a file can pose as another.
+ */
+export async function openDiff(range: string, cwd: string, signal?: AbortSignal): Promise<{ ok: boolean; stdout: string; stderr: string; unseen: string[] }> {
+  const diff = (...args: string[]) => untrustedGit(['diff', ...PLAIN_DIFF, '--text', ...args], { cwd, signal })
+  const inert = (magic: string) => INERT_NAMES.map(name => `:(${magic}icase,glob)**/*.${name}`)
+  const others = [...withoutLockfiles, ...inert('exclude,')]
+  const said = async (...args: string[]) => {
+    const done = await diff(...args)
+    if (!done.ok) throw new RunError(done.stderr)
+    return done.stdout
+  }
+  /** Each file of `paths` by itself, and whether it holds a NUL byte. */
+  const alone = async (paths: string[]) => {
+    const names = (await said('--name-only', '--no-renames', '-z', '--end-of-options', range, '--', ...paths)).split('\0').filter(Boolean)
+    const files: { path: string; text: string; odd: boolean }[] = []
+    for (const path of names) {
+      const text = await said('--no-renames', '--end-of-options', range, '--', `:(top,literal)${path}`)
+      files.push({ path, text, odd: text.includes('\0') })
+    }
+    return files
+  }
+  try {
+    let stdout = await said('--end-of-options', range, '--', ...others)
+    if (stdout.includes('\0')) {
+      const files = await alone(others)
+      // last, and cut, so that what can be read comes first
+      const odd = files
+        .filter(file => file.odd)
+        .map(({ path, text }) => {
+          const shown = text.slice(0, MAX_ODD).replaceAll('\0', '\uFFFD')
+          return text.length > MAX_ODD
+            ? `${shown}\n… (${text.length - MAX_ODD} more characters of ${nameOf(path)}, which holds bytes that no text has)\n`
+            : shown
+        })
+      stdout = [...files.filter(file => !file.odd).map(file => file.text), ...odd].join('')
+    }
+    const pictures = await alone(inert(''))
+    const unseen = pictures.filter(file => file.odd).map(file => nameOf(file.path))
+    return {
+      ok: true,
+      stderr: '',
+      stdout: stdout + pictures.map(file => (file.odd ? `Binary file ${nameOf(file.path)} differs\n` : file.text)).join(''),
+      unseen,
+    }
+  } catch (error) {
+    if (!(error instanceof RunError)) throw error
+    return { ok: false, stdout: '', stderr: error.message, unseen: [] }
+  }
 }
 
 /** What `git diff <range>` changes, by path as git stores it: every file `reviewableDiff` covers, and the lockfiles it leaves out. */
