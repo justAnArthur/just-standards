@@ -436,6 +436,8 @@ export async function heard(measure: () => Promise<Outcome>): Promise<Outcome> {
 
 interface Kept<V> {
   value: Promise<V>
+  /** the value, once it is there */
+  had?: { value: V }
   note: Note
 }
 
@@ -443,11 +445,16 @@ interface Kept<V> {
  * What a run remembers of a site, by key, until it ends; outside a run nothing, so a second look at an address reads it
  * again. With `scanOnly`, only a scan remembers. Two runs in one process never read each other's pages, nor a read the
  * other's limit cut short. Every check that reads what is remembered learns what its maker was kept from asking. `keeps`
- * says which values are worth keeping.
+ * says which values are worth keeping. `had` gives what the run has read by now and starts nothing: undefined for a key nobody asked for, or
+ * whose reading failed or hasn't ended.
  */
 export function runMemory<V>({ scanOnly = false, keeps = () => true }: { scanOnly?: boolean; keeps?: (value: V) => boolean } = {}) {
   const ofRuns = new WeakMap<object, Map<string, Kept<V>>>()
-  return async (key: string, make: () => Promise<V>): Promise<V> => {
+  const had = (key: string): V | undefined => {
+    const check = checking.getStore()
+    return check && ofRuns.get(check.run)?.get(key)?.had?.value
+  }
+  const read = async (key: string, make: () => Promise<V>): Promise<V> => {
     const check = checking.getStore()
     if (!check || (scanOnly && !check.scan)) return make()
     const memory = ofRuns.get(check.run) ?? new Map<string, Kept<V>>()
@@ -459,9 +466,11 @@ export function runMemory<V>({ scanOnly = false, keeps = () => true }: { scanOnl
       memory.set(key, kept)
     }
     const value = await kept.value
+    kept.had = { value }
     if (kept.note.withheld) noteWithheld(kept.note.withheld)
     if (kept.note.limited) noteLimited()
     if (!keeps(value) && memory.get(key) === kept) memory.delete(key)
     return value
   }
+  return Object.assign(read, { had })
 }

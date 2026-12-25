@@ -2,7 +2,7 @@
 // several scans joined into one. Nothing here runs a check or reads a file, so a host imports it wherever it runs
 // (`just-standards/report`), with or without Bun.
 import { z } from 'zod'
-import { Area, Basis, type CouldntMeasureReason, HomeAnswer, Interval, Severity, type SiteTiming } from 'just-standards/schema'
+import { Area, Basis, type CouldntMeasureReason, type Crawl, HomeAnswer, Interval, Severity, type SiteTiming } from 'just-standards/schema'
 
 /** The standard a result is checked against: fixed at v1 until releases. */
 const STANDARD = 'v1'
@@ -125,6 +125,8 @@ export interface ScanReport {
   states: Record<FindingState, string>
   /** How the site answered this one scan (additive to v1, optional): what tells a slow site from the scan's own time limit. None in a joined result. */
   site_timing?: SiteTiming
+  /** The pages this one scan's shared crawl read (additive to v1, optional): absent when no check asked for it or it didn't end in time. None in a joined result. */
+  crawl?: Crawl
   coverage?: Coverage
 }
 
@@ -165,11 +167,13 @@ export interface Parts {
   not_applicable: NotApplicable[]
   /** a scan's own timing of the site; a joined result has none */
   site_timing?: SiteTiming
+  /** the pages a scan's crawl read; a joined result has none */
+  crawl?: Crawl
   coverage?: Coverage
 }
 
 /** The v1 result of these findings: sorted, counted and labelled as the contract says. */
-export function assemble({ url, checked_at, until = checked_at, jurisdiction, site_timing, coverage, ...parts }: Parts): ScanReport {
+export function assemble({ url, checked_at, until = checked_at, jurisdiction, site_timing, crawl, coverage, ...parts }: Parts): ScanReport {
   const findings = parts.findings.toSorted(
     (a, b) =>
       areaRank(a.area) - areaRank(b.area) ||
@@ -194,6 +198,7 @@ export function assemble({ url, checked_at, until = checked_at, jurisdiction, si
     not_applicable,
     states: STATES,
     ...(site_timing ? { site_timing } : {}),
+    ...(crawl ? { crawl } : {}),
     ...(coverage ? { coverage } : {}),
   }
 }

@@ -791,6 +791,35 @@ export const SiteTiming = z.strictObject({
 })
 export type SiteTiming = z.infer<typeof SiteTiming>
 
+/** The most of an address, and of a page's title, that a scan's result carries. Every address is cut the same way, so two of one page still match. */
+export const ADDRESS_MAX = 500
+export const TITLE_MAX = 200
+
+/**
+ * The pages a scan's crawl read, on the v1 result: the crawl that most checks share, never one made for this. All of it is the site's
+ * text, to be shown as text. Strict, as the v1 result is.
+ */
+export const Crawl = z.strictObject({
+  /** the most pages it reads */
+  limit: z.number().int().positive(),
+  pages: z.array(
+    z.strictObject({
+      /** as asked for */
+      url: z.string().max(ADDRESS_MAX),
+      /** where it ended up, only where that is another address */
+      final: z.string().max(ADDRESS_MAX).optional(),
+      /** 0: no answer */
+      status: z.number().int().nonnegative(),
+      via: z.enum(['home', 'sitemap', 'link']),
+      /** the `url` of the page here that links to it, the one with the fewest clicks from the home page; absent for the home page and for one that nothing read links to */
+      from: z.string().max(ADDRESS_MAX).optional(),
+      /** from `<title>`; absent for what isn't a page of the site */
+      title: z.string().max(TITLE_MAX).optional(),
+    }),
+  ),
+})
+export type Crawl = z.infer<typeof Crawl>
+
 /**
  * Why a result is what it is, where its state alone doesn't say: for an `error`, why it couldn't be measured
  * (CouldntMeasureReason); `jurisdiction`, an `na` because the item's jurisdiction wasn't detected on the site.

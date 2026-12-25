@@ -4,6 +4,7 @@ export type { LoadedItem, LoadedPack, Workspace } from './load.ts'
 export { readSources, syncSources } from './pack-sources.ts'
 export { secretOf, secretsHeld } from './secrets.ts'
 export {
+  ADDRESS_MAX,
   Area,
   Basis,
   Category,
@@ -11,6 +12,7 @@ export {
   Check,
   Cost,
   CouldntMeasureReason,
+  Crawl,
   Feature,
   FixMode,
   HomeAnswer,
@@ -28,6 +30,7 @@ export {
   StackName,
   Strength,
   Tag,
+  TITLE_MAX,
   REVIEW_SHARE,
 } from './schema.ts'
 export type {

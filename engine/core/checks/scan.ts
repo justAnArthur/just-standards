@@ -17,6 +17,7 @@ import {
   loadPacks,
   type Result,
   type SiteTiming,
+  type Crawl,
 } from '../workspace/index.ts'
 import { type AiBudget, budgetFromEnv } from './budget.ts'
 import { type CellState, checkCell, resultFor, SelectionError, type Tally, tally } from './cells.ts'
@@ -25,7 +26,7 @@ import { jurisdictionOf, type JurisdictionFound } from './features.ts'
 import { scannable } from '../guard/index.ts'
 import { blankedAll, withBypass } from './bypass.ts'
 import { Bill, inScan, ScanRun } from './scan-run.ts'
-import { hostOf } from './web/index.ts'
+import { crawlMap, hostOf } from './web/index.ts'
 
 /** The model AI-judged items run on in an anonymous scan (R6). */
 export const SCAN_MODEL = 'claude-haiku-5-5'
@@ -158,6 +159,8 @@ export interface ScanSummary {
   unfinished: string[]
   /** how the site answered this scan: what tells a slow site from the scan's own time limit */
   site_timing: SiteTiming
+  /** the pages the shared crawl read, if a check asked for it and it ended in time */
+  crawl?: Crawl
   jurisdiction?: JurisdictionFound
   /** the v1 result says what it covers: a partial scan, or one asked to */
   coverage?: true
@@ -275,6 +278,9 @@ async function scanItemsOf(target: string, { partial, limit, packs, items, start
   // last of all: a firewall that takes the probe for an attack may refuse whatever comes after it
   await lanes(items.filter(item => item.intrusive))
 
+  const read = await inScan(run, () => crawlMap(target))
+  const crawl = read && blankedAll(read)
+
   // a stricter item that is met makes the looser ones it implies not applicable
   const met = new Set(results.filter(result => result.state === 'pass').map(result => result.item))
   const implied_by = Object.fromEntries(items.filter(item => met.has(item.key)).flatMap(item => item.implies.map(key => [key, item.key])))
@@ -295,6 +301,7 @@ async function scanItemsOf(target: string, { partial, limit, packs, items, start
     paused: results.filter(result => result.reason === 'budget').map(result => result.item),
     unfinished,
     site_timing: run.site.timing,
+    ...(crawl ? { crawl } : {}),
     ...(jurisdiction ? { jurisdiction } : {}),
     ...(partial || options.coverage ? { coverage: true as const } : {}),
     results,
