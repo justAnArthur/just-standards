@@ -2,7 +2,7 @@
 import { afterAll, expect, test } from 'bun:test'
 import facts from '../../../packs/content/items/facts/check.ts'
 import hoursCurrent from '../../../packs/local-business/items/hours-current/check.ts'
-import { html, site } from '../../sdk/testing/web.ts'
+import { html, site } from 'just-standards/sdk/testing/web'
 import { inRun } from './index.ts'
 
 const fixture = site({
