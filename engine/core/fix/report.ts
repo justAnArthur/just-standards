@@ -144,6 +144,7 @@ export async function scanReport(summary: ScanSummary, packs: Map<string, Loaded
     not_applicable,
     site_timing: summary.site_timing,
     crawl: summary.crawl,
+    journey: summary.journey,
     ...(summary.coverage ? { coverage: coverageOf() } : {}),
   })
 

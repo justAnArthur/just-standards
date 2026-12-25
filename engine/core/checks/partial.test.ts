@@ -166,6 +166,31 @@ test('a site that answers 429 is given as the reason, whichever check meets the 
   }
 }, 120_000)
 
+test('a check left out of a partial scan asks the site nothing, by its old name too, and the other results are the same', async () => {
+  answer = shop
+  const items = ['seo/titles', 'security/headers']
+  const both = await measured({ items })
+  const without = await measured({ items, without: ['website/security-headers'] })
+  expect(without.states).toEqual({ ...both.states, 'security/headers': 'error budget' })
+  expect(without.summary.left_out).toEqual(['security/headers'])
+  // the two share a crawl, so what one asks shows alone: left out, only the home page is read, for the scan's jurisdiction
+  const alone = await measured({ items: ['seo/titles'] })
+  const none = await measured({ items: ['seo/titles'], without: ['seo/titles'] })
+  expect([alone.requests > 1, none.requests]).toEqual([true, 1])
+}, 60_000)
+
+test('the check that says whether the site lets the checker in stays out when it is left out, and an end of time changes nothing', async () => {
+  answer = limited
+  const items = ['seo/titles', 'ai-visibility/reachable']
+  expect((await measured({ items, without: ['ai-visibility/reachable'] })).states).toEqual({
+    'seo/titles': 'error refused',
+    'ai-visibility/reachable': 'error budget',
+  })
+  const { states, summary } = await measured({ items, without: ['ai-visibility/reachable'], maxSeconds: 0 })
+  expect(states).toEqual({ 'seo/titles': 'error time', 'ai-visibility/reachable': 'error budget' })
+  expect(summary.unfinished).toEqual(['seo/titles'])
+}, 60_000)
+
 /** A pack of made-up items that ask for nothing: each passes or fails as told. */
 const made = (items: Record<string, Partial<LoadedItem>>) => {
   const template = scanItems(packs).find(item => item.check.kind === 'http')!

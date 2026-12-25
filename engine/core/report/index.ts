@@ -10,6 +10,7 @@ import {
   FOUND_PAGES_BYTES,
   HomeAnswer,
   Interval,
+  type Journey,
   type LinkProblem,
   Severity,
   type SiteTiming,
@@ -150,6 +151,8 @@ export interface ScanReport {
   site_timing?: SiteTiming
   /** The pages this one scan's shared crawl read (additive to v1, optional): absent when no check asked for it or it didn't end in time. None in a joined result. */
   crawl?: Crawl
+  /** An agent's walk of the site toward one task (additive to v1, optional): only where this one scan was asked for it. None in a joined result. */
+  journey?: Journey
   coverage?: Coverage
 }
 
@@ -192,6 +195,8 @@ export interface Parts {
   site_timing?: SiteTiming
   /** the pages a scan's crawl read; a joined result has none */
   crawl?: Crawl
+  /** a scan's walk of the site; a joined result has none */
+  journey?: Journey
   coverage?: Coverage
 }
 
@@ -208,7 +213,7 @@ function withinPages(findings: Finding[]): Finding[] {
 }
 
 /** The v1 result of these findings: sorted, counted and labelled as the contract says. */
-export function assemble({ url, checked_at, until = checked_at, jurisdiction, site_timing, crawl, coverage, ...parts }: Parts): ScanReport {
+export function assemble({ url, checked_at, until = checked_at, jurisdiction, site_timing, crawl, journey, coverage, ...parts }: Parts): ScanReport {
   const findings = withinPages(
     parts.findings.toSorted(
       (a, b) =>
@@ -236,6 +241,7 @@ export function assemble({ url, checked_at, until = checked_at, jurisdiction, si
     states: STATES,
     ...(site_timing ? { site_timing } : {}),
     ...(crawl ? { crawl } : {}),
+    ...(journey ? { journey } : {}),
     ...(coverage ? { coverage } : {}),
   }
 }

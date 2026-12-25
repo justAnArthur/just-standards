@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rooms | Alder House Guesthouse</title>
+<link rel="stylesheet" href="/D05/style.css">
+</head>
+<body>
+<header>
+<strong>Alder House Guesthouse</strong>
+<nav>
+<a href="/D05/index.html">Home</a>
+<a href="/D05/rooms.html">Rooms</a>
+<a href="/D05/find-us.html">Finding us</a>
+</nav>
+</header>
+<main>
+<h1>Our rooms</h1>
+<p>Every room has its own shower, and breakfast is included in the price.</p>
+<h2>Single room</h2>
+<p>The single room costs 52 € a night.</p>
+<h2>Double room</h2>
+<p>The double room costs 74 € a night.</p>
+<h2>Triple room</h2>
+<p>The triple room costs 93 € a night.</p>
+<h2>Family suite</h2>
+<p>The family suite costs 118 € a night.</p>
+</main>
+<footer>Alder House Guesthouse, Orchard Lane</footer>
+<div class="cookie-notice" id="cookie-notice">
+<div>
+<p>We use cookies to remember your choices while you look around.</p>
+<button type="button" id="cookie-accept">Accept cookies</button>
+</div>
+</div>
+<script>
+const notice = document.getElementById('cookie-notice')
+if (sessionStorage.getItem('cookies') === 'accepted') notice.remove()
+document.getElementById('cookie-accept').addEventListener('click', () => {
+  sessionStorage.setItem('cookies', 'accepted')
+  notice.remove()
+})
+</script>
+</body>
+</html>

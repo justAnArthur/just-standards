@@ -9,12 +9,14 @@ export {
   REFUSED_HEADER,
   refusedByGuard,
 } from '../../guard/index.ts'
-export { AXE_TAGS, bodyOf, type Capture, canLaunch, capture, closeBrowser, showsBypass, visit } from './browser.ts'
+export { AXE_TAGS, bodyOf, browsing, type Capture, canLaunch, capture, closeBrowser, showsBypass, visit } from './browser.ts'
 export type { AxeViolation, Focus, Visit, VisitOptions } from './browser.ts'
 export { clickConsent, consentButtons, dismissConsent } from './privacy/index.ts'
 export type { ConsentButton } from './privacy/index.ts'
 export {
   crawl,
+  crawled,
+  keyOf,
   unreadCrawlHome,
   disallowedForAll,
   hostOf,
@@ -23,6 +25,7 @@ export {
   resolve,
   noteLeftOut,
   robotsOf,
+  robotsRead,
   sampled,
   sitemapOf,
   sitemapLocs,
@@ -34,7 +37,21 @@ export {
 export { BROWSER_UA, CRAWLER_UA, sameForUa, Unverifiable } from './cloaking.ts'
 export { ffprobe, imageSize, KIND_OF, mp4Info, pngPixels, sniff, videoInfo } from './media.ts'
 export type { ImageSize, Pixels, Sniffed, VideoInfo } from './media.ts'
-export { isNested, jsonLdNodes, NESTED, nodesOfType, ownJsonLdNodes, normalize, propertyText, shownOn, visibleText } from './text.ts'
+export {
+  digits,
+  EMAIL,
+  isNested,
+  jsonLdNodes,
+  NESTED,
+  nodesOfType,
+  ownJsonLdNodes,
+  normalize,
+  phonesIn,
+  propertyText,
+  samePhone,
+  shownOn,
+  visibleText,
+} from './text.ts'
 export type { JsonLdNode } from './text.ts'
 export type { Page } from './crawl.ts'
 export { addressOf, crawlMap, placedOn, wordsOf } from './crawl-map.ts'

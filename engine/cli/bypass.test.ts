@@ -190,6 +190,11 @@ fetch('https://other.test:${(streams.address() as AddressInfo).port}/stream', { 
     case '/turns':
       // a page at first, then elsewhere: whoever looked first where it leads was told it stays
       return times % 2 ? html('<h1>Turns</h1>') : redirect(at('other.test', '/turned'))
+    // a site with something for a journey to do
+    case '/walk':
+      return html('<h1>Walk</h1><a href="/walk/prices">Prices</a>')
+    case '/walk/prices':
+      return html('<h1>Prices</h1><p>A car costs 29 € a day.</p>')
     default:
       return new Response('not found', { status: 404 })
   }
@@ -304,6 +309,17 @@ const told = () => [...new Set(asked.filter(one => one.secret).map(one => `${one
 const stateOf = (report: ScanReport, item: string) => report.findings.find(finding => finding.item === item)?.state
 
 describe.skipIf(!ready)('standards scan --check-bypass', () => {
+  test('the walk of a journey gets past the firewall too, and tells the secret to nobody else', async () => {
+    const out = join(dir, 'walk')
+    const { stdout, given, report } = await scanned(['--check-bypass', '--item', 'seo/one-h1', '--journey', out], '/walk')
+    // the stand-in judge answers no action, so the walk ends with no finding, having read the site
+    expect(report.journey).toMatchObject({ task: 'price', state: 'unclear' })
+    expect(asked.filter(one => one.path === '/walk' && one.browser && one.secret).length).toBeGreaterThan(0)
+    expect(told()).toEqual(['https shop.test'])
+    const kept = await Bun.file(join(out, 'price', '1', 'steps.json')).text()
+    for (const text of [stdout, given, kept]) expect(text).not.toContain(SECRET.slice(0, 12))
+  }, 60_000)
+
   test('a full scan gets past the firewall, and the secret goes to the site over HTTPS and to nobody else', async () => {
     const shots = join(dir, 'shots')
     const { stdout, stderr, given, report } = await scanned(['--check-bypass', '--screenshot', shots])

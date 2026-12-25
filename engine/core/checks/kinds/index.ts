@@ -54,8 +54,7 @@ async function dispatch(given: Context): Promise<Outcome> {
   }
 }
 
-export { ai, cleanEnv, readable } from './ai.ts'
-export { closeBrowser } from './browser.ts'
+export { ai, cleanEnv, pageFence, readable } from './ai.ts'
 export { remoteFile, remoteFiles } from './github.ts'
 export { http } from './http.ts'
 export { lookup } from './dns.ts'

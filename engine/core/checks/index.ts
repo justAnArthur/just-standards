@@ -29,7 +29,7 @@ export {
   runBudget,
 } from './budget.ts'
 export type { AiBudget, AiHold } from './budget.ts'
-export { MAX_SECONDS, needsOwner, scan, scanItems, SCAN_MODEL, selectItems, urlItems, within } from './scan.ts'
+export { leftOutOf, MAX_SECONDS, needsOwner, scan, scanItems, SCAN_MODEL, selectItems, urlItems, within } from './scan.ts'
 export { BypassError, withBypass } from './bypass.ts'
 export { aside, inRun, runMemory, scanRun, STOP_GRACE_MS } from './scan-run.ts'
 export { scannable } from '../guard/index.ts'
@@ -67,7 +67,7 @@ export {
   refusedByTheGuard,
   whyUnanswered,
 } from './expect.ts'
-export { ai, cleanEnv, closeBrowser, http, lookup, readable, remoteFile, remoteFiles, runCheck } from './kinds/index.ts'
+export { ai, cleanEnv, http, lookup, pageFence, readable, remoteFile, remoteFiles, runCheck } from './kinds/index.ts'
 export type { DnsType } from './kinds/index.ts'
 export {
   BROWSER_UA,
@@ -91,7 +91,9 @@ export {
   videoInfo,
   visibleText,
   AXE_TAGS,
+  browsing,
   canLaunch,
+  closeBrowser,
   capture,
   clickConsent,
   consentButtons,
@@ -118,6 +120,7 @@ export {
 } from './web/index.ts'
 export type { Capture, ConsentButton, Element, Focus, ImageSize, JsonLdNode, Page, Pixels, Sniffed, VideoInfo, Visit } from './web/index.ts'
 export { rankedLegalLinks } from './web/index.ts'
+export { digits, EMAIL, phonesIn, samePhone } from './web/index.ts'
 export type {
   ComputedStyleOf,
   DomAnimation,

@@ -9,8 +9,8 @@ import { type Asset, type Business, Check, type LoadedItem } from '../../workspa
 import { setEnv } from '../../env/index.ts'
 import { withBypass } from '../bypass.ts'
 import * as requests from '../expect.ts'
-import { closeBrowser, runCheck } from '../kinds/index.ts'
-import { visit } from './browser.ts'
+import { runCheck } from '../kinds/index.ts'
+import { closeBrowser, visit } from './browser.ts'
 
 const hasBrowser = await browserAvailable('a request the checker breaks')
 afterAll(closeBrowser)

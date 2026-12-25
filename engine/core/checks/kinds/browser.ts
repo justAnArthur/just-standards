@@ -19,11 +19,6 @@ export interface BrowserScript {
 let engine: Promise<typeof import('../web/index.ts')> | undefined
 const browser = () => (engine ??= import('../web/index.ts'))
 
-/** Closes the shared Chromium if a check started one, so a CLI run exits now rather than after its idle wait. */
-export async function closeBrowser() {
-  if (engine) await (await engine).closeBrowser()
-}
-
 const visited = runMemory<Visit>()
 
 /** A visit of its own: for an item whose probe clicks, so no other item may read the page it leaves. */

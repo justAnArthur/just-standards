@@ -70,12 +70,20 @@ What a result that isn't one full scan says of itself: when each **Item** in it 
 standard aren't in it.
 _Avoid_: scope (an item's), completeness
 
+**Journey**:
+A walk of a **Site** by a model toward one task (a booking, a price, a way to make contact), made twice, that only reads. It is in no score.
+_Avoid_: test, crawl, user flow, agent run
+
+**Proof** (of a **Journey**):
+What the program itself confirmed on a page: the text a run ended at, or what stopped both runs. The model's word alone is never one.
+_Avoid_: evidence (of a **Check**), answer
+
 **Bypass secret**:
 What a **Site**'s owner gave their firewall to let the checker through for. It goes to that site alone, and into no result.
 _Avoid_: token, key, pass (a check's state)
 
 **Couldn't measure**:
-A **Check** that ended in error: nothing was read to say met or not met. Where the engine knows why, it says so in a reason: budget (AI checks paused), refused (the host turned the checker away), unavailable (the site didn't serve the page), prerequisite (something the check needs is missing on our side) or error (the check itself failed).
+A **Check** that ended in error: nothing was read to say met or not met. Where the engine knows why, it says so in a reason: budget (AI checks paused, or a check left out of the scan on purpose), refused (the host turned the checker away), unavailable (the site didn't serve the page), prerequisite (something the check needs is missing on our side) or error (the check itself failed).
 _Avoid_: failed, broken (for the site)
 
 **Recipe**:

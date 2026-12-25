@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'bun:test'
-import { AiBudgetSpent, commandBudget, commandBudgetFromEnv } from './budget.ts'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { type AiBudget, AiBudgetSpent, commandBudget, commandBudgetFromEnv, dailyBudget, noBudget, runBudget } from './budget.ts'
 import { Bill } from './scan-run.ts'
 import { setEnv } from '../env/index.ts'
 
@@ -88,4 +91,37 @@ test('the bill of a check that ended early is read once its other judges have: w
   expect(bill.costs.cost_usd).toBeCloseTo(0.06)
   expect(bill.costs).not.toHaveProperty('uncounted_usd')
   await bill.closed()
+})
+
+describe('a whole sum', () => {
+  const ledger = () => mkdtemp(join(tmpdir(), 'ledger-'))
+  const budgets = async (usd: number): Promise<[string, AiBudget, () => Promise<void>][]> => {
+    const dir = await ledger()
+    return [
+      ['daily', dailyBudget({ usd, ledger: dir }), () => rm(dir, { recursive: true, force: true })],
+      ['run', runBudget({ usd }), async () => {}],
+      ['command', commandBudget({ usd }), async () => {}],
+    ]
+  }
+
+  test('is held all of it, and of two asks at once only one can have the last', async () => {
+    for (const [name, budget, clean] of await budgets(0.5)) {
+      const asked = [budget.reserve('sonnet', 0.4), budget.reserve('sonnet', 0.4)]
+      const first = await asked[0]!
+      expect(first.usd, name).toBe(0.4)
+      // a command's budget waits for the call under way, and only then knows what is left
+      if (name === 'command') await first.settle(0.2)
+      await expect(asked[1]!, name).rejects.toThrow(AiBudgetSpent)
+      await clean()
+    }
+  })
+
+  test('that does not fit is refused, though a part of it would; without it a call holds what it did', async () => {
+    for (const [name, budget, clean] of await budgets(0.3)) {
+      await expect(budget.reserve('sonnet', 0.4), name).rejects.toThrow(AiBudgetSpent)
+      expect((await budget.reserve('haiku')).usd, name).toBeCloseTo(0.02)
+      await clean()
+    }
+    await expect(noBudget('off').reserve('sonnet', 0.4)).rejects.toThrow(AiBudgetSpent)
+  })
 })
