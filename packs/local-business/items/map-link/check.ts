@@ -1,5 +1,19 @@
 import { type Context, type Outcome, select } from 'just-standards/sdk'
-import { allLocations, brandOf, describe, fold, locationPage, type Page, pathOf, type Place, some, survey, unreachable } from 'just-standards/sdk/places'
+import {
+  allLocations,
+  brandOf,
+  describe,
+  fold,
+  locationPage,
+  type Page,
+  pathOf,
+  type Place,
+  some,
+  survey,
+  unreachable,
+  type Survey,
+  locationVerdict,
+} from 'just-standards/sdk/places'
 
 /** Google Maps, Apple Maps, OpenStreetMap, Mapy.cz, Waze, Bing and HERE, linked or embedded. */
 export const MAP =
@@ -51,43 +65,64 @@ export function pointsAt(url: string, place: Place) {
   return Boolean(town && text.includes(` ${town} `) && name.some(word => text.includes(` ${word} `)))
 }
 
-export default async function mapLink(ctx: Context): Promise<Outcome> {
-  if (!ctx.asset.url) return { state: 'error', evidence: `asset ${ctx.asset.id} has no url` }
-  const found = await survey(ctx)
-  if (!found) return unreachable(ctx)
+async function judge(ctx: Context, found: Survey): Promise<Outcome> {
   const brand = brandOf(ctx)
   const locations = allLocations(found, brand)
 
   // each location's own page; where there are none, the contact page holds them all
   const pages = new Map<string, { page: Page; places: Place[] }>()
+  const unknown: string[] = []
+  let nowhere = false
   for (const place of locations) {
-    const { page } = await locationPage(place, found, brand)
-    const at = page ?? found.contact
-    if (!at) continue
+    const own = await locationPage(place, found, brand)
+    unknown.push(...own.refused)
+    // an unknown location is not judged, on this page or another
+    if (own.refused.length) continue
+    const at = own.page ?? found.contact
+    if (!at) {
+      nowhere = true
+      continue
+    }
     const entry = pages.get(at.final) ?? { page: at, places: [] }
     entry.places.push(place)
     pages.set(at.final, entry)
   }
-  if (pages.size === 0 && found.contact) pages.set(found.contact.final, { page: found.contact, places: [] })
-  if (pages.size === 0) return { state: 'fail', evidence: `no location page and no contact page to look for a map on (read ${pathOf(found.home.final)})` }
+  // with no location known, what is judged is the site's locations, which any refused location page may hold
+  if (locations.length === 0) {
+    unknown.push(...found.unread)
+    if (!unknown.length && found.contact) pages.set(found.contact.final, { page: found.contact, places: [] })
+    nowhere = !found.contact
+  }
 
-  const problems: string[] = []
+  const faults: string[] = []
+  if (pages.size === 0 && nowhere && (locations.length > 0 || !unknown.length))
+    faults.push(`no location page and no contact page to look for a map on (read ${pathOf(found.home.final)})`)
   let maps = 0
   for (const { page, places } of pages.values()) {
-    const found = await mapsOn(page.html)
-    maps += found.length
+    const shown = await mapsOn(page.html)
+    maps += shown.length
     const needed = Math.max(1, places.length)
-    if (found.length < needed) {
-      problems.push(
-        `${pathOf(page.final)} has ${found.length || 'no'} map link${found.length === 1 ? '' : 's'}${places.length > 1 ? ` for ${places.length} locations` : ''}${places.length ? ` (${some(places.map(describe), 3, ', ')})` : ''}`,
+    if (shown.length < needed) {
+      faults.push(
+        `${pathOf(page.final)} has ${shown.length || 'no'} map link${shown.length === 1 ? '' : 's'}${places.length > 1 ? ` for ${places.length} locations` : ''}${places.length ? ` (${some(places.map(describe), 3, ', ')})` : ''}`,
       )
       continue
     }
-    const lost = places.filter(place => !found.some(url => pointsAt(url, place)))
+    const lost = places.filter(place => !shown.some(url => pointsAt(url, place)))
     if (lost.length)
-      problems.push(`${pathOf(page.final)}: no map points at ${some(lost.map(describe), 3, ', ')} (${found.map(url => url.slice(0, 80)).join(', ')})`)
+      faults.push(`${pathOf(page.final)}: no map points at ${some(lost.map(describe), 3, ', ')} (${shown.map(url => url.slice(0, 80)).join(', ')})`)
   }
-  const read = `${pages.size} page${pages.size > 1 ? 's' : ''} for ${locations.length} location${locations.length === 1 ? '' : 's'}`
-  if (problems.length) return { state: 'fail', evidence: `${some(problems, 4)} (${read})` }
-  return { state: 'pass', evidence: `every location page links to a map of its location, or embeds one: ${maps} map${maps === 1 ? '' : 's'} (${read})` }
+  const read = `${pages.size} page${pages.size === 1 ? '' : 's'} for ${locations.length} location${locations.length === 1 ? '' : 's'}`
+  const met: Outcome = {
+    state: 'pass',
+    evidence: `every location page links to a map of its location, or embeds one: ${maps} map${maps === 1 ? '' : 's'} (${read})`,
+  }
+  return locationVerdict(found, faults, unknown, named => ({ state: 'fail', evidence: `${some(named, 4)} (${read})` }), met)
+}
+
+export default async function mapLink(ctx: Context): Promise<Outcome> {
+  if (!ctx.asset.url) return { state: 'error', evidence: `asset ${ctx.asset.id} has no url` }
+  const found = await survey(ctx)
+  if (!found) return unreachable(ctx)
+  return judge(ctx, found)
 }

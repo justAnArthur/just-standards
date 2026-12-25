@@ -34,6 +34,13 @@ const phoneRefused = (_origin: string, request: Request) =>
 const partly = site({ '/': meta(pages.ok as string), '/booking': phoneRefused })
 // a firewall that turns the checker away: nothing was read
 const refused = site({ '/': () => new Response('denied', { status: 403 }) })
+// a phone is handed a challenge under a 200: its page says nothing about the site's viewport
+const phoneChallenged = (_origin: string, request: Request) =>
+  /Mobile/.test(request.headers.get('user-agent') ?? '')
+    ? new Response(html('<title>Just a moment</title>'), { headers: { 'content-type': 'text/html', 'cf-mitigated': 'challenge' } })
+    : meta(pages.ok as string)
+const walled = site({ '/': meta(pages.ok as string), '/booking': phoneChallenged })
+afterAll(() => walled.server.stop(true))
 afterAll(() => [...Object.values(servers), innerOnly, doubled, dynamic, stale, refused, partly].forEach(s => s.server.stop(true)))
 const state = async (name: string) => (await viewport((servers[name] as ReturnType<typeof site>).ctx())).state
 
@@ -78,4 +85,8 @@ describe('manual', () => {
   test('a met result still lists what a person checks: text-only zoom', async () => {
     expect(await manualOf(import.meta.dir)).toEqual(expect.arrayContaining([expect.stringContaining('text-only zoom')]))
   })
+})
+
+test("a challenge under a 200 to the phone is couldn't measure, never a page without a viewport", async () => {
+  expect(await viewport(walled.ctx())).toMatchObject({ state: 'error', reason: 'refused' })
 })

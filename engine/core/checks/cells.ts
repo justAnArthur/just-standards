@@ -179,17 +179,23 @@ async function measureCell(business: Business, cell: Cell, wsDir?: string, anony
   )
   // the findings are for the ratchet; the saved result keeps its evidence, which names them
   const { state, evidence, reason } = await ratchet(cell.item, cell.asset, checked)
+  const { answer, cost_usd } = checked
   // a Lawful result says what the jurisdiction was detected from
   const jurisdiction = cell.item.jurisdictions ? (await jurisdictionOf(cell.asset))?.evidence : undefined
   return {
     // the reason it couldn't be measured (or isn't applicable) is the outcome's as held to the baseline
-    ...resultFor(business, cell, { state, evidence, reason, cost_usd: checked.cost_usd }, performance.now() - started),
+    ...resultFor(business, cell, { state, evidence, reason, answer, cost_usd }, performance.now() - started),
     ...(jurisdiction ? { jurisdiction } : {}),
   }
 }
 
 /** A cell's outcome as the result to save or hand on. */
-export function resultFor(business: Business, { asset, item }: Cell, { state, evidence, reason, cost_usd, uncounted_usd }: Outcome, ms: number): Result {
+export function resultFor(
+  business: Business,
+  { asset, item }: Cell,
+  { state, evidence, reason, answer, cost_usd, uncounted_usd }: Outcome,
+  ms: number,
+): Result {
   return {
     business: business.id,
     asset: asset.id,
@@ -202,6 +208,7 @@ export function resultFor(business: Business, { asset, item }: Cell, { state, ev
     ...(cost_usd ? { cost_usd } : {}),
     ...(uncounted_usd ? { uncounted_usd } : {}),
     ...(reason ? { reason } : {}),
+    ...(answer ? { answer } : {}),
   }
 }
 

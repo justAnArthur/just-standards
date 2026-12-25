@@ -249,3 +249,19 @@ describe("a site whose firewall lets the checker through with the site's bypass 
     expect(outcome.evidence).toContain('serves oai-searchbot other text than a browser')
   })
 })
+
+test("a challenge under a 200 to a plain request is couldn't measure, refused", async () => {
+  const walled = Bun.serve({
+    port: 0,
+    fetch: request =>
+      new URL(request.url).pathname === '/robots.txt'
+        ? new Response('User-agent: *\nAllow: /\n')
+        : new Response('<h1>Just a moment</h1>', { headers: { 'content-type': 'text/html', 'cf-mitigated': 'challenge' } }),
+  })
+  try {
+    const outcome = await aiCrawlers({ asset: { id: 'site', kind: 'website', url: `http://localhost:${walled.port}/` } } as Context)
+    expect(outcome).toMatchObject({ state: 'error', reason: 'refused', evidence: expect.stringContaining('200 with a challenge') })
+  } finally {
+    walled.stop(true)
+  }
+})

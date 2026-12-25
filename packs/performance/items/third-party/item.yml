@@ -1,5 +1,5 @@
 id: third-party
-version: 4
+version: 5
 title: No third-party script or stylesheet blocks the first render
 label: 3rd-party blocking
 why: >-

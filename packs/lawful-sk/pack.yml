@@ -1,5 +1,5 @@
 id: lawful-sk
-version: 1
+version: 2
 strict: true
 title: Slovak law for sites run from Slovakia
 description: "What Slovak law asks beyond the EU's of a site whose operator is established in Slovakia: the notice on alternative dispute resolution of zákon č. 108/2024 Z. z. A business gets it by adopting it, and the free scan applies it only where it detects Slovakia; the EU duties are in lawful-eu."
@@ -9,6 +9,10 @@ items:
   # policies
   - adr
 changelog:
+  - version: 2
+    date: 2026-12-25
+    change: [fixed-false-positive, tightened]
+    notes: "adr doesn't read a challenge answered with 200 as a page of the site: on the home page it is couldn't measure, refused. A refusal is 401, 403, 429, 454, 455, 466 or a firewall's challenge, and on the home page 405 or 406 too. adr never says not met about a page it was refused, nor lists it as read."
   - version: 1
     date: 2026-12-12
     change: [added, fixed-false-positive]

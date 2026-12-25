@@ -3,8 +3,8 @@ import { afterAll, expect, test } from 'bun:test'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { browserAvailable } from '../sdk/testing/browser.ts'
-import { loopback } from '../sdk/testing/loopback.ts'
+import { browserAvailable } from 'just-standards/sdk/testing/browser'
+import { loopback } from 'just-standards/sdk/testing/loopback'
 
 const CLI = join(import.meta.dir, 'standards.ts')
 const hasBrowser = await browserAvailable('a pop-up')

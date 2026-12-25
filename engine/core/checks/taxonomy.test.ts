@@ -115,3 +115,13 @@ test('features: a root that redirects to /sk with a switcher to /en is multiling
   expect(await featureOf('trackers', asset)).toMatchObject({ present: true, evidence: 'loads Segment' })
   local.stop(true)
 })
+
+test('features: a challenge answered with 200 is no home page to detect anything on', async () => {
+  const { featureOf } = await import('./features.ts')
+  const local = Bun.serve({
+    port: 0,
+    fetch: () => new Response('<html><body><input type="password"></body></html>', { headers: { 'content-type': 'text/html', 'cf-mitigated': 'challenge' } }),
+  })
+  expect(await featureOf('login', { id: 'site', kind: 'website', url: `http://localhost:${local.port}` })).toBeUndefined()
+  local.stop(true)
+})

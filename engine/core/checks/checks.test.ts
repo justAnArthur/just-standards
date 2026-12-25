@@ -18,7 +18,7 @@ const server = Bun.serve({
       const urls = healthy ? ['/', '/about'] : ['/', '/about', '/gone', '/moved', 'https://staging.example.com/x']
       return xml(`<urlset>${urls.map(url => `<url><loc>${new URL(url, origin).href}</loc></url>`).join('')}</urlset>`)
     }
-    if (pathname === '/' || pathname === '/about') return new Response('<h1>Acme</h1>')
+    if (pathname === '/' || pathname === '/about') return new Response('<h1>Acme</h1>', { headers: { 'content-type': 'text/html' } })
     if (pathname === '/moved') return Response.redirect(`${origin}/about`, 301)
     return new Response('nope', { status: 404 })
   },

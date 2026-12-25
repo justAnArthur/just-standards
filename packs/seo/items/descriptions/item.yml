@@ -1,5 +1,5 @@
 id: descriptions
-version: 4
+version: 5
 title: Every page has its own description
 label: descriptions
 why: search engines show the description under the title when it fits the query; a missing or shared one gets replaced by a random snippet

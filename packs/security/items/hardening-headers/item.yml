@@ -1,5 +1,5 @@
 id: hardening-headers
-version: 4
+version: 5
 title: HSTS covers the subdomains, and responses keep paths, device features and software versions to themselves
 label: hardening headers
 why: >-

@@ -1,5 +1,5 @@
 id: not-found-page
-version: 2
+version: 3
 title: The 404 page says the page isn't there and links home
 label: 404 page
 why: a visitor who follows a dead link and gets a blank or bare error page leaves; a page in the site's own words that says what happened and links home keeps them

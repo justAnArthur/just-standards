@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from 'bun:test'
 import { detectJurisdiction, nationalNotApplicable, notApplicable } from './features.ts'
-import { site } from '../../sdk/testing/web.ts'
+import { site } from 'just-standards/sdk/testing/web'
 import type { Asset } from '../workspace/index.ts'
 
 const page = (lang: string, body = '', head = '') => `<!doctype html><html lang="${lang}"><head>${head}</head><body>${body}</body></html>`

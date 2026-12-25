@@ -14,7 +14,12 @@ const response = (status: number, headers: Record<string, string> = {}) => ({ st
 
 describe('one answer', () => {
   test("a browser's challenge is a refusal, named by the firewall the visit saw", () => {
-    expect(browserAnswer(visit(403, { challenged: 'Cloudflare' }))).toEqual({ kind: 'refused', said: '403 with a challenge', firewall: 'Cloudflare' })
+    expect(browserAnswer(visit(403, { challenged: 'Cloudflare' }))).toEqual({
+      kind: 'refused',
+      said: '403 with a challenge',
+      status: 403,
+      firewall: 'Cloudflare',
+    })
   })
   test('a 401 or 403 is a refusal, a 429 a rate limit; a 2xx is the page; a 5xx, a 404 or no answer is nothing to judge', () => {
     for (const status of [401, 403]) expect(browserAnswer(visit(status)).kind).toBe('refused')
@@ -31,15 +36,16 @@ describe('one answer', () => {
     expect(plainAnswer(response(403, { 'cf-mitigated': 'challenge', server: 'cloudflare' }))).toEqual({
       kind: 'refused',
       said: '403 with a challenge',
+      status: 403,
       firewall: 'Cloudflare',
       via: 'Cloudflare',
     })
-    expect(plainAnswer(response(403, { 'x-vercel-mitigated': 'deny' }))).toEqual({ kind: 'refused', said: '403', firewall: "Vercel's firewall" })
-    expect(plainAnswer(response(403, { server: 'AkamaiGHost' }))).toEqual({ kind: 'refused', said: '403', via: 'Akamai' })
+    expect(plainAnswer(response(403, { 'x-vercel-mitigated': 'deny' }))).toEqual({ kind: 'refused', said: '403', status: 403, firewall: "Vercel's firewall" })
+    expect(plainAnswer(response(403, { server: 'AkamaiGHost' }))).toEqual({ kind: 'refused', said: '403', status: 403, via: 'Akamai' })
     // the app's own 403 behind Cloudflare is not Cloudflare's
-    expect(plainAnswer(response(403, { server: 'cloudflare' }))).toEqual({ kind: 'refused', said: '403', via: 'Cloudflare' })
-    expect(plainAnswer(response(403, { 'x-datadome-cid': 'AHrl' }))).toEqual({ kind: 'refused', said: '403', firewall: 'DataDome' })
-    expect(plainAnswer(response(429))).toEqual({ kind: 'limited', said: '429' })
+    expect(plainAnswer(response(403, { server: 'cloudflare' }))).toEqual({ kind: 'refused', said: '403', status: 403, via: 'Cloudflare' })
+    expect(plainAnswer(response(403, { 'x-datadome-cid': 'AHrl' }))).toEqual({ kind: 'refused', said: '403', status: 403, firewall: 'DataDome' })
+    expect(plainAnswer(response(429))).toEqual({ kind: 'limited', said: '429', status: 429 })
     expect(plainAnswer(response(429, { 'cf-mitigated': 'challenge' })).kind).toBe('refused')
     expect(plainAnswer(response(200, { server: 'cloudflare' })).kind).toBe('loaded')
     expect(servedThrough(new Headers({ server: 'nginx' }))).toBeUndefined()
@@ -77,8 +83,30 @@ describe('the verdict', () => {
     expect(judge('/', loaded, { kind: 'refused', said: '403' }).state).toBe('manual')
     expect(judge('/', refusedBy, loaded).state).toBe('manual')
   })
+  test.each([400, 402, 404, 410, 418, 451, 999])('%i to both readers is not met, and no refusal', status => {
+    const broken = { kind: 'broken', said: `${status}`, status } as const
+    expect(judge('/', broken, broken)).toMatchObject({ state: 'fail', answer: { status, refusal: false } })
+  })
+  test.each([500, 503])("%i to both readers is couldn't measure, unavailable", status => {
+    const broken = { kind: 'broken', said: `${status}`, status } as const
+    const outcome = judge('/', broken, broken)
+    expect(outcome).toMatchObject({ state: 'error', reason: 'unavailable' })
+    expect(outcome).not.toHaveProperty('answer')
+  })
+  test("no answer to both readers is couldn't measure, never not met", () => {
+    const silent = { kind: 'broken', said: 'no answer (timeout)' } as const
+    expect(judge('/', silent, silent)).toMatchObject({ state: 'error', reason: 'unavailable' })
+  })
   test("an outage is couldn't measure, never not met", () => {
-    expect(judge('/', refusedBy, { kind: 'broken', said: '503' })).toMatchObject({ state: 'error', reason: 'unavailable' })
+    const erroring = { kind: 'broken', said: '503', status: 503 } as const
+    for (const [browser, plain] of [
+      [refusedBy, erroring],
+      [erroring, refusedBy],
+    ] as const) {
+      const outcome = judge('/', browser, plain)
+      expect(outcome).toMatchObject({ state: 'error', reason: 'unavailable' })
+      expect(outcome).not.toHaveProperty('answer')
+    }
     // no page for a cause that can't be told (the site, the network, the checker): no reason, never a guess
     const unexplained = judge('/', { kind: 'broken', said: 'no page (timeout)', unexplained: true }, loaded)
     expect(unexplained.state).toBe('error')
@@ -127,7 +155,7 @@ describe.if(available)('on a site', () => {
   test('a rule only the plain request trips is for a person', async () => {
     expect(await checkItem('ai-visibility/reachable', uaRule.url('/'))).toMatchObject({ state: 'manual' })
   })
-  test('a site that is down is an error, not a refusal', async () => {
+  test("a home page that answers everyone a server error is couldn't measure", async () => {
     expect(await checkItem('ai-visibility/reachable', down.url('/'))).toMatchObject({ state: 'error', reason: 'unavailable' })
   })
   test("a site without a secret that leads to one with it isn't passed on that one's secret", async () => {

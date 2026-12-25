@@ -147,3 +147,8 @@ test('Report-Only alone and an unsafe-inline policy fail', async () => {
   expect(reportOnly.evidence).toContain('only Content-Security-Policy-Report-Only, which blocks nothing; it holds scripts already')
   expect((await csp(serve(header("script-src 'self' 'unsafe-inline'")))).evidence).toContain("allows 'unsafe-inline'")
 })
+
+test("a site with no HTML page to read is couldn't measure, never met", async () => {
+  const outcome = await csp(serve(() => ({ headers: { 'content-type': 'application/json', 'content-security-policy': STRICT }, body: '{}' })))
+  expect(outcome).toMatchObject({ state: 'error' })
+})

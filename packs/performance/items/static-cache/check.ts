@@ -121,8 +121,9 @@ export default async function staticCache({ asset }: Context): Promise<Outcome> 
     return { state: 'error', evidence: `${asset.url} did not respond: ${(error as Error).message}` }
   }
   const html = await page.text()
-  const turnedAway = refusal(page)
-  if (turnedAway) return { state: 'error', evidence: `${page.url}: ${turnedAway}` }
+  const turnedAway = refusal(page, true)
+  if (turnedAway) return { state: 'error', reason: 'refused', evidence: `${page.url}: ${turnedAway}` }
+  if (page.status >= 400) return { state: 'error', reason: 'unavailable', evidence: `${page.url} answered ${page.status}` }
   if (!page.ok) return { state: 'fail', evidence: `${page.url} answered ${page.status}` }
 
   const problems: string[] = []
@@ -138,7 +139,8 @@ export default async function staticCache({ asset }: Context): Promise<Outcome> 
     Promise.all(assets.plain.map(url => readAsset(url, revalidationProblem))),
   ])
   const challenges = [...hashedRead, ...plainRead].map(read => read.challenge).filter(present)
-  if (challenges.length > 0) return { state: 'error', evidence: `${page.url}: assets turned away, so not measured: ${challenges.slice(0, 3).join('; ')}` }
+  if (challenges.length > 0)
+    return { state: 'error', reason: 'refused', evidence: `${page.url}: assets turned away, so not measured: ${challenges.slice(0, 3).join('; ')}` }
   const uncached = hashedRead.map(read => read.problem).filter(present)
   const plain = plainRead.map(read => read.problem).filter(present)
   const raw = [...hashedRead, ...plainRead].map(read => read.raw).filter(present)

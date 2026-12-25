@@ -4,14 +4,13 @@ import { dirname, isAbsolute, join, relative, resolve as resolvePath } from 'nod
 import { runJudge } from '../../judge/index.ts'
 import { hostEnv } from '../../env/index.ts'
 import { exec } from '../../shell/index.ts'
-import { get, reasonOf, refused, whyUnanswered } from '../expect.ts'
+import { get, reasonOf, refusedAt, whyUnanswered } from '../expect.ts'
 import { type Check, type CouldntMeasureReason, expandHome, type Outcome } from '../../workspace/index.ts'
 import type { Context } from '../context.ts'
 import { AiNotDeclared } from '../budget.ts'
 import { splitDetector } from '../bypass.ts'
 import { billOf, scanRun, STOP_GRACE_MS } from '../scan-run.ts'
-import { hidesByStyle, unseenDepth } from '../web/hidden.ts'
-import { decode, normalize, resolve, streamed } from '../web/index.ts'
+import { decode, hidesByStyle, normalize, resolve, streamed, unseenDepth } from '../web/index.ts'
 
 type AiCheck = Extract<Check, { kind: 'ai' }>
 
@@ -309,10 +308,11 @@ function cut(text: string) {
   return `${text.slice(0, head)} (… ${text.length - MAX_TEXT_CHARS} characters left out …) ${text.slice(-tail)}`
 }
 
-async function fetchPage(url: string): Promise<Page> {
+async function fetchPage(url: string, home: string): Promise<Page> {
   try {
     const response = await get(url)
-    if (!response.ok) return { url, error: `answered ${response.status}`, reason: refused(response.status, response.headers) ? 'refused' : 'unavailable' }
+    const refusing = await refusedAt(response, url, home)
+    if (refusing || !response.ok) return { url, error: `answered ${response.status}`, reason: refusing ? 'refused' : 'unavailable' }
     return { url, fields: await fieldsOf(streamed(await response.text()), response.url || url) }
   } catch (error) {
     return { url, error: `did not respond (${(error as Error).message})`, ...reasonOf(whyUnanswered(error)) }
@@ -561,7 +561,7 @@ const unasked = (outcome: Outcome): Judgement => ({ outcome, usd: 0 })
 /** The judge's call; `maxUsd`, the call's share of the budget, is the most the judge may spend (--max-budget-usd). */
 async function judge(check: AiCheck, ctx: Context, maxUsd?: number): Promise<Judgement> {
   const { url } = ctx.asset
-  const fetched = url ? await Promise.all(check.pages.map(path => fetchPage(resolve(path, url)))) : []
+  const fetched = url ? await Promise.all(check.pages.map(path => fetchPage(resolve(path, url), url))) : []
   const pages: { url: string; fields: Fields }[] = []
   for (const page of fetched) {
     if ('error' in page) return unasked({ state: 'error', ...reasonOf(page.reason), evidence: `${page.url} ${page.error}` })

@@ -137,7 +137,7 @@ export interface DomLocation {
 export type DomFetch = (
   url: string,
   init?: { credentials?: 'omit' | 'same-origin' | 'include' },
-) => Promise<{ ok: boolean; status: number; text(): Promise<string> }>
+) => Promise<{ ok: boolean; status: number; headers: Iterable<[string, string]>; text(): Promise<string> }>
 
 /** A Largest Contentful Paint entry: the image's URL (empty for text) and the element painted. */
 export interface DomLcpEntry {

@@ -1,4 +1,5 @@
 import { afterAll, expect, test } from 'bun:test'
+import { checker } from 'just-standards/sdk'
 import { html, site } from 'just-standards/sdk/testing/web'
 import indexable from './check.ts'
 
@@ -71,4 +72,22 @@ test('max-image-preview:none and max-video-preview:none are no noindex; a header
   expect(outcome.state).toBe('fail')
   expect(outcome.evidence).not.toContain('/: ')
   expect(outcome.evidence).toContain('/vans: X-Robots-Tag: max-image-preview:none, googlebot: noindex')
+})
+
+test('the second look, as Googlebot, is asked under the checker’s name', async () => {
+  const sent: string[] = []
+  const named = site({
+    '/': (_, request) => {
+      sent.push(request.headers.get('user-agent') ?? '')
+      return page('Acme')
+    },
+  })
+  try {
+    await check(named)
+    const asBot = sent.filter(name => name.includes('Googlebot'))
+    expect(asBot.length).toBeGreaterThan(0)
+    for (const name of asBot) expect(name).toEndWith(checker())
+  } finally {
+    named.server.stop(true)
+  }
 })

@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from 'bun:test'
-import { canLaunch, closeBrowser, sharedBrowser } from './browser.ts'
+import { canLaunch, closeBrowser, sharedBrowser } from '../browser.ts'
 import { dismissConsent } from './consent.ts'
 
 const available = await canLaunch()

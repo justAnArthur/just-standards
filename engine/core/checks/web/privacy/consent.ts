@@ -1,7 +1,7 @@
 // Finding a cookie banner's buttons by what they say, in the page, its open shadow roots and its frames: what a
 // visitor sees on the banner's first layer, before opening any settings.
 import type { Frame, Page } from 'playwright-core'
-import type { ComputedStyleOf, DomDocument, DomElement, DomField, DomRoot } from './dom.ts'
+import type { ComputedStyleOf, DomDocument, DomElement, DomField, DomRoot } from '../dom.ts'
 
 declare const document: DomDocument, getComputedStyle: ComputedStyleOf, innerHeight: number, innerWidth: number
 

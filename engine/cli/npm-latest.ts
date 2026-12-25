@@ -4,7 +4,7 @@
 // alone, never to the checks' process or to a program from the checked repo.
 import '../core/env/started-in.ts'
 import { env } from '../core/env/index.ts'
-import { prefetchScoped } from '../sdk/code/npm.ts'
+import { prefetchScoped } from 'just-standards/sdk/npm'
 
 const [dir, out] = process.argv.slice(2)
 if (!dir || !out) {

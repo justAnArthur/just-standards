@@ -15,8 +15,8 @@ import {
   type Request as PlaywrightRequest,
   type Route,
 } from 'playwright-core'
-import { CHECK_HEADER, challengedBy, headersFor, local, pageTurn, rewriting, staysWith } from '../expect.ts'
-import { siteOf, trackerOf, trackingCookie } from './trackers.ts'
+import { CHECK_HEADER, challengedBy, headersFor, local, pageTurn, rewriting, staysWith, withChecker } from '../expect.ts'
+import { siteOf, trackerOf, trackingCookie } from './privacy/index.ts'
 import { assertPublic, guarding, guardProxy, REFUSED_HEADER, refusedByGuard } from '../../guard/index.ts'
 import { browserEnv, env } from '../../env/index.ts'
 import { blanker, bypassNow, carrier, detector, splitDetector } from '../bypass.ts'
@@ -385,9 +385,11 @@ export interface VisitOptions {
 
 const userAgent = (version: string, viewport: Viewport) => {
   const major = version.split('.')[0]
-  return viewport === 'mobile'
-    ? `Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${major}.0.0.0 Mobile Safari/537.36 just-standards/0.1`
-    : `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${major}.0.0.0 Safari/537.36 just-standards/0.1`
+  return withChecker(
+    viewport === 'mobile'
+      ? `Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${major}.0.0.0 Mobile Safari/537.36`
+      : `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${major}.0.0.0 Safari/537.36`,
+  )
 }
 
 const hostOf = (url: string) => {

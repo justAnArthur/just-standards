@@ -1,4 +1,6 @@
 import { type Context, get, type Outcome, pathOf, streamed } from 'just-standards/sdk'
+import { unlessUnread } from 'just-standards/sdk/links'
+import { refusal } from 'just-standards/sdk/firewall'
 import { type Anchor, anchorsOf, decoded, some } from 'just-standards/sdk/site'
 import { visibleText } from 'just-standards/sdk/text'
 import { htmlPages, quote, textNodes } from '../../shared.ts'
@@ -49,6 +51,9 @@ async function offersContact(html: string) {
   return /[\w.+-]+@[\w-]+(\.[\w-]+)*\.[a-z]{2,}/i.test(await visibleText(html))
 }
 
+/** A contact page the host refused the checker: whether it offers a way in isn't known. */
+const REFUSED = 'was refused to the checker'
+
 /**
  * When a page's only way to get in touch is a link to a contact page, that link must lead somewhere: a page on the site
  * that answers 200 and offers a phone, an e-mail or a form. `reach` reads a target once per check.
@@ -76,16 +81,26 @@ export async function followProblem(html: string, base: string, reach: (url: str
       continue
     }
     const problem = await reach(url.href)
-    if (!problem) return undefined
+    // one that was refused may be the way in: nothing is missing for certain
+    if (!problem || problem === REFUSED) return undefined
     problems.push(`the contact link ${quote(link.href)} ${problem}`)
   }
   return problems[0]
 }
 
-/** What's wrong with a contact page: it doesn't answer, or offers no phone, e-mail or form. */
-export async function contactPageProblem(url: string) {
+/**
+ * What's wrong with a contact page: it doesn't answer, or offers no phone, e-mail or form. `unread` when the host refused
+ * the checker the page instead: whether it offers one isn't known.
+ */
+export async function contactPageProblem(url: string, unread?: Set<string>) {
   try {
     const response = await get(url)
+    const turnedAway = refusal(response)
+    if (turnedAway) {
+      await response.body?.cancel()
+      unread?.add(`${pathOf(url)}: ${turnedAway}`)
+      return REFUSED
+    }
     if (response.status !== 200) {
       await response.body?.cancel()
       return `answers ${response.status}`
@@ -122,10 +137,11 @@ export default async function contactReachable(ctx: Context): Promise<Outcome> {
   const pages = await htmlPages(ctx)
   if (!Array.isArray(pages)) return pages
   const failures: string[] = []
+  const unread = new Set<string>()
   const reached = new Map<string, Promise<string | undefined>>()
   const reach = (url: string) => {
     let found = reached.get(url)
-    if (!found) reached.set(url, (found = contactPageProblem(url)))
+    if (!found) reached.set(url, (found = contactPageProblem(url, unread)))
     return found
   }
   for (const page of pages) {
@@ -133,10 +149,11 @@ export default async function contactReachable(ctx: Context): Promise<Outcome> {
     const followed = problems.length ? undefined : await followProblem(page.html, page.final, reach)
     for (const problem of [...problems, ...(followed ? [followed] : [])]) failures.push(`${pathOf(page.url)}: ${problem}`)
   }
-  if (failures.length === 0)
-    return {
-      state: 'pass',
-      evidence: `every page's footer links a phone, an e-mail or a contact page that offers one, and phone numbers are tel: links (${pages.length} pages)`,
-    }
-  return { state: 'fail', evidence: `${some(failures)} (${pages.length} pages checked)` }
+  const clean: Outcome = {
+    state: 'pass',
+    evidence: `every page's footer links a phone, an e-mail or a contact page that offers one, and phone numbers are tel: links (${pages.length} pages)`,
+  }
+  // every failure is written on a page that was read
+  if (failures.length) return unlessUnread({ state: 'fail', evidence: `${some(failures)} (${pages.length} pages checked)` }, [...unread], 'wrong')
+  return unlessUnread(clean, [...unread], 'missing')
 }

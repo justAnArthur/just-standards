@@ -1,5 +1,6 @@
 import type { Context, Outcome } from 'just-standards/sdk'
-import { answering, htmlOf, legalPages, pathOf } from 'just-standards/sdk/links'
+import { unreadHome } from 'just-standards/sdk/site'
+import { legalPages, pathOf, readPages, unlessUnread } from 'just-standards/sdk/links'
 import { rendersInBrowser } from 'just-standards/sdk/legal'
 import { visibleText } from 'just-standards/sdk/text'
 
@@ -19,7 +20,7 @@ const ODR = /(?:webgate\.)?ec\.europa\.eu\/(?:consumers\/)?odr\b/i
 /** Where the statement lives: the home page's footer, the imprint and the general terms (AGB). */
 export async function pagesFor(url: string) {
   const found = await legalPages(url)
-  return found && answering(found, ['imprint', 'terms'])
+  return found && readPages([found.home, found.imprint, found.terms])
 }
 
 /** The sentences that state the operator's stance on consumer dispute resolution, with the page each is on. */
@@ -43,9 +44,10 @@ export async function statements(pages: { url: string; html: string }[]) {
  */
 export default async function disputeResolution({ asset }: Context): Promise<Outcome> {
   if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
-  const urls = await pagesFor(asset.url)
-  if (!urls) return { state: 'error', evidence: `${asset.url} did not answer 200` }
-  const pages = (await Promise.all(urls.map(async url => ({ url, html: (await htmlOf(url))?.html ?? '' })))).filter(page => page.html)
+  const site = await pagesFor(asset.url)
+  if (!site?.pages.length) return unreadHome({ asset })
+  const { pages, refused } = site
+  const urls = pages.map(page => page.url)
   if (await rendersInBrowser(pages[0]?.html ?? ''))
     return {
       state: 'error',
@@ -57,9 +59,10 @@ export default async function disputeResolution({ asset }: Context): Promise<Out
   const found = await statements(pages)
   const first = found[0]
   if (!first)
-    return {
-      state: 'fail',
-      evidence: `no page says whether the operator takes part in consumer dispute resolution (Verbraucherstreitbeilegung)${stale} ${read}`,
-    }
+    return unlessUnread(
+      { state: 'fail', evidence: `no page says whether the operator takes part in consumer dispute resolution (Verbraucherstreitbeilegung)${stale} ${read}` },
+      refused,
+      'missing',
+    )
   return { state: 'pass', evidence: `${first.page}: "${first.sentence}"${stale} ${read}` }
 }

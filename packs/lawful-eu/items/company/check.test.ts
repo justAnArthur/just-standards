@@ -30,7 +30,11 @@ test('reads the home page, the contact page and the general terms, on the site i
     '/kontakt': page(''),
     '/sluzby/vseobecne-obchodne-podmienky': page(''),
   })
-  expect(await pagesFor(`${fixture.url}/`)).toEqual([`${fixture.url}/`, `${fixture.url}/kontakt`, `${fixture.url}/sluzby/vseobecne-obchodne-podmienky`])
+  expect((await pagesFor(`${fixture.url}/`))?.pages.map(page => page.url)).toEqual([
+    `${fixture.url}/`,
+    `${fixture.url}/kontakt`,
+    `${fixture.url}/sluzby/vseobecne-obchodne-podmienky`,
+  ])
 })
 
 test('a real operator block: the facts are extracted, valid, and handed to the judge as a JSON block only', async () => {
@@ -246,14 +250,14 @@ test('the imprint read is the page a link names as one, before an about page, an
     '/kontakt': page(''),
     '/impressum': page(''),
   })
-  expect(await pagesFor(`${fixture.url}/`)).toEqual([`${fixture.url}/`, `${fixture.url}/kontakt`, `${fixture.url}/impressum`])
+  expect((await pagesFor(`${fixture.url}/`))?.pages.map(page => page.url)).toEqual([`${fixture.url}/`, `${fixture.url}/kontakt`, `${fixture.url}/impressum`])
   // with no imprint, the about page by its link's whole text, never an article that says "about"
   const about = serve({
     '/': page(`<a href="/blog/what-we-learned">Read more about it</a><a href="/about-us">About us</a>`),
     '/blog/what-we-learned': page(''),
     '/about-us': page(''),
   })
-  expect(await pagesFor(`${about.url}/`)).toEqual([`${about.url}/`, `${about.url}/about-us`])
+  expect((await pagesFor(`${about.url}/`))?.pages.map(page => page.url)).toEqual([`${about.url}/`, `${about.url}/about-us`])
 })
 
 test("na: a public body's site, by its own GovernmentOrganization JSON-LD: Art. 5 binds providers of information society services", async () => {
@@ -279,5 +283,5 @@ test.each([
   ['/who', '<a href="/who">About Us »</a>'],
 ])('the imprint or about page is found at %s, by its path with an extension or by its link text', async (path, link) => {
   const fixture = serve({ '/': page(link), [path]: page('') })
-  expect(await pagesFor(`${fixture.url}/`)).toEqual([`${fixture.url}/`, `${fixture.url}${path}`])
+  expect((await pagesFor(`${fixture.url}/`))?.pages.map(page => page.url)).toEqual([`${fixture.url}/`, `${fixture.url}${path}`])
 })

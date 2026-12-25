@@ -1,5 +1,5 @@
 id: brand
-version: 6
+version: 7
 title: Brand
 description: 'How a site shows who it is wherever it appears outside the page: favicons and touch icons, the web app manifest and its theme colour.'
 kind: outcome
@@ -10,6 +10,10 @@ items:
   - icons
   - manifest
 changelog:
+  - version: 7
+    date: 2026-12-25
+    change: [fixed-false-positive, tightened]
+    notes: "icons and manifest are couldn't measure, refused, when the host refuses the checker a manifest or an icon, never a broken one."
   - version: 6
     date: 2026-12-12
     change: fixed-false-positive

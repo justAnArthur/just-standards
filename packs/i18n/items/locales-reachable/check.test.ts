@@ -89,3 +89,13 @@ test('a home in a language the detector has no words for (Romanian) is not read 
   two.server.stop(true)
   expect(outcome.state).toBe('pass')
 })
+
+test("a language home a firewall challenges under a 200 is couldn't measure, refused", async () => {
+  const walled = () => new Response('<h1>Just a moment...</h1>', { headers: { 'content-type': 'text/html', 'cf-mitigated': 'challenge' } })
+  const shut = site({ '/': page('sk', '<a href="/en">English</a>'), '/en': walled }, ['/'])
+  try {
+    expect(await localesReachable(shut.ctx())).toMatchObject({ state: 'error', reason: 'refused', evidence: expect.stringContaining('firewall answered 200') })
+  } finally {
+    shut.server.stop(true)
+  }
+})

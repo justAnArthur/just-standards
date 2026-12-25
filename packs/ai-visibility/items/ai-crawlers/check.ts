@@ -1,5 +1,5 @@
-import { type Context, crawl, get, type Outcome, pathOf, sameForUa } from 'just-standards/sdk'
-import { bypassed, challenged } from 'just-standards/sdk/firewall'
+import { type Context, crawl, get, type Outcome, pathOf, sameForUa, withChecker } from 'just-standards/sdk'
+import { answerOf, bypassed, challenged, unreadReason } from 'just-standards/sdk/firewall'
 
 /**
  * What a crawler is for. `search` indexes pages an AI search answers from and cites; `user` fetches a page a person asked
@@ -123,11 +123,11 @@ async function robotsTxt(url: string) {
 async function fetchAs(url: string, ua?: string) {
   try {
     // each a request of its own: they are compared, and say whether the host refuses the checker now
-    const response = await get(url, { ...(ua ? { headers: { 'user-agent': ua } } : {}), cache: 'no-store' })
+    const response = await get(url, { ...(ua ? { headers: { 'user-agent': withChecker(ua) } } : {}), cache: 'no-store' })
     await response.body?.cancel()
-    return { status: response.status, challenged: challenged(response) }
+    return { status: response.status, headers: response.headers, challenged: challenged(response) }
   } catch (error) {
-    return { status: 0, challenged: undefined, error: (error as Error).message }
+    return { status: 0, headers: new Headers(), challenged: undefined, error: (error as Error).message }
   }
 }
 
@@ -149,11 +149,16 @@ export default async function aiCrawlers({ asset }: Context): Promise<Outcome> {
     return { state: 'error', evidence: `robots.txt did not respond (${(error as Error).message})` }
   }
   // RFC 9309 §2.3.1.4: a robots.txt that errors means "disallow everything" to a careful crawler
-  if (robots.status >= 500) return { state: 'fail', evidence: `${robots.robots} answered ${robots.status}: crawlers read that as disallow all` }
+  if (answerOf(robots.status) === 'unavailable')
+    return { state: 'fail', evidence: `${robots.robots} answered ${robots.status}: crawlers read that as disallow all` }
 
   const baseline = await fetchAs(asset.url)
-  if (baseline.status !== 200)
-    return { state: 'error', evidence: `${asset.url} answered ${baseline.status || `nothing (${baseline.error})`} to a plain request` }
+  if (baseline.status !== 200 || baseline.challenged)
+    return {
+      state: 'error',
+      ...(baseline.status ? unreadReason(baseline) : {}),
+      evidence: `${asset.url} answered ${baseline.status || `nothing (${baseline.error})`}${baseline.challenged ? ' with a challenge' : ''} to a plain request`,
+    }
 
   const groups = parseRobots(robots.text)
   const failures: string[] = []
@@ -212,7 +217,7 @@ export default async function aiCrawlers({ asset }: Context): Promise<Outcome> {
     for (const url of [...new Set(urls)]) {
       let difference: string | undefined
       try {
-        difference = await sameForUa(['oai-searchbot', 'perplexitybot'], url)
+        difference = await sameForUa(['oai-searchbot', 'perplexitybot'], url, asset.url)
       } catch (error) {
         // a browser turned away leaves nothing to compare with: said, not judged
         unmeasured.push(`${(error as Error).message}, so what the crawlers get wasn't compared with what a browser gets`)

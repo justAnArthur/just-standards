@@ -6,26 +6,6 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
 
 ### For hosts
 
-- **`just-standards/sites`: what may be written on a customer's site.** `refusedText(path, text)` says why a text can't be changed at
-  all, `refusedChange(path, before, after)` why a change isn't one of plain words on one line: as data, for a host's own sentences. The
-  Norma plugin asks the same on the site. A path the plugin has none of is refused as that (`why: 'path'`). No Bun, no files.
-- **A fix run that breaks off ends.** When `fix` throws (a host's listener that fails, a full disk), its Claude Code is killed and the
-  record ends as `failed`, with the error's message (cut to 300 characters), or as `stopped` when a person had stopped it. Before, the record said `running` for good
-  and the worker went on.
-- **A run's `run.json` is written whole.** It goes to a file beside it (`run.json.<random>.tmp`) that then takes its place, so a crash
-  leaves the old record or the new one, never half of one.
-
-- **A run's files are for their user alone:** `run.json` and `events.ndjson` have mode 600, their folder 700. Before, everyone on the machine
-  could read them.
-- **What a run's record quotes shows no secret the engine knows of:** its `error`, `setup.error`, a review's `error` and a preview's `note`.
-  Left out, before a long text is cut: the values it holds (its own tokens and keys, `STANDARDS_SECRET_*`,
-  GitHub and packages tokens, the workspace's `secrets.yml`; as they are, in an address, or each alone in base64, and split by a line break), private
-  keys, passwords in addresses, and lines with a credential in its issuer's format. Values under 8 characters are not looked for.
-
-## 0.16.0
-
-### For hosts
-
 - **A worker's `max_cost_usd` is the most a whole fix run may cost**: worker, reviews, AI-judged checks and every round together. Before,
   each review could take half of it on top, so a run could cost up to twice as much. 60% is the worker's own limit now (`review.share` of a worker says how much is
   kept for the reviews, 0.4 unless set), and no further round starts unless half of the first and a review like the last still fit. An item judged by AI needs a cap of $0.20 (Haiku), $1 (Sonnet) or $2 (Opus) at least, or the run is refused. Upgrade step: raise
@@ -47,6 +27,76 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
   its dependencies installed at the nearest lockfile and its checks read in that folder.
 - **A fix of a framework's check works through the runner**: whether the asset has the framework is read from the files the run works in, no
   longer from the person's own checkout, which may not be there. Where it doesn't apply, the run is refused and its files go again.
+- **`just-standards/sites`: what may be written on a customer's site.** `refusedText(path, text)` says why a text can't be changed at
+  all, `refusedChange(path, before, after)` why a change isn't one of plain words on one line: as data, for a host's own sentences. The
+  Norma plugin asks the same on the site. A path the plugin has none of is refused as that (`why: 'path'`). No Bun, no files.
+- **A fix run that breaks off ends.** When `fix` throws (a host's listener that fails, a full disk), its Claude Code is killed and the
+  record ends as `failed`, with the error's message (cut to 300 characters), or as `stopped` when a person had stopped it. Before, the record said `running` for good
+  and the worker went on.
+- **A run's `run.json` is written whole.** It goes to a file beside it (`run.json.<random>.tmp`) that then takes its place, so a crash
+  leaves the old record or the new one, never half of one.
+- **A run's files are for their user alone:** `run.json` and `events.ndjson` have mode 600, their folder 700. Before, everyone on the machine
+  could read them.
+- **What a run's record quotes shows no secret the engine knows of:** its `error`, `setup.error`, a review's `error` and a preview's `note`.
+  Left out, before a long text is cut: the values it holds (its own tokens and keys, `STANDARDS_SECRET_*`,
+  GitHub and packages tokens, the workspace's `secrets.yml`; as they are, in an address, or each alone in base64, and split by a line break), private
+  keys, passwords in addresses, and lines with a credential in its issuer's format. Values under 8 characters are not looked for.
+
+## 0.16.1
+
+A host that refuses the checker is not measured, and every request names the checker.
+
+### For people who run it themselves
+
+The checker now sends the name `just-standards (+https://github.com/justAnArthur/just-standards/blob/main/CHECKER.md)`: a plain
+request sends it alone, a browser's, a crawler's or a phone's user agent carries it after its own. Set your own with
+`STANDARDS_CHECKER`. A site whose home page refuses the checker (401, 403, 405, 406, 429, 454, 455, 466, or a firewall's
+challenge) now gets "couldn't measure" instead of "not met", and the checks that need a page never pass on zero pages read.
+
+### For hosts
+
+- **A finding in the v1 scan result gains an optional `answer` key**, `{ status, refusal }`, on `ai-visibility/reachable` only
+  (engine/contract/sample-result.md). Upgrade step: a strict reader adds `answer: HomeAnswer.optional()` (from
+  `just-standards/schema`) to a finding before it takes this version. `Outcome.answer` and `Result.answer` are new too.
+- **`reachable` is not met for a home page that answers an error no host is known to refuse with** (400, 402, 404, 410,
+  451, any other 4xx, a status over 599), where it was couldn't measure before. A server error, no answer or a timeout stays couldn't measure.
+- **A check that needs the home page is couldn't measure, `unavailable`, when it answers an error that is no refusal** (400,
+  402, 404, 410, 451, a server error), where some were not met before. Checks that read the crawl still read the other pages
+  when the home page is only missing (404, 410).
+- **No HTML page read is `refused` or `unavailable`**, no longer `prerequisite`.
+
+### For pack authors
+
+- `just-standards/sdk/links`: `readPage(url)` and `readPages(urls)` read pages as `htmlOf` does and say which the host refused
+  the checker. `unlessUnread(outcome, refused, kind)` turns an outcome that could depend on one into couldn't measure,
+  `refused`; `kind` is `'missing'` (not found, or met) or `'wrong'` (wrong on a page read: a fail stands). `standing(findings,
+  refused)` picks the findings a fail may name. `htmlOf`, `reachable` and `answering` leave a refused page out silently, a
+  challenge answered with 200 too.
+- `just-standards/sdk/places`: a refused page carries `refused: true` and no HTML. `Survey.unread` lists the ones refused
+  while the survey was built, `Survey.unreadContact` the contact page's, and `locationPage` returns its own `refused`. The
+  survey is shared by a run's checks and is read-only: each check collects what it was refused. A location with anything in
+  `refused` is unknown: it is neither at fault nor fine, another page found or not. `locationVerdict(found, faults, unknown,
+  fail, met)` is the outcome for a check on locations, met only
+  when the survey was refused no page (a refused sitemap isn't counted yet), and `refusedLine(page)` names a refused page.
+- `just-standards/sdk/dom`: `DomFetch`'s response has `headers`.
+- `just-standards/sdk`: `checker()`, the name the checker sends, and `withChecker(userAgent)`. Send a user agent of your own
+  through `withChecker`. `sameForUa` takes the site's home page as a third argument, for a page of the site that isn't it.
+- `just-standards/sdk/firewall`: `answerOf` (what a status and headers come to), `knownRefusal`, `refusalAt` (an answer for a
+  file of a site, read more widely once its home page was refused) and `unreadReason`. `refused` and `refusal` take `wide`,
+  for the home page. A refusal now includes 454, 455, 466, AWS WAF's challenge and a firewall's marked challenge at any
+  status; a 466 is never asked again.
+- `just-standards/sdk/site`: `unreadHome(ctx)`, the error of a check that found no home page to read, and `crawledSite(ctx)`,
+  the home page and the pages read of a crawl for a check of both, or the error to return.
+- **A challenge answered with 200 or 202 is no page of the site.** `sampled` leaves such a page out, and `htmlOf`, `legalPages`
+  and `findPages` give nothing for it. A feature (`applies_when.feature`) or a jurisdiction is no longer read from one.
+- `just-standards/sdk/legal`: `readLegalPage` gives a page the host refused the checker (`answerOf`) a `problem` and
+  `refused: true`. A check says it couldn't measure it, never that the page falls short.
+- `htmlPages` is an error when no page was read, never an empty list.
+
+## 0.16.0
+
+### For hosts
+
 - **Chromium starts with its own sandbox.** On Linux that needs unprivileged user namespaces; where it
   can't start (Docker's default seccomp profile, Ubuntu 23.10+ with AppArmor's restriction, some CI), browser items are `error` with a
   message that says so, and no Chromium is started without the sandbox. Upgrade step: allow user namespaces, or set

@@ -13,6 +13,7 @@ export {
   CouldntMeasureReason,
   Feature,
   FixMode,
+  HomeAnswer,
   Interval,
   Item,
   Jurisdiction,

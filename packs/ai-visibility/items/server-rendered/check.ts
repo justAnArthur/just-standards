@@ -1,8 +1,8 @@
 import type { Page } from 'playwright-core'
-import { type Context, crawl, get, type Outcome, pathOf, resolve, sameForUa, sameUrl, type Visit } from 'just-standards/sdk'
+import { type Context, crawl, get, type Outcome, pathOf, resolve, sameUrl, type Visit } from 'just-standards/sdk'
 import type { DomDocument } from 'just-standards/sdk/dom'
-import { challenged } from 'just-standards/sdk/firewall'
 import { short, some } from 'just-standards/sdk/site'
+import { unreadReason } from 'just-standards/sdk/firewall'
 
 declare const document: DomDocument
 
@@ -179,13 +179,14 @@ function overlap(a: Set<string>, b: Set<string>) {
 /**
  * Every crawled page's HTML as served, before any JavaScript runs, carries its own main content (not filler,
  * not one shell repeated on every page), and the visited pages' text in a browser is mostly in that HTML already (not
- * drawn by JavaScript). What Googlebot and GPTBot get on the home page is compared and reported.
+ * drawn by JavaScript).
  */
 export default async function serverRendered(visits: Visit[], { asset }: Context): Promise<Outcome> {
   if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
   const crawled = await crawl(asset.url, PAGES)
   const home = crawled[0]
-  if (!home || home.status !== 200) return { state: 'error', evidence: `${asset.url} answered ${home?.status || `nothing (${home?.error})`}` }
+  if (!home || home.status !== 200)
+    return { state: 'error', ...(home?.status ? unreadReason(home) : {}), evidence: `${asset.url} answered ${home?.status || `nothing (${home?.error})`}` }
   const pages = crawled.filter(page => page.status === 200 && page.sent)
   const probes = visits.flatMap(visit => (visit.status === 200 && visit.probe ? [{ visit, rendered: visit.probe as Rendered }] : []))
   const renderedFor = (page: { url: string; final: string }) =>
@@ -227,32 +228,14 @@ export default async function serverRendered(visits: Visit[], { asset }: Context
     if (problem) failures.unshift(`${pathOf(visit.final)}: ${problem}`)
   }
   if (failures.length) return { state: 'fail', evidence: `${some(failures)} (${pages.length} pages)` }
-  // what crawlers get, asked for with their user agents from the checker's address: a firewall may refuse an impersonator,
-  // and a page may vary by request, so a difference is reported, not failed (ai-crawlers and seo/indexable judge access)
-  const note = [await crawlersNote(home.final)].filter(Boolean).join('; ')
   // a short page the visit had no time to render may be a shell: a person opens it
   if (unrendered.length)
     return {
       state: 'manual',
-      evidence: `every page read has its own content in the HTML as served (${pages.length} pages, ${visits.length} in a browser); not rendered in the time a visit has, short as served: ${some(unrendered, 3, ', ')}: open them in a browser to see whether JavaScript draws them${note ? `; to improve: ${note}` : ''}`,
+      evidence: `every page read has its own content in the HTML as served (${pages.length} pages, ${visits.length} in a browser); not rendered in the time a visit has, short as served: ${some(unrendered, 3, ', ')}: open them in a browser to see whether JavaScript draws them`,
     }
   return {
     state: 'pass',
-    evidence: `every page's HTML as served has its own content, and a browser shows what the HTML already says (${pages.length} pages, ${visits.length} in a browser)${note ? `; to improve: ${note}` : ''}`,
-  }
-}
-
-const GOOGLEBOT = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'
-
-/** A difference in what Googlebot and GPTBot get on the home page, or why it can't be told. */
-async function crawlersNote(url: string) {
-  try {
-    const response = await get(url, { headers: { 'user-agent': GOOGLEBOT }, cache: 'no-store' })
-    await response.body?.cancel()
-    if (response.status !== 200 || challenged(response))
-      return `the home page answers ${response.status} to Googlebot's user agent from the checker's address, so what crawlers get wasn't compared`
-    return await sameForUa(['googlebot', 'gptbot'], url)
-  } catch (error) {
-    return `what crawlers get wasn't compared (${(error as Error).message})`
+    evidence: `every page's HTML as served has its own content, and a browser shows what the HTML already says (${pages.length} pages, ${visits.length} in a browser)`,
   }
 }

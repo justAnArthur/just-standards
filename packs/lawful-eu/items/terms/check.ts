@@ -3,6 +3,7 @@ import { htmlOf, linksOf, pathOf, PRIVACY, TERMS, TERMS_HREF } from 'just-standa
 import { baselineOf, type LegalPage, type Lexicon, matchIn, readLanguage, readLegalPage, reads, rendersInBrowser } from 'just-standards/sdk/legal'
 import { legalLinksOf } from '../../language.ts'
 import { salesSign } from '../../sells.ts'
+import { unreadHome } from 'just-standards/sdk/site'
 
 export { salesSign }
 
@@ -92,7 +93,7 @@ export function termsGaps(page: Extract<LegalPage, { text: string }>, lang: stri
 export default async function terms({ asset }: Context): Promise<Outcome> {
   if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
   const home = await htmlOf(asset.url)
-  if (!home) return { state: 'error', evidence: `${asset.url} did not answer 200` }
+  if (!home) return unreadHome({ asset })
   if (await rendersInBrowser(home.html))
     return {
       state: 'error',
@@ -123,7 +124,9 @@ export default async function terms({ asset }: Context): Promise<Outcome> {
     if (gaps.length) problems.push(`"${link.text}" ${pathOf(link.href)} ${gaps.join(', ')}`)
     else if ('text' in page) read.push({ label: `"${link.text}" ${pathOf(link.href)}`, text: page.text })
   }
-  if (read.length === 0) return { state: 'fail', evidence: problems.join('; ') }
+  // terms the host didn't let the checker read may hold what the others lack
+  const unread = pages.some(({ page }) => 'refused' in page)
+  if (read.length === 0) return unread ? { state: 'error', reason: 'refused', evidence: problems.join('; ') } : { state: 'fail', evidence: problems.join('; ') }
 
   const shown = read.slice(0, 3).map(page => page.label)
   const rest = problems.length ? `; ${problems.join('; ')}` : ''
@@ -137,7 +140,8 @@ export default async function terms({ asset }: Context): Promise<Outcome> {
     .map(([topic]) => topic)
   if (missing.length) {
     const where = lang ? ` in ${lang}` : ''
-    return { state: 'fail', evidence: `the site sells (${sells}), and ${shown.join(', ')} say nothing${where} about ${missing.join(', ')}${rest}` }
+    const evidence = `the site sells (${sells}), and ${shown.join(', ')} say nothing${where} about ${missing.join(', ')}${rest}`
+    return unread ? { state: 'error', reason: 'refused', evidence } : { state: 'fail', evidence }
   }
   return { state: 'pass', evidence: `${shown.join(', ')} cover the price, withdrawal or cancellation, and complaints${rest}` }
 }

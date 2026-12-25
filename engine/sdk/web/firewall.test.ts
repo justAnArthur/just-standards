@@ -41,5 +41,5 @@ test("refusal: a firewall's reason, or a plain refusal of the checker; nothing f
   expect(refusal(new Response('', { status: 200 }))).toBeUndefined()
   expect(refused(403)).toBe(true)
   expect(refused(503, new Headers({ 'cf-mitigated': 'challenge' }))).toBe(true)
-  expect(refused(200, new Headers({ 'x-vercel-mitigated': 'challenge' }))).toBe(false)
+  expect(refused(200, new Headers({ 'x-vercel-mitigated': 'challenge' }))).toBe(true)
 })

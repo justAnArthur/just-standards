@@ -3,7 +3,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { chmod, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { loopback } from '../sdk/testing/loopback.ts'
+import { loopback } from 'just-standards/sdk/testing/loopback'
 
 const CLI = join(import.meta.dir, 'standards.ts')
 /** Asks the judge once of any page with words on it. */

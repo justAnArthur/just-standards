@@ -37,7 +37,7 @@ async function firstByte(url: string): Promise<Sample> {
   const { response, ms } = await timed(url)
   await response.body?.cancel()
   const { cache, shown } = cacheOf(response.headers)
-  const challenge = refusal(response)
+  const challenge = refusal(response, true)
   return { ms, status: response.status, url: response.url || url, ...(cache ? { cache } : {}), ...(challenge ? { challenge } : {}), headers: shown }
 }
 
@@ -72,7 +72,8 @@ export default async function ttfb({ asset }: Context): Promise<Outcome> {
   }
   const last = runs.at(-1)!
   const turnedAway = [cold, ...runs, origin].find(sample => sample.challenge)
-  if (turnedAway) return { state: 'error', evidence: `${turnedAway.url}: ${turnedAway.challenge}` }
+  if (turnedAway) return { state: 'error', reason: 'refused', evidence: `${turnedAway.url}: ${turnedAway.challenge}` }
+  if (last.status >= 400) return { state: 'error', reason: 'unavailable', evidence: `${last.url} answered ${last.status} (${last.headers})` }
   if (last.status !== 200) return { state: 'fail', evidence: `${last.url} answered ${last.status} (${last.headers})` }
   const times = runs.map(run => Math.round(run.ms)).sort((a, b) => a - b)
   const median = times[Math.floor(times.length / 2)]!

@@ -1,4 +1,6 @@
 import { type Context, crawl, get, hostOf, local, type Outcome, type Page, pathOf, sameUrl, select } from 'just-standards/sdk'
+import { unlessUnread } from 'just-standards/sdk/links'
+import { refusal } from 'just-standards/sdk/firewall'
 import { htmlPages, PAGES, pool, some } from 'just-standards/sdk/seo'
 import { visibleText } from 'just-standards/sdk/text'
 
@@ -48,9 +50,15 @@ const wordsOf = (text: string) =>
  * canonical rightly folds into it, or another page, whose ranking the canonical hands away. Undefined when the other URL
  * can't be read.
  */
-async function sameAs(page: Page, href: string) {
+async function sameAs(page: Page, href: string, unread: string[]) {
   try {
     const response = await get(href)
+    const turnedAway = refusal(response)
+    if (turnedAway) {
+      await response.body?.cancel()
+      unread.push(`${pathOf(href)}: ${turnedAway}`)
+      return 'unread' as const
+    }
     if (response.status !== 200 || !/html/.test(response.headers.get('content-type') ?? '')) {
       await response.body?.cancel()
       return undefined
@@ -69,11 +77,17 @@ async function sameAs(page: Page, href: string) {
  * A canonical built from the request URL names every spelling of a page as its own: the duplicates it exists to fold
  * together. The page asked for with a tracking parameter must still name the clean URL.
  */
-async function echoes(page: Page) {
+async function echoes(page: Page, unread: string[]) {
   const url = new URL(page.final)
   url.search = url.search ? `${url.search}&${PROBE}` : `?${PROBE}`
   try {
     const response = await get(url.href)
+    const turnedAway = refusal(response)
+    if (turnedAway) {
+      await response.body?.cancel()
+      unread.push(`${pathOf(url.href)}: ${turnedAway}`)
+      return undefined
+    }
     if (response.status !== 200 || !/html/.test(response.headers.get('content-type') ?? '')) {
       await response.body?.cancel()
       return undefined
@@ -124,18 +138,21 @@ export default async function canonicalSelf(ctx: Context): Promise<Outcome> {
     else if (note) notes.set(note.replace(/ \(.*$/, ''), [...(notes.get(note.replace(/ \(.*$/, '')) ?? []), pathOf(page.url)])
     if (!problem && !href && note !== 'no canonical') clean.push(page)
   }
-  const copies = await pool(elsewhere, 2, ({ page, href }) => sameAs(page, href))
+  const unread: string[] = []
+  const copies = await pool(elsewhere, 2, ({ page, href }) => sameAs(page, href, unread))
   elsewhere.forEach(({ page, href }, i) => {
     const copy = copies[i]
+    if (copy === 'unread') return
     if (copy === true) notes.set('a copy naming its original', [...(notes.get('a copy naming its original') ?? []), pathOf(page.url)])
     else
       problems.push(`${pathOf(page.url)}: the canonical is ${href}, ${copy === false ? 'another page than this one' : "which doesn't answer 200 with a page"}`)
   })
   const probed = clean.slice(0, PROBED)
-  for (const echo of await pool(probed, PROBED, echoes)) if (echo) problems.push(echo)
+  for (const echo of await pool(probed, PROBED, page => echoes(page, unread))) if (echo) problems.push(echo)
   const sample = `${pages.length} pages, ${probed.length} asked for again with ?${PROBE}`
   const also = notes.size ? `; to improve: ${[...notes].map(([note, on]) => `${note} on ${some(on, 3, ', ')}`).join('; ')}` : ''
   if (problems.length) return { state: 'fail', evidence: `${some(problems)} (${sample})${also}` }
+  if (unread.length) return unlessUnread({ state: 'pass', evidence: sample }, unread, 'missing')
   if (!clean.length) return { state: 'pass', evidence: `no page names a canonical, so search engines pick one themselves (${sample})${also}` }
   return { state: 'pass', evidence: `every page that names a canonical names its own clean URL (${sample})${also}` }
 }

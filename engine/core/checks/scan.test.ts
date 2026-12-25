@@ -10,7 +10,7 @@ import { AiBudgetSpent, budgetFromEnv, dailyBudget, noBudget, runBudget } from '
 import { scan, SCAN_MODEL, scanItems } from './scan.ts'
 import { checkCell } from './cells.ts'
 import { PrivateAddressError } from './web/index.ts'
-import { site } from '../../sdk/testing/web.ts'
+import { site } from 'just-standards/sdk/testing/web'
 
 const SDK = join(import.meta.dir, '../../sdk/index.ts')
 const JUDGE = `import { ai, type Context } from '${SDK}'\nexport default (ctx: Context) => ai({ kind: 'ai', model: 'haiku', prompt: 'Judge the heading.', pages: ['/'] }, ctx)\n`

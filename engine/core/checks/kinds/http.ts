@@ -1,4 +1,4 @@
-import { assertValue, get, isPreview, mitigation, reasonOf, refused, wasRetried, whyUnanswered } from '../expect.ts'
+import { answerOf, assertValue, get, isPreview, mitigation, reasonOf, refusedAt, sameUrl, unreadReason, wasRetried, whyUnanswered } from '../expect.ts'
 import {
   decode,
   jsonLdNodes,
@@ -120,7 +120,7 @@ async function jsonldOne({ jsonld: spec }: Extract<HttpExpect, { jsonld: unknown
 }
 
 /** The first way one page misses one expectation, or undefined. `response` needs only its status and headers. */
-export async function expectOne(expect: HttpExpect, response: Pick<Response, 'status' | 'headers'>, body: string, url: string) {
+export async function expectOne(expect: HttpExpect, response: Pick<Response, 'status' | 'headers'>, body: string, url: string, home: string) {
   if ('status' in expect) {
     return response.status === expect.status ? undefined : `${url} answered ${response.status}, expected ${expect.status}`
   }
@@ -129,7 +129,7 @@ export async function expectOne(expect: HttpExpect, response: Pick<Response, 'st
   if ('header' in expect) return assertValue(`header ${expect.header}`, response.headers.get(expect.header) ?? undefined, expect, url)
   if ('body' in expect) return assertValue(`body of ${url}`, body, expect, url, expect.visible_text ? { text: await textOf(body) } : undefined)
   if ('jsonld' in expect) return jsonldOne(expect, body, url)
-  if ('same_for_ua' in expect) return sameForUa(expect.same_for_ua, url)
+  if ('same_for_ua' in expect) return sameForUa(expect.same_for_ua, url, home)
   return selectOne(expect, body, url)
 }
 
@@ -145,27 +145,21 @@ export async function http(check: HttpCheck, { asset }: Context): Promise<Outcom
     } catch (error) {
       return { state: 'error', ...reasonOf(whyUnanswered(error)), evidence: `${url} did not respond (${(error as Error).message})` }
     }
-    if (response.status >= 500) return { state: 'error', reason: 'unavailable', evidence: `${url} answered ${response.status}` }
-    // a firewall's bot challenge (Vercel, Cloudflare) is not the site: its page has a viewport and a theme-color of its own
+    // nor is a refusal, unless the item asks for exactly that answer; a firewall's marked answer is never the site's
     const mitigated = mitigation(response.headers)
-    const after = wasRetried(response.headers) ? ' after retry' : ''
-    if (mitigated) {
-      await response.body?.cancel()
-      return {
-        state: 'error',
-        reason: 'refused',
-        evidence: `${url} answered ${response.status}: the host's firewall challenged the checker${after} (${mitigated})`,
-      }
-    }
-    // nor is a refusal (401, 403, 429), unless the item asks for exactly that answer
     const asked = request.expect.some(expect => 'status' in expect && expect.status === response.status)
-    if (refused(response.status, response.headers) && !asked) {
+    const marked = !!mitigated
+    // a server error serves nothing, nor does a home page that answers any other error that is no refusal
+    const unserved =
+      answerOf(response.status, response.headers) === 'unavailable' || (!asked && sameUrl(url, asset.url) && unreadReason(response).reason === 'unavailable')
+    if (!marked && unserved) return { state: 'error', reason: 'unavailable', evidence: `${url} answered ${response.status}` }
+    if (marked || (!asked && (await refusedAt(response, url, asset.url)))) {
       await response.body?.cancel()
-      return {
-        state: 'error',
-        reason: 'refused',
-        evidence: `${url} answered ${response.status}: the host refused the checker${after}, so the page wasn't read`,
-      }
+      const after = wasRetried(response.headers) ? ' after retry' : ''
+      const why = mitigated
+        ? `the host's firewall challenged the checker${after} (${mitigated})`
+        : `the host refused the checker${after}, so the page wasn't read`
+      return { state: 'error', reason: 'refused', evidence: `${url} answered ${response.status}: ${why}` }
     }
     // a page's HTML is read as visitors see it: React's streamed content swapped into place
     const text = await response.text()
@@ -173,7 +167,7 @@ export async function http(check: HttpCheck, { asset }: Context): Promise<Outcom
     for (const expect of request.expect) {
       let failure: string | undefined
       try {
-        failure = await expectOne(expect, response, body, url)
+        failure = await expectOne(expect, response, body, url, asset.url)
       } catch (error) {
         if (error instanceof Unverifiable) return { state: 'error', ...reasonOf(error.reason), evidence: error.message }
         throw error
