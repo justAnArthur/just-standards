@@ -82,6 +82,34 @@ from it, and `standards scan <url> --json` (row 7) outputs exactly this shape.
   line, without control characters. They are the site's words: show them as text. None of them costs the site a request.
   Only the final result has a finding's pages under the `url` that `crawl` has for them: a line of `--stream`, or what `onResult` gives while the
   scan runs, may name the same page by its other address.
+- `journey` (additive to v1, optional): only on a scan asked for one (`--journey <dir>`, `journey` of `scan`), never in a joined result.
+  After the checks, a model walks the site toward one task, `task`: `booking`, `price` or `contact`, the first of them the crawled pages
+  show the site to have. It walks twice. It is in no count, list or exit code. `Journey` in `just-standards/schema` is its zod schema.
+  - `state` `reached`: both runs ended at a text the program then found on a page the run was shown, `proof` (`url`, `text`). It means only
+    that the program saw those words there. It is no promise that the price or the fact is right, and a page's words could have been written
+    to be quoted.
+  - `state` `stopped`: both runs stopped at the same thing and the program confirmed it. This is the only finding. `proof.kind`: `covered`
+    (something lies over `control`; `asks_data` where it asks for the visitor's details), `status` (a page of the way answered `status`),
+    `unchanged` (pressing `control` did nothing).
+  - `state` `unclear`: nothing is said of the site. `reason`: `runs_differ` (the runs didn't end alike), `no_proof` (nothing the program
+    could confirm), `request_refused` (the page wanted to send something, and nothing is sent), `refused` (the site turned the checker away),
+    `page_moves` (the page changed by itself where it mattered), `time`, `budget`, `robots` (`robots.txt` keeps the way off limits),
+    `error` (ours).
+  - `state` `not_walked`: no finding and no walk to speak of. `reason`: `no_task` (no page shows one of the three), `no_crawl` (no check of
+    the scan read the site), `budget` (no room for $0.40 of AI), `prerequisite` (no Claude Code, or not signed in), `time`, `refused`,
+    `unavailable` (the home page wasn't served), `error` (ours, the folder that can't be written among them). `task` is absent where none
+    was chosen.
+  - `runs`: each run's `outcome`, time and `steps` (address, title, what was acted on, how it went, the picture's path). A step `refused` by
+    `fence`, `guard` or `network` is ours, not the site's. `cost_usd` is what the model reported, `uncounted_usd` what it never reported,
+    counted at its most.
+  - What makes it safe without an account: the walk only reads. Only `GET` and `HEAD` are sent, no form is submitted or filled with a
+    person's details, `robots.txt` is kept, and nothing is signed in to. A link a site acts on by being read is read, as a crawler would.
+  - All its text is the site's: show it as text. Every query parameter of an address keeps its name and loses its value. It has no answer of
+    the model, no typed word and no refused request.
+  - The folder holds `<task>/<run>/` with a picture of each step and `steps.json`, which keeps more than v1 does. It is for looking into a
+    result, not for showing to visitors.
+
+  Upgrade step for a strict reader: add `journey: Journey.optional()` (from `just-standards/schema`) before you ask for one.
 - `not_applicable`: items that don't apply to this site, with the reason.
 - `states`: the words to show for each state. Never "compliant", "certified" or "guaranteed".
 
