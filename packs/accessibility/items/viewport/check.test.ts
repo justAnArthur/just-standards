@@ -58,7 +58,11 @@ test('junk: width=device-width beside a bogus initial-scale=0.1 fails', async ()
 })
 
 test('junk: a right viewport on the home page alone fails on the inner page', async () => {
-  expect(await viewport(innerOnly.ctx())).toMatchObject({ state: 'fail', evidence: expect.stringContaining('/booking') })
+  expect(await viewport(innerOnly.ctx())).toMatchObject({
+    state: 'fail',
+    evidence: expect.stringContaining('/booking'),
+    pages: [new URL('/booking', innerOnly.url).href],
+  })
 })
 
 test('junk: a second, clean viewport tag does not hide one that turns zoom off', async () => {

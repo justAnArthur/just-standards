@@ -117,3 +117,15 @@ test('evidence names the source an optimizer resizes', () => {
   )
   expect(shown('https://a.sk/van.jpg')).toBe('https://a.sk/van.jpg')
 })
+
+test('a broken image counts for every page it stands on; the one the evidence names comes first', async () => {
+  const served = site({
+    '/': html('', '<a href="/a">a</a>'),
+    '/a': html('', '<img src="/gone.jpg" alt=""><a href="/b">b</a>'),
+    '/b': html('', '<img src="/gone.jpg" alt=""><img src="/b.jpg" alt="">'),
+  })
+  afterAll(() => served.server.stop(true))
+  const outcome = await brokenImages(served.ctx())
+  expect(outcome.evidence).toContain('/gone.jpg answered 404 (on /a)')
+  expect(outcome.pages).toEqual(['/a', '/b'].map(path => new URL(path, served.url).href))
+})

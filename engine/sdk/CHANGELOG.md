@@ -2,6 +2,25 @@
 
 What changed for pack authors, newest first. The SDK ships in the `just-standards` package; its version is the package's.
 
+## 0.18.0 (not released yet)
+
+### Breaking for hosts that read the v1 result strictly
+
+- **The v1 result says which pages the scan read, and where a finding is** (engine/contract/sample-result.md), all optional and additive:
+  `crawl` on the result; `pages` and `pages_total` on a not met finding of `accessibility/viewport`, `seo/indexable`, `content/broken-images`,
+  `content/no-placeholder` and `content/contact-reachable`; `links` and `links_total` on one of `seo/internal-links`. Upgrade step, before
+  the engine: add to the result `crawl: Crawl.optional()`, and to a finding `pages: z.array(z.string()).optional()`,
+  `pages_total: z.number().optional()`, `links: z.array(LinkProblem).optional()` and `links_total: z.number().optional()`, with `Crawl` and
+  `LinkProblem` from `just-standards/schema`. A reader that ignores unknown keys needs nothing.
+- `standards check --json` gives the same four keys on a result's line. No check changed its verdict, its words or its version, and no request more
+  goes to a site.
+
+### For pack authors
+
+- `just-standards/sdk/links`: `pagesFound(problems)` gives a failing outcome its `pages`, and `linksFound(links)` its `links`, within their limits.
+  Keep each problem as `{ page, said }` (`PageProblem`) and make the evidence of the same list, so that the two can't disagree. Give none where the
+  finding is about the whole site.
+
 ## 0.17.0
 
 ### For hosts

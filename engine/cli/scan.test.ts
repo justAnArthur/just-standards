@@ -5,7 +5,7 @@ import { chmod, mkdtemp, rm } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { loopback } from 'just-standards/sdk/testing/loopback'
-import { Basis, BUNDLED_PACKS, CouldntMeasureReason, HomeAnswer, loadPacks, SiteTiming } from '../core/workspace/index.ts'
+import { Basis, BUNDLED_PACKS, CouldntMeasureReason, Crawl, HomeAnswer, loadPacks, SiteTiming } from '../core/workspace/index.ts'
 import type { Finding, ScanReport } from '../core/fix/index.ts'
 
 const CLI = join(import.meta.dir, 'standards.ts')
@@ -42,11 +42,12 @@ function shapeOf(values: Json[]): Shape {
 /**
  * Where `value` leaves the sample's shape: a key it lacks or adds, a type it changes. A finding's `basis` is the item's
  * typed basis, whose optional fields (a source's `section`, a practice's `references`) a sample may not show: it is held
- * to the `Basis` schema instead. So is `site_timing` to `SiteTiming`: a median is absent where nothing was timed, which one
+ * to the `Basis` schema instead. So is `crawl` to `Crawl`, and `site_timing` to `SiteTiming`: a median is absent where nothing was timed, which one
  * sample can't show.
  */
 function mismatches(value: Json, shape: Shape, at = '$'): string[] {
   if (/\.basis$/.test(at)) return Basis.safeParse(value).success ? [] : [`${at} is not a Basis`]
+  if (at === '$.crawl') return Crawl.safeParse(value).success ? [] : [`${at} is not a Crawl`]
   if (at === '$.site_timing') return SiteTiming.safeParse(value).success ? [] : [`${at} is not a SiteTiming`]
   const type = typeOf(value)
   if (!shape.types.has(type)) return [`${at} is ${type}, the sample has ${[...shape.types].join(' or ')}`]
@@ -107,7 +108,19 @@ test('standards scan --json has the sample result’s structure and keeps its ru
     expect(finding.item).toBe('ai-visibility/reachable')
     expect(HomeAnswer.safeParse(finding.answer).success).toBe(true)
   }
-  const additive = new Set(['reason', 'answer'])
+  // where a finding is, additive too: on not met ones only, and every page of it is one the scan read and the evidence is about
+  const read = new Set(scanned.crawl!.pages.map(page => page.url))
+  expect(scanned.crawl!.pages[0]).toMatchObject({ url: scanned.url, via: 'home', status: 200, title: 'Požičovňa áut v Bratislave · Acme' })
+  const placed = scanned.findings.filter(finding => finding.pages || finding.links)
+  for (const { state, pages = [], links = [] } of placed) {
+    expect(state).toBe('not_met')
+    for (const page of [...pages, ...links.flatMap(link => link.pages.map(({ url }) => url))]) expect(read).toContain(page)
+  }
+  expect(placed.find(finding => finding.item === 'seo/internal-links')!.links).toEqual([
+    { href: `${scanned.url}rezervacia`, status: 404, pages: [{ url: scanned.url, text: 'Rezervovať' }], pages_total: 1 },
+  ])
+  expect(placed.find(finding => finding.item === 'content/contact-reachable')!.pages).toEqual([scanned.url])
+  const additive = new Set(['reason', 'answer', 'pages', 'pages_total', 'links', 'links_total'])
   const result: ScanReport = {
     ...scanned,
     findings: scanned.findings.map(finding => Object.fromEntries(Object.entries(finding).filter(([key]) => !additive.has(key))) as unknown as Finding),
@@ -187,7 +200,8 @@ test('standards scan --max-seconds prints the whole v1 result soon after the lim
     // the screenshots count in the limit too
     expect(stderr).toContain('no desktop screenshot')
     const result = JSON.parse(stdout) as ScanReport
-    expect(mismatches({ ...result, findings: [] } as unknown as Json, shapeOf([(await Bun.file(SAMPLE).json()) as Json]))).toEqual([])
+    // the crawl had not ended: there is none, rather than half of one
+    expect(mismatches({ ...result, findings: [] } as unknown as Json, shapeOf([(await Bun.file(SAMPLE).json()) as Json]))).toEqual(['$.crawl is missing'])
     expect(result.summary).toMatchObject({ met: 0, of: 0, couldnt_measure: result.findings.length })
     const unfinished = result.findings.filter(finding => finding.evidence === "the scan's time ran out before this check finished")
     expect(unfinished.length).toBeGreaterThan(50)

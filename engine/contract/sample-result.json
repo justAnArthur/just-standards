@@ -1196,6 +1196,9 @@
       "severity": "must",
       "state": "not_met",
       "evidence": "/just-agents/: the footer has no tel:, mailto: or contact link (1 pages checked)",
+      "pages": [
+        "https://justanarthur.github.io/just-agents/"
+      ],
       "basis": {
         "kind": "source",
         "sources": [
@@ -1595,5 +1598,15 @@
       "timed_out": 0,
       "dropped": 0
     }
+  },
+  "crawl": {
+    "limit": 20,
+    "pages": [
+      {
+        "url": "https://justanarthur.github.io/just-agents/",
+        "status": 200,
+        "via": "home"
+      }
+    ]
   }
 }

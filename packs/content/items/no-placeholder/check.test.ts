@@ -68,7 +68,11 @@ afterAll(() => [clean, dirty].forEach(s => s.server.stop(true)))
 test('passes clean pages, fails a leftover naming its page', async () => {
   expect((await noPlaceholder(clean.ctx())).state).toBe('pass')
   const outcome = await noPlaceholder(dirty.ctx())
-  expect(outcome).toEqual({ state: 'fail', evidence: '/fleet: a value rendered as text "undefined" (2 pages checked)' })
+  expect(outcome).toEqual({
+    state: 'fail',
+    evidence: '/fleet: a value rendered as text "undefined" (2 pages checked)',
+    pages: [new URL('/fleet', dirty.url).href],
+  })
 })
 
 describe('junk: what the old dictionary let through', () => {

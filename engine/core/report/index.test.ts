@@ -1,7 +1,7 @@
 // Results of several scans joined into one valid v1 result: each item's newest, with its own date.
 import { describe, expect, test } from 'bun:test'
 import { z } from 'zod'
-import { Area, Basis, CouldntMeasureReason, HomeAnswer, Severity } from 'just-standards/schema'
+import { Area, Basis, CouldntMeasureReason, Crawl, HomeAnswer, LinkProblem, Severity } from 'just-standards/schema'
 import sample from '../../contract/sample-result.json'
 import { assemble, Coverage, coveredBy, type Finding, type FindingState, JoinError, joinResults as joinAt, type ScanReport } from './index.ts'
 
@@ -302,5 +302,36 @@ describe('a finding with `answer`, additive to v1', () => {
     const scan = scanned({ at: '2026-12-16', checked: { a: 'not_met' }, rest: {} })
     const joined = joinResults([{ ...scan, findings: scan.findings.map(finding => ({ ...finding, answer })) }])
     expect(joined.findings.map(finding => finding.answer)).toEqual([answer])
+  })
+})
+
+describe('where a finding is, additive to v1', () => {
+  const keys = {
+    pages: ['https://acme.test/a'],
+    pages_total: 21,
+    links: [{ href: 'https://acme.test/x', status: 404, pages: [], pages_total: 1 }],
+    links_total: 1,
+  }
+  const finding = { ...sample.findings[0]!, ...keys }
+  const scan = scanned({ at: '2026-12-16', checked: { a: 'not_met' }, rest: {} })
+  const crawl: Crawl = { limit: 20, pages: [{ url: 'https://acme.test/', status: 200, via: 'home' }] }
+
+  test('is refused by a strict finding until that adds the keys as the changelog says', () => {
+    const strict = z.strictObject(Object.fromEntries(Object.keys(sample.findings[0]!).map(key => [key, z.unknown()])))
+    expect(strict.safeParse(finding).error?.issues).toMatchObject([{ code: 'unrecognized_keys', keys: Object.keys(keys) }])
+    const upgraded = strict.extend({
+      pages: z.array(z.string()).optional(),
+      pages_total: z.number().optional(),
+      links: z.array(LinkProblem).optional(),
+      links_total: z.number().optional(),
+    })
+    expect(upgraded.safeParse(finding).success).toBe(true)
+    expect(upgraded.safeParse(sample.findings[0]).success).toBe(true)
+  })
+
+  test('stays on a finding through a join; the crawl is of one scan, and leaves with it', () => {
+    const joined = joinResults([{ ...scan, crawl, findings: scan.findings.map(one => ({ ...one, ...keys })) }])
+    expect(joined.findings[0]).toMatchObject(keys)
+    expect(joined).not.toHaveProperty('crawl')
   })
 })
