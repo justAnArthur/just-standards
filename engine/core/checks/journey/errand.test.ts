@@ -17,6 +17,11 @@ describe('speaksOf', () => {
     for (const text of ['Contact us', 'Kontakt', 'Kontakty', 'Контакты']) expect(speaksOf('contact', text), text).toBe(true)
   })
 
+  test('the noun "book" is no booking', () => {
+    for (const text of ['Buy my book', 'The book', '/the-book', 'Book club']) expect(speaksOf('booking', text), text).toBe(false)
+    for (const text of ['Book', '/en/book', 'book.html', 'Book online', 'Book a table', 'Book your stay']) expect(speaksOf('booking', text), text).toBe(true)
+  })
+
   test('not inside a longer word, and not ordering', () => {
     for (const text of ['Bookmark', 'Order now', 'Buy', 'Facebook']) expect(speaksOf('booking', text), text).toBe(false)
   })

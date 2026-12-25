@@ -137,6 +137,13 @@ describe('status', () => {
     for (const run of [errored(1, 0), errored(1, 404, 200), errored(1, 404, 404, {}, { via: 'typed' }), errored(1, 404, 404, {}, { kind: 'search' })])
       expect(proofOf('price', run)).toBeUndefined()
   })
+
+  test('a dead link that is not of the task is no finding', () => {
+    const about = errored(1, 404, 404, {}, { url: `${site}/about`, target: { role: 'link', name: 'About us', box: { x: 0, y: 0, w: 1, h: 1 }, shot: 'a.jpg' } })
+    expect(proofOf('price', about)).toBeUndefined()
+    const named = errored(1, 404, 404, {}, { url: `${site}/p7`, target: { role: 'link', name: 'Prices', box: { x: 0, y: 0, w: 1, h: 1 }, shot: 'a.jpg' } })
+    expect(proofOf('price', named)?.kind).toBe('status')
+  })
 })
 
 describe('covered', () => {
@@ -182,6 +189,11 @@ describe('unchanged', () => {
     }
   })
 
+  test('a form field only takes the focus', () => {
+    const field = base(1, { press: { step: 2, control: { name: 'Price', field: true }, first: quiet, again: quiet } })
+    expect(proofOf('price', field)).toBeUndefined()
+  })
+
   test('a control not of the task', () => {
     expect(proofOf('price', unchanged(1, {}, {}, 'Menu'))).toBeUndefined()
   })
@@ -211,7 +223,6 @@ describe('two runs', () => {
   test('the most telling reason, and no finding under it', () => {
     const cases: [Partial<Run>, string][] = [
       [{ robots: true }, 'robots'],
-      [{ moved: true }, 'page_moves'],
       [{ gated: true }, 'request_refused'],
       [{ ended: 'refused' }, 'refused'],
       [{ ended: 'budget' }, 'budget'],
@@ -224,8 +235,17 @@ describe('two runs', () => {
     }
   })
 
-  test('a page that moves by itself proves nothing, not even a quote', () => {
-    expect(proofOf('price', { ...reached(1, '5 €'), moved: true })).toBeUndefined()
+  test('a page that moves by itself still shows a quote, a status and a cover, never an unchanged press', () => {
+    for (const run of [reached(1, '5 €'), errored(1, 404), covered(1)]) expect(proofOf('price', { ...run, moved: true })).toBeDefined()
+    expect(proofOf('price', { ...unchanged(1), moved: true })).toBeUndefined()
+  })
+
+  test('page_moves only where it mattered', () => {
+    const moving = (run: 1 | 2) => ({ ...unchanged(run), moved: true })
+    expect(verdict(moving)).toEqual({ state: 'unclear', reason: 'page_moves' })
+    expect(verdict(run => base(run, { moved: true, ended: 'moves' }))).toEqual({ state: 'unclear', reason: 'page_moves' })
+    expect(verdict(run => base(run, { moved: true }))).toEqual({ state: 'unclear', reason: 'no_proof' })
+    expect(verdict(run => ({ ...errored(run, 404), moved: true })).state).toBe('stopped')
   })
 })
 
@@ -242,6 +262,10 @@ describe('shown', () => {
     answer: 'the answer',
     result: { ...run.result, quoteRefused: 'short' },
     refusedRequests: [{ method: 'POST', url: `${site}/x`, atStep: 1 }],
+  })
+
+  test('a parameter without `=` is a value', () => {
+    expect(shown(record(1, 'not-reachable', [step(1, `${site}/?abc123&q=1&&x=`)])).steps[0]!.url).toBe(`${site}/?q&x`)
   })
 
   test('query values are gone, names stay', () => {

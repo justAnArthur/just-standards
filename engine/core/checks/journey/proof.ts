@@ -15,10 +15,14 @@ export type Verdict = PickEach<Journey, 'state' | 'reason' | 'proof'>
 /** Answers that say the asker was turned away, not that the page is broken. */
 const TURNED_AWAY = new Set([401, 403, 407, 429, 451, 503])
 
-/** An address as v1 carries it: each query parameter keeps its name and loses its value. */
+/** An address as v1 carries it: each query parameter keeps its name and loses its value; one without `=` is all value. */
 function cleanAddress(address: string) {
   const url = new URL(address)
-  url.search = [...url.searchParams.keys()].map(encodeURIComponent).join('&')
+  url.search = url.search
+    .slice(1)
+    .split('&')
+    .flatMap(part => (part.includes('=') ? part.slice(0, part.indexOf('=')) : []))
+    .join('&')
   return addressOf(url.href)
 }
 
@@ -53,11 +57,12 @@ function quoteProof(task: Task, { record, last }: Run): Proof | undefined {
   return { kind: 'quote', url: cleanAddress(seen.url), text: wordsOf(quote.text, JOURNEY_QUOTE_MAX), run: record.run, step: seen.n }
 }
 
-/** A link or button of the site led to an error the program got again: not the start page, nor a search. */
-function statusProof({ record, errorPage }: Run): Proof | undefined {
+/** A link or button of the task led to an error the program got again: not the start page, nor a search. */
+function statusProof(task: Task, { record, errorPage }: Run): Proof | undefined {
   if (!errorPage || errorPage.wall) return
   const step = record.steps[errorPage.step - 1]
   if (!step || (step.kind !== 'open' && step.kind !== 'click') || step.via === 'typed' || step.outcome.kind !== 'error') return
+  if (![step.target?.name ?? '', unescaped(new URL(step.url).pathname)].some(text => speaksOf(task, text))) return
   const { status } = step.outcome
   if (status < 400 || TURNED_AWAY.has(status) || errorPage.again !== status) return
   return { kind: 'status', url: cleanAddress(step.url), status, run: record.run, step: step.n }
@@ -75,18 +80,25 @@ function coveredProof(task: Task, { record, last, cover }: Run): Proof | undefin
   }
 }
 
-function unchangedProof(task: Task, { record, last, press }: Run): Proof | undefined {
-  if (!press || [press.first, press.again].some(effects => Object.values(effects).some(Boolean)) || !ofTask(task, press.control, last)) return
+function unchangedProof(task: Task, { record, last, press, moved }: Run): Proof | undefined {
+  // a page that changes by itself can't be judged by a press, and a field only takes the focus
+  if (
+    moved ||
+    !press ||
+    press.control.field ||
+    [press.first, press.again].some(effects => Object.values(effects).some(Boolean)) ||
+    !ofTask(task, press.control, last)
+  )
+    return
   return { kind: 'unchanged', url: cleanAddress(last.url), control: title(press.control.name), run: record.run, step: press.step }
 }
 
 /** What the program confirmed of a run; undefined where it confirmed nothing. */
 export function proofOf(task: Task, run: Run): Proof | undefined {
-  if (run.moved) return
   const { outcome } = run.record.result
   if (outcome === 'reached') return quoteProof(task, run)
   if (outcome !== 'not-reachable' || run.robots || run.gated) return
-  return statusProof(run) ?? coveredProof(task, run) ?? unchangedProof(task, run)
+  return statusProof(task, run) ?? coveredProof(task, run) ?? unchangedProof(task, run)
 }
 
 /** What two proofs must share to be one finding: their kind, their page and what on it. */
@@ -101,7 +113,7 @@ type Unclear = Extract<Journey, { state: 'unclear' }>['reason']
 function reasonOf(runs: [Run, Run], proofs: (Proof | undefined)[]): Unclear {
   const some = (of: (run: Run) => boolean) => runs.some(of)
   if (some(run => run.robots)) return 'robots'
-  if (some(run => run.moved)) return 'page_moves'
+  if (runs.some((run, i) => run.moved && !proofs[i] && (!!run.press || run.ended === 'moves'))) return 'page_moves'
   if (some(run => run.gated || (!!run.cover?.stillCovered && run.cover.barred.some(button => !button.asksData)))) return 'request_refused'
   if (some(run => run.ended === 'refused' || (!!run.errorPage && (run.errorPage.wall || TURNED_AWAY.has(run.errorPage.again))))) return 'refused'
   if (some(run => run.ended === 'budget')) return 'budget'

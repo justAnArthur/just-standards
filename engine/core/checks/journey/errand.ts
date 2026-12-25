@@ -27,7 +27,7 @@ const ERRANDS: Record<Task, Pick<Errand, 'goal' | 'lastSafeStep'>> = {
 /** Compared after `words()`: lower case, no accents. "order" and "buy" are not booking. */
 const WORDS: Record<Task, string[]> = {
   booking: [
-    ...['book', 'booking', 'bookings', 'reserve', 'reservation', 'reservations', 'appointment', 'appointments'],
+    ...['booking', 'bookings', 'reserve', 'reservation', 'reservations', 'appointment', 'appointments'],
     ...['buchen', 'buchung', 'reservieren', 'reservierung', 'termin', 'terminbuchung', 'terminvereinbarung'],
     ...['rezervovať', 'rezervácia', 'rezervácie', 'rezervujte', 'rezervuj'],
     ...['rezervace', 'objednat se'],
@@ -53,10 +53,15 @@ const PHRASES = Object.fromEntries(Object.entries(WORDS).map(([task, list]) => [
   string[]
 >
 
+// "book" is a noun too ("My book"): it books only alone, or before what one books
+const BOOKS = /^ book $| book (?:now|a|an|online|your|our|the next|table|appointment|room|rooms|tickets|visit|stay) /
+
 /** Whether a text holds one of the task's words, whole. */
 export function speaksOf(task: Task, text: string) {
   const spaced = ` ${words(text).join(' ')} `
-  return PHRASES[task].some(phrase => spaced.includes(phrase))
+  // a path's segments are each a text of their own
+  const books = () => text.split('/').some(part => BOOKS.test(` ${words(part.replace(/\.[a-z]+$/i, '')).join(' ')} `))
+  return PHRASES[task].some(phrase => spaced.includes(phrase)) || (task === 'booking' && books())
 }
 
 const SIGN = String.raw`[€£$₽¥]`

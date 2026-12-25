@@ -81,5 +81,5 @@ export interface Run {
   /** our gate refused something the page's content may hang on */
   gated: boolean
   /** why the run ended where the model didn't end it */
-  ended?: 'time' | 'budget' | 'prerequisite' | 'refused' | 'unavailable' | 'error'
+  ended?: 'time' | 'budget' | 'prerequisite' | 'refused' | 'unavailable' | 'error' | 'moves'
 }
