@@ -1,7 +1,6 @@
 // What a run proves and what two runs say together. Pure: the browser's facts are on the `Run`, and nothing is asked here.
 import { type Journey, JOURNEY_QUOTE_MAX, type JourneyProof, type JourneyRun, TITLE_MAX } from '../../workspace/index.ts'
-import { addressOf, EMAIL, phonesIn, wordsOf } from '../web/index.ts'
-import { keyOf } from '../web/crawl.ts'
+import { addressOf, EMAIL, keyOf, phonesIn, wordsOf } from '../web/index.ts'
 import { hasAmount, speaksOf, type Task } from './errand.ts'
 import type { RunRecord } from './evidence.ts'
 import type { Control, LastPage, Run } from './run.ts'
