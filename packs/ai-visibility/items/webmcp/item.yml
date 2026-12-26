@@ -1,0 +1,38 @@
+id: webmcp
+version: 1
+title: Tools offered to an agent in the browser say what they do
+label: WebMCP tools
+why: an agent picks a page's tool by its description and fills it in by its schema; one without them is not used, or used wrongly
+applies_to: [website]
+group: programs
+tags: [ai]
+severity: nice
+strength: substance
+scope: home
+owner_role: engineering
+basis:
+  kind: source
+  sources:
+    - title: "WebMCP (W3C Community Group draft)"
+      url: "https://webmachinelearning.github.io/webmcp/"
+      type: spec
+      section: "ToolManagerTool, NaturalLanguageProperties"
+    - title: "Chrome for Developers: WebMCP imperative API"
+      url: "https://developer.chrome.com/docs/ai/webmcp/imperative-api"
+      type: official-docs
+    - title: "Chrome for Developers: WebMCP declarative API"
+      url: "https://developer.chrome.com/docs/ai/webmcp/declarative-api"
+      type: official-docs
+      section: "toolname, tooldescription"
+manual:
+  - a tool does what its description says, and asks before it changes anything
+runs_on: anonymous
+cost: free
+interval: monthly
+check:
+  # only where the home page offers tools (registerTool, or a form with toolname): each has a name, a description and an
+  # input schema. The page is loaded once more with a recorder in the browser's place, and no tool is run
+  kind: browser
+  pages: [/]
+  viewport: desktop
+  script: check.ts

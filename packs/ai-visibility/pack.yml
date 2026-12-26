@@ -1,5 +1,5 @@
 id: ai-visibility
-version: 19
+version: 20
 title: AI visibility
 description: What AI assistants and their crawlers need to find, read and quote a site correctly; the site is built for search and AI alike.
 kind: outcome
@@ -19,7 +19,17 @@ items:
   - { id: prices, since: 19 }
   - { id: hidden-instructions, since: 19 }
   - { id: about, since: 19 }
+  # programs: only where the site offers them something
+  - { id: agent-catalog, since: 20 }
+  - { id: openapi, since: 20 }
+  - { id: api-errors, since: 20 }
+  - { id: mcp, since: 20 }
+  - { id: webmcp, since: 20 }
 changelog:
+  - version: 20
+    date: 2026-12-26
+    change: added
+    notes: "Added: agent-catalog, openapi, api-errors, mcp and webmcp (nice), a group of their own. Each applies only where the site has what it is about: a catalog for agents, an API it documents, an MCP server it names, WebMCP tools; elsewhere it is not applicable and counts for nothing. None asks a model and no tool is called. In a report: new rows."
   - version: 19
     date: 2026-12-26
     change: added

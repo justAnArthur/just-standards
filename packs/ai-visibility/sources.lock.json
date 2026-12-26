@@ -1,4 +1,25 @@
 {
+  "https://agenticresourcediscovery.org/spec/": {
+    "sha256": "182a120ac4edd822aa2296a30277069968e54e9c310f5b58a919b278ea816ae0",
+    "checked_at": "2026-12-26T07:49:25.998Z",
+    "items": [
+      "ai-visibility/agent-catalog"
+    ]
+  },
+  "https://developer.chrome.com/docs/ai/webmcp/declarative-api": {
+    "sha256": "7735136b2024be3b4891b7bef437a98d32caea69f49c87af50e589352aa1cebc",
+    "checked_at": "2026-12-26T07:49:27.986Z",
+    "items": [
+      "ai-visibility/webmcp"
+    ]
+  },
+  "https://developer.chrome.com/docs/ai/webmcp/imperative-api": {
+    "sha256": "28acca7be6e359741cbeacb2d66ea626001fd43f6dda31e9e1acebdf7a009393",
+    "checked_at": "2026-12-26T07:49:27.632Z",
+    "items": [
+      "ai-visibility/webmcp"
+    ]
+  },
   "https://developers.cloudflare.com/bots/concepts/bot/verified-bots/": {
     "sha256": "656d89f98cf8f844b91f25378f11cfc2c371529d951c873a1eff21249b46b23c",
     "checked_at": "2026-12-14T08:46:32.642Z",
@@ -114,11 +135,32 @@
       "ai-visibility/markdown"
     ]
   },
+  "https://modelcontextprotocol.io/specification/2026-07-28/basic/transports": {
+    "sha256": "3125dc75ec333b7f16676c0a9cfc4883cdcb524771953aca1cc544601b9137cf",
+    "checked_at": "2026-12-26T07:49:26.621Z",
+    "items": [
+      "ai-visibility/mcp"
+    ]
+  },
+  "https://modelcontextprotocol.io/specification/2026-07-28/server/tools": {
+    "sha256": "44ccfa4ee3e7ab55b5539e82f221382c19280ff4725cdd447c56e5fc8577d0e5",
+    "checked_at": "2026-12-26T07:49:26.709Z",
+    "items": [
+      "ai-visibility/mcp"
+    ]
+  },
   "https://schema.org/Offer": {
     "sha256": "f188a820c3ae68cf058abc94e69b38af83f3dea645c5a24e981652761f36f285",
     "checked_at": "2026-12-26T07:49:23.604Z",
     "items": [
       "ai-visibility/prices"
+    ]
+  },
+  "https://spec.openapis.org/oas/latest.html": {
+    "sha256": "86acf788af352a6a796c79f5b40c0f8ba667ed020559aa348705c8fe79b632cd",
+    "checked_at": "2026-12-26T07:49:26.286Z",
+    "items": [
+      "ai-visibility/openapi"
     ]
   },
   "https://support.apple.com/en-us/119829": {
@@ -149,6 +191,13 @@
       "ai-visibility/server-rendered"
     ]
   },
+  "https://webmachinelearning.github.io/webmcp/": {
+    "sha256": "46a6e69adecacf991872f22d9550b51ef29d8ea3fbbd74dbda25d1d8fdb8ebe2",
+    "checked_at": "2026-12-26T07:49:26.965Z",
+    "items": [
+      "ai-visibility/webmcp"
+    ]
+  },
   "https://www.rfc-editor.org/rfc/rfc7763.html": {
     "sha256": "a0c748c72311d846398e5902fb5da143b22dee8932b8abe3844d88cfcbec78d6",
     "checked_at": "2026-12-12T17:06:09.752Z",
@@ -161,7 +210,23 @@
     "checked_at": "2026-12-12T17:06:09.559Z",
     "items": [
       "ai-visibility/markdown",
-      "ai-visibility/not-found-markdown"
+      "ai-visibility/not-found-markdown",
+      "ai-visibility/api-errors"
+    ]
+  },
+  "https://www.rfc-editor.org/rfc/rfc9457.html": {
+    "sha256": "e9d49a1444ee552017a5bd3fc5dc7f4bbfb1288ca1c4f2656af664754bce47df",
+    "checked_at": "2026-12-26T07:49:26.434Z",
+    "items": [
+      "ai-visibility/api-errors"
+    ]
+  },
+  "https://www.rfc-editor.org/rfc/rfc9727.html": {
+    "sha256": "41332600f036746179dbaf88ace3b463761593d5ffa0a5e44b27a75a83d7d2de",
+    "checked_at": "2026-12-26T07:49:26.165Z",
+    "items": [
+      "ai-visibility/agent-catalog",
+      "ai-visibility/openapi"
     ]
   }
 }

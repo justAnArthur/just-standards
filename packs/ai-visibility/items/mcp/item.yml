@@ -1,0 +1,32 @@
+id: mcp
+version: 1
+title: The site's MCP server answers and describes its tools
+label: MCP server
+why: an assistant connects to a server by its address alone; one that doesn't answer, or lists tools without saying what they do, is never used
+applies_to: [website]
+group: programs
+tags: [ai, docs]
+severity: nice
+strength: substance
+scope: pages
+owner_role: engineering
+basis:
+  kind: source
+  sources:
+    - title: "Model Context Protocol: Transports"
+      url: "https://modelcontextprotocol.io/specification/2026-07-28/basic/transports"
+      type: spec
+      section: "Streamable HTTP"
+    - title: "Model Context Protocol: Tools"
+      url: "https://modelcontextprotocol.io/specification/2026-07-28/server/tools"
+      type: spec
+      section: "Listing tools; Tool"
+manual:
+  - a tool does what its description says; what a server lists after a sign-in
+runs_on: anonymous
+cost: free
+interval: monthly
+check:
+  # only where the site names its MCP server (a catalog for agents, llms.txt, a link of the home page): it answers the
+  # current revision or the older handshake, and each tool has a name, a description and an input schema. No tool is called
+  kind: script

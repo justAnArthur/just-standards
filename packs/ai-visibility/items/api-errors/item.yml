@@ -1,0 +1,32 @@
+id: api-errors
+version: 1
+title: The API says why a request failed, as data
+label: API errors
+why: a program reads the status and the body to decide whether to correct its request or try again; a web page or an empty answer tells it nothing
+applies_to: [website]
+group: programs
+tags: [ai, docs]
+severity: nice
+strength: substance
+scope: pages
+owner_role: engineering
+basis:
+  kind: source
+  sources:
+    - title: "RFC 9457: Problem Details for HTTP APIs"
+      url: "https://www.rfc-editor.org/rfc/rfc9457.html"
+      type: spec
+      section: "3"
+    - title: "RFC 9110: HTTP Semantics, client errors and Accept"
+      url: "https://www.rfc-editor.org/rfc/rfc9110.html"
+      type: spec
+      section: "15.5 Client Error 4xx (a representation containing an explanation); 12.5.1 Accept"
+  practice:
+    why: "RFC 9457 gives a form for errors and doesn't demand it: any JSON or XML that says why is met."
+runs_on: anonymous
+cost: free
+interval: monthly
+check:
+  # only where the site's own API is described: one GET that must fail (an id that doesn't exist, or a missing key) answers a client error with a
+  # body a program can read
+  kind: script

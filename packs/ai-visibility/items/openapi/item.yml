@@ -1,0 +1,32 @@
+id: openapi
+version: 1
+title: The site's API is described for programs
+label: OpenAPI
+why: an agent or a developer's tool can call an API it has a description of; from prose alone it guesses the addresses and never learns how a call fails
+applies_to: [website]
+group: programs
+tags: [ai, docs]
+severity: nice
+strength: substance
+scope: pages
+owner_role: engineering
+basis:
+  kind: source
+  sources:
+    - title: "OpenAPI Specification"
+      url: "https://spec.openapis.org/oas/latest.html"
+      type: spec
+      section: "OpenAPI Object; Operation Object; Responses Object (known errors)"
+    - title: "RFC 9727: api-catalog, a well-known URI to help discovery of APIs"
+      url: "https://www.rfc-editor.org/rfc/rfc9727.html"
+      type: spec
+      section: "2 and 4: the well-known URI and its linkset"
+manual:
+  - the description matches what the API does
+runs_on: anonymous
+cost: free
+interval: monthly
+check:
+  # only where the site says it has an API (a link to its docs, a catalog, /openapi.json): an OpenAPI description is found
+  # from there, and says what each operation does and how one that can fail does
+  kind: script
