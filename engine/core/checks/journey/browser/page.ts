@@ -2,7 +2,7 @@
 // action does to it.
 import type { BrowserContext, CDPSession, ElementHandle, Frame, Locator, Page, Request } from 'playwright-core'
 import { assertPublic, ExcludedHostError, PrivateAddressError } from '../../../guard/index.ts'
-import { challengedBy } from '../../expect.ts'
+import { leftAlone, challengedBy } from '../../expect.ts'
 import { type DomDocument, type DomElement, trackerOf } from '../../web/index.ts'
 import { coverOf, registerCover } from './cover.ts'
 import { type RefusedAction, stopForms, wouldPost } from './forms.ts'
@@ -193,10 +193,12 @@ export async function openSession(context: BrowserContext, site: URL, goal: stri
   const main = (await browser.send('Page.getFrameTree')).frameTree.frame.id
   browser.on('Fetch.requestPaused', ({ requestId, request, frameId, redirectedRequestId }) => {
     void (async () => {
-      const why = redirectedRequestId && frameId === main ? await gate(opened, request.method, request.url, true) : undefined
+      const hop = redirectedRequestId !== undefined
+      // of a frame, only to a host to leave alone: the guard's own words would be drawn in it. Which frame isn't told apart from the page
+      const why = hop && frameId === main ? await gate(opened, request.method, request.url, true) : hop && leftAlone(request.url) ? LEFT_OUT : undefined
       if (why) {
         opened.hung++
-        refuseRequest(request.method, request.url, true, why)
+        refuseRequest(request.method, request.url, frameId === main, why)
       }
       await (why ? browser.send('Fetch.failRequest', { requestId, errorReason: 'Aborted' }) : browser.send('Fetch.continueRequest', { requestId }))
     })().catch(() => {

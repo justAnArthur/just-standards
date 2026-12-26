@@ -151,23 +151,19 @@ describe('the guard on get', () => {
     }
   })
 
-  test('behind the proxy, a port nothing listens on is told from a connection cut off', async () => {
-    const through = async (target: string) => {
-      const { hostname, port } = new URL(await guardProxy())
-      const ended = Promise.withResolvers<void>()
-      const socket = connect(Number(port), hostname, () => socket.write(`GET ${target} HTTP/1.1\r\nhost: x\r\n\r\n`))
-      socket.on('error', () => {}).on('close', () => ended.resolve())
-      await ended.promise
-    }
+  test('nothing listens only where every address of the host refuses: not where one answers, or cuts us off', async () => {
     const cut = createServer(socket => socket.destroy())
-    await new Promise<void>(up => cut.listen(0, 'localhost', up))
-    const since = Date.now()
-    const cutOff = `http://localhost:${(cut.address() as AddressInfo).port}/`
-    await through('http://localhost:1/')
-    await through(cutOff)
-    cut.close()
-    expect([nothingListens('http://localhost:1/x', since), nothingListens(cutOff, since)]).toEqual([true, false])
-    expect(nothingListens('http://localhost:1/x', Date.now() + 1)).toBe(false)
+    // of localhost's two addresses, one alone
+    await new Promise<void>(up => cut.listen(0, '127.0.0.1', up))
+    const { port } = cut.address() as AddressInfo
+    try {
+      expect(await nothingListens(`http://localhost:${port}/`)).toBe(false)
+      expect(await nothingListens('http://localhost:1/')).toBe(true)
+      // no check may reach it: not asked
+      expect(await nothingListens('http://10.0.0.1:1/')).toBe(false)
+    } finally {
+      cut.close()
+    }
   })
 
   test('a request that handles its own redirects is refused at the private hop too', async () => {

@@ -19,10 +19,14 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
     page as served, so such a result still has findings.
   - Upgrade step, before you give a list: a strict reader of `reason` adds `excluded` (`CouldntMeasureReason` in `just-standards/schema`).
   - **With any list, a service that visits pages itself is asked for fewer of them**, whatever the site has to do with the list. PageSpeed Insights gets a page only after our
-    own browser loaded all its height, until it asked for nothing for 5 s, and met no such host; Observatory gets a host only after its root answered us over http and https,
-    or nothing listens there. Else the check couldn't be measured: `refused` or `unavailable` as the site answered us, `error` for a page that never stopped loading within
-    15 s, no reason for one that didn't load and the cause isn't known. This costs up to 20 s for each page and strategy.
-  - What a page asks for later than that, or serves to such a service and not to us, isn't known to us: the service may then meet such a host.
+    own browser loaded all its height, until nothing was asked for in 5 s, and met no such host. Observatory gets a host only after its root answered a plain request of ours
+    over http and https with a page (one that says it isn't there included), or nothing listens there. Else the check couldn't be measured: `refused` or `unavailable` as our
+    request ended, `error` for a page our browser couldn't see to its end or that still asked for more after 15 s, no reason where the cause isn't known.
+  - It costs one more load of the page in our browser for each page and strategy of PageSpeed Insights, with 5 to 15 s more at its end.
+  - Limits. What a page asks for later than that, or serves to such a service and not to us, isn't known to us: the service may then meet such a host. A firewall that
+    resets our connections alone looks as if nothing listened.
+  - A walk that misses a script, a frame or data from such a host says nothing of the site's want of a page (`request_refused`), and its pictures lack what the host would
+    have shown. A link to such a host that is also dead or private is refused as one to another host; without a list, as one that can't be reached.
   - For packs: `clearToVisit(url)` (`{ clear, reason }`) is asked before an address is handed to such a service; `leftAlone(url)` is for a check whose evidence would say
     which host was left out.
 

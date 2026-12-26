@@ -72,15 +72,15 @@ const loaded = runMemory<Clear & { why?: string }>()
 async function clearToLoad(page: string, viewport: PsiCheck['strategy']): Promise<Clear & { why?: string }> {
   if (!excluding()) return { clear: true }
   return loaded(JSON.stringify([page, viewport]), async () => {
-    const { seeWhole, visit } = await import('../web/index.ts')
-    const { status, error, challenged, withheld, guarded, lost, probe } = await visit(page, { viewport, probe: seeWhole })
+    const { visit } = await import('../web/index.ts')
+    const { status, error, challenged, withheld, guarded, lost, whole } = await visit(page, { viewport, whole: true })
     const no = (why: string, reason?: Clear['reason']) => ({ clear: false, why, ...reasonOf(reason) })
     if (withheld || challenged) return no("the site didn't let the checker's own browser load it first", 'refused')
     if (guarded || status === 0) return no("it didn't load in the checker's own browser first", lost === 'ours' ? 'error' : undefined)
     const answered = clearOf(status)
     if (!answered.clear) return no(`it answered the checker's own browser ${status}`, answered.reason)
-    if (error) return no("the checker's own browser couldn't see it to its end first", 'error')
-    return probe === true ? answered : no("it never stopped loading in the checker's own browser, so what it still asks for isn't known", 'error')
+    if (error) return no("the checker's own browser couldn't see it to its end first", lost === 'unknown' ? undefined : 'error')
+    return whole ? answered : no("it never stopped loading in the checker's own browser, so what it still asks for isn't known", 'error')
   })
 }
 

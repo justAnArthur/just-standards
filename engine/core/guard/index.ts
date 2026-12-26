@@ -262,12 +262,35 @@ function remember(host: string) {
   refusedHosts.set(host, now)
 }
 
-/** Where the proxy found nothing listening, by host and port, with when. */
-const silentPorts = new Map<string, number>()
-const portOf = (url: URL) => `${hostnameOf(url)}:${url.port || (url.protocol === 'https:' ? 443 : 80)}`
+const KNOCK_TIMEOUT_MS = 5000
 
-/** Whether the proxy found, since `since`, that nothing listens where `url` leads: to a caller it looks like a connection cut off. */
-export const nothingListens = (url: string, since: number) => (silentPorts.get(portOf(new URL(url))) ?? 0) >= since
+/**
+ * Whether nothing listens where `url` points: every address of its host refuses the connection. A firewall that resets ours alone looks the
+ * same. False where it can't be told, or the address is one no check may reach.
+ */
+export async function nothingListens(url: string): Promise<boolean> {
+  try {
+    await publicAddress(url)
+    const { protocol, port, hostname } = new URL(url)
+    const addresses = await addressesOf(hostname.replace(/^\[(.*)\]$/, '$1'))
+    const refused = addresses.map(host => knockRefused(host, Number(port || (protocol === 'https:' ? 443 : 80))))
+    return (await Promise.all(refused)).every(Boolean)
+  } catch {
+    return false
+  }
+}
+
+const knockRefused = (host: string, port: number) =>
+  new Promise<boolean>(resolve => {
+    const socket = connect({ host, port, timeout: KNOCK_TIMEOUT_MS })
+    const say = (refused: boolean) => {
+      socket.destroy()
+      resolve(refused)
+    }
+    socket.once('connect', () => say(false))
+    socket.once('timeout', () => say(false))
+    socket.once('error', (error: NodeJS.ErrnoException) => say(error.code === 'ECONNREFUSED'))
+  })
 
 function refuse(client: Socket, reason: string, rule: 'private-address' | 'excluded' = 'private-address') {
   const body = `${reason}\n`
@@ -293,7 +316,13 @@ function originHead(lines: string[], url: URL) {
   return `${method} ${url.pathname}${url.search} ${version}\r\n${[...kept, 'connection: close'].join('\r\n')}\r\n\r\n`
 }
 
-async function forward(client: Socket, head: string, rest: Buffer, onExcluded?: () => void) {
+/** What a visit's own proxy hears: each request that comes (a tunnel's bytes too, whose requests it can't read), and each refusal. */
+interface Heard {
+  asked: () => void
+  excluded: () => void
+}
+
+async function forward(client: Socket, head: string, rest: Buffer, heard?: Heard) {
   const lines = head.split('\r\n')
   const [method = '', target = ''] = lines[0]!.split(' ')
   let url: URL
@@ -315,7 +344,7 @@ async function forward(client: Socket, head: string, rest: Buffer, onExcluded?: 
   try {
     address = await publicAddress(url.href)
   } catch (error) {
-    if (error instanceof ExcludedHostError) onExcluded?.()
+    if (error instanceof ExcludedHostError) heard?.excluded()
     remember(url.hostname)
     return refuse(client, (error as Error).message, error instanceof ExcludedHostError ? 'excluded' : undefined)
   }
@@ -324,8 +353,7 @@ async function forward(client: Socket, head: string, rest: Buffer, onExcluded?: 
   // a connection Chromium or fetch keeps open for later doesn't keep the process alive: their own requests do
   upstream.unref()
   let open = false
-  upstream.on('error', (error: NodeJS.ErrnoException) => {
-    if (error.code === 'ECONNREFUSED') silentPorts.set(portOf(url), Date.now())
+  upstream.on('error', () => {
     if (!open && method.toUpperCase() === 'CONNECT') client.end('HTTP/1.1 502 Bad Gateway\r\nconnection: close\r\n\r\n')
     client.destroy()
   })
@@ -343,8 +371,9 @@ async function forward(client: Socket, head: string, rest: Buffer, onExcluded?: 
   })
 }
 
-function accept(client: Socket, onExcluded?: () => void) {
+function accept(client: Socket, heard?: Heard) {
   client.unref()
+  if (heard) client.on('data', heard.asked)
   let buffered = Buffer.alloc(0)
   client.on('error', () => client.destroy())
   const onData = (chunk: Buffer) => {
@@ -356,15 +385,15 @@ function accept(client: Socket, onExcluded?: () => void) {
     }
     client.off('data', onData)
     client.pause()
-    void forward(client, buffered.subarray(0, end).toString('latin1'), buffered.subarray(end + 4), onExcluded)
+    void forward(client, buffered.subarray(0, end).toString('latin1'), buffered.subarray(end + 4), heard)
   }
   client.on('data', onData)
 }
 
 /** A proxy on a port of its own; it doesn't keep the process alive. */
-const listen = (onExcluded?: () => void) =>
+const listen = (heard?: Heard) =>
   new Promise<{ url: string; server: Server }>((resolve, reject) => {
-    const server = createServer(client => accept(client, onExcluded))
+    const server = createServer(client => accept(client, heard))
     server.once('error', reject)
     server.listen(0, '127.0.0.1', () => {
       server.unref()
@@ -388,11 +417,12 @@ export function guardProxy(): Promise<string> {
 }
 
 /**
- * A guard's proxy for one visit alone, and whether it refused a host to leave alone: the browser doesn't tell of every request a page causes
- * (a shared worker's), and its proxy sees them all. `close` it when the visit is over.
+ * A guard's proxy for one visit alone. The browser doesn't tell of every request a page causes (a shared worker's, a redirect's next hop),
+ * and its proxy hears them all: `onExcluded` is called for each to a host to leave alone, which it refused, and `lastAsked` is when the last
+ * of any came. `close` it when the visit is over.
  */
-export async function watchedProxy() {
-  let met = false
-  const { url, server } = await listen(() => (met = true))
-  return { url, met: () => met, close: () => void server.close() }
+export async function watchedProxy(onExcluded: () => void) {
+  let last = Date.now()
+  const { url, server } = await listen({ asked: () => void (last = Date.now()), excluded: onExcluded })
+  return { url, lastAsked: () => last, close: () => void server.close() }
 }

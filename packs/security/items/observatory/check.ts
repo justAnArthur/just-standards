@@ -98,7 +98,7 @@ export default async function observatory({ asset }: Context): Promise<Outcome> 
       return {
         state: 'error',
         ...(reason ? { reason } : {}),
-        evidence: `Observatory wasn't asked: where ${root} leads isn't known, as it didn't answer the checker`,
+        evidence: `Observatory wasn't asked: where ${root} leads isn't known, as the checker got no page from it`,
       }
   }
 

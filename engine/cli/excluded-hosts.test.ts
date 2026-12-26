@@ -39,6 +39,8 @@ const site = loopback({
     if (pathname === '/worker/') return html('<script>new SharedWorker("/worker.js")</script>')
     if (pathname === '/worker.js')
       return new Response(`fetch('${there}/data', { mode: 'no-cors' }).catch(() => {})`, { headers: { 'content-type': 'text/javascript' } })
+    if (pathname === '/busy-worker/') return html('<script>new SharedWorker("/busy.js")</script>')
+    if (pathname === '/busy.js') return new Response("setInterval(() => fetch('/tick'), 500)", { headers: { 'content-type': 'text/javascript' } })
     if (pathname === '/busy/') return html(`<script>setInterval(() => fetch('/tick'), 500)</script>`)
     if (pathname === '/links/') return html(`<a href="${there}/shop">Our partner</a>`)
     if (pathname === '/says/') return html(`<img src="${there}/a.png" alt="A car" onerror="throw new Error('no picture at ' + this.src)">`)
@@ -113,7 +115,7 @@ test('a page of the site that leads there is left out of the sample, unnamed, an
 }, 60_000)
 
 test('`standards check` keeps to it: a page that leads there, or asks it for anything, is judged by no browser and given to no service', async () => {
-  const pages = ['moved', 'script-move/', 'needs/', 'shows/', 'says/', 'down/', 'plain/', 'lazy/', 'late/', 'worker/', 'busy/', 'gone/']
+  const pages = ['moved', 'script-move/', 'needs/', 'shows/', 'says/', 'down/', 'plain/', 'lazy/', 'late/', 'worker/', 'busy/', 'gone/', 'busy-worker/']
   const assets = [
     ...pages.map((path, i) => `  - { id: a${i}, kind: website, url: "${at(`/${path}`)}" }\n`),
     // code that names a site is no check of that site
@@ -147,9 +149,11 @@ test('`standards check` keeps to it: a page that leads there, or asks it for any
   // a shared worker's request is none of the page's: only the proxy sees it
   expect(of('a9')).toEqual({ ...all('excluded'), 'seo/one-h1': 'pass' })
   // one that never stops asking may yet ask for anything
-  const busy = results.find(({ item, asset }) => asset === 'a10' && item === 'performance/lighthouse')!
-  expect(busy).toMatchObject({ state: 'error', reason: 'error' })
-  expect(busy.evidence).toContain('never stopped loading')
+  for (const id of ['a10', 'a12']) {
+    const busy = results.find(({ item, asset }) => asset === id && item === 'performance/lighthouse')!
+    expect([id, busy.state, busy.reason]).toEqual([id, 'error', 'error'])
+    expect(busy.evidence).toContain('never stopped loading')
+  }
   expect(new Set(services.map(service => new URL(`http://x${service}`).searchParams.get('url')))).toEqual(
     // a page that isn't there leads nowhere: the service says so itself
     new Set([at('/plain/'), at('/gone/')]),

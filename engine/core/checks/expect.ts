@@ -598,19 +598,19 @@ export interface Clear {
 
 /**
  * Whether a service that visits `url` itself, and follows it anywhere, may be asked: always without hosts to leave alone; with them, only
- * once `url` has answered us, all its redirects followed here, or nothing listens there. One that refused us, failed or didn't answer may
- * lead others anywhere.
+ * once `url` has answered us, all its redirects followed here, or nothing listens there. One that turned us away, failed or didn't answer
+ * may lead others anywhere.
  */
 export async function clearToVisit(url: string): Promise<Clear> {
   if (!excluding()) return { clear: true }
-  const asked = Date.now()
   try {
     const { status, headers, body } = await get(url)
     await body?.cancel()
     return clearOf(status, headers)
   } catch (error) {
-    if (connectionRefused(error) || nothingListens(url, asked)) return { clear: true }
-    return { clear: false, ...reasonOf(whyUnanswered(error)) }
+    const reason = whyUnanswered(error)
+    if (reason === 'unavailable' && (await nothingListens(url))) return { clear: true }
+    return { clear: false, ...reasonOf(reason) }
   }
 }
 
@@ -619,9 +619,6 @@ export function clearOf(status: number, headers?: Pick<Headers, 'get'>): Clear {
   const answer = answerOf(status, headers)
   return answer === 'page' || answer === 'missing' ? { clear: true } : { clear: false, ...unreadReason({ status, headers }) }
 }
-
-/** Whether no server is there, said by the connection itself; behind the guard's proxy, `nothingListens` says it. */
-const connectionRefused = (error: unknown) => ['ConnectionRefused', 'ECONNREFUSED'].includes(String((error as { code?: unknown } | null)?.code))
 
 async function reading(url: string, { cache, ...init }: RequestInit, page: boolean, signal?: AbortSignal) {
   const read = cache === 'no-store' ? undefined : readOf(url, init)
