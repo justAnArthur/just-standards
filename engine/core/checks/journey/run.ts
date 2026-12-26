@@ -20,7 +20,6 @@ import {
   type Acted,
   aim,
   type Element,
-  framesOf,
   openSession,
   type Refused,
   hostKey,
@@ -77,8 +76,6 @@ export interface Cover {
   unsure?: boolean
   /** the cover's buttons the fence bars; `asksData`: it belongs with an e-mail, phone, text or password field of the same cover */
   barred: { name: string; asksData: boolean }[]
-  /** our gate refused something that a frame holding the control may hang on: what it does is no fault of the site's */
-  frameRefused: boolean
 }
 
 /** What happened during a press of a control. */
@@ -90,7 +87,7 @@ export interface PressEffects {
   picture: boolean
   /** the focus went to another element */
   focus: boolean
-  /** nothing was to happen: a form not filled in, or a link to the page shown */
+  /** nothing was to happen: something is left to fill in or choose, or it is a link to the page shown */
   idle: boolean
   request: boolean
   dialog: boolean
@@ -110,8 +107,6 @@ export interface Press {
   first: PressEffects
   /** the program's own press at the end */
   again: PressEffects
-  /** as a cover's */
-  frameRefused: boolean
 }
 
 export interface Run {
@@ -126,6 +121,8 @@ export interface Run {
   robots: boolean
   /** our gate refused something the page's content may hang on */
   gated: boolean
+  /** it refused something a frame of the last page may hang on: a control or a cover beside it may wait for that frame */
+  frameRefused: boolean
   /** controls of the task the run saw and never tried: while one is left the site may have another way */
   untried: string[]
   /** why the run ended where the model didn't end it */
@@ -441,19 +438,12 @@ async function examine({ session, errand, gathered }: Loop, steps: Recorder) {
   if (await askAgain(session, steps, gathered)) return
   const seen = await snapshot(page)
   const covered = await noteControls(page, errand.task, seen, gathered)
-  /** Asked before the control is acted on, which may take it away, and answered after, when the act's own requests are known. */
-  const holding = async (ref: string) => {
-    const handle = await handleOf(page, ref)
-    const frames = handle ? await framesOf(page, handle) : []
-    return () => frames.some(frame => session.hungFrames.has(frame))
-  }
   if (covered) {
     const began = stamp()
     const target = await steps.target(seen, { tool: 'click', ref: covered.ref })
-    const frameRefused = await holding(covered.ref)
     const found = await uncover(session, covered.ref)
     gathered.own = session.loads.length
-    gathered.cover = { step: steps.next(), ...found, frameRefused: frameRefused() }
+    gathered.cover = { step: steps.next(), ...found }
     await steps.add({ kind: 'read', target, ...began }, () => ({ kind: found.stillCovered ? 'dead-end' : 'worked' }))
     return
   }
@@ -463,14 +453,13 @@ async function examine({ session, errand, gathered }: Loop, steps: Recorder) {
   if (!element) return
   const began = stamp()
   const target = await steps.target(seen, { tool: 'click', ref: element.ref })
-  const frameRefused = await holding(element.ref)
   const { acted, effects } = await pressEffects(session, seen, element.ref)
   gathered.own = session.loads.length
   await steps.add(
     { kind: 'click', target, ...began },
     outcomeOf(acted, () => !effects || Object.values(effects).some(Boolean)),
   )
-  if (effects) gathered.press = { step: last.step, control: controlOf(element), first: last.effects, again: effects, frameRefused: frameRefused() }
+  if (effects) gathered.press = { step: last.step, control: controlOf(element), first: last.effects, again: effects }
 }
 
 async function loop(run: Loop): Promise<End> {
@@ -632,7 +621,14 @@ async function attempt({ site, errand, model, run, robots, signal }: Asked) {
         const nowhere: LastPage = { url: site.href, title: '', heading: '', text: '', fields: [] }
         // nothing is proven by a run that was cut off
         const last = signal.aborted ? nowhere : await Promise.race([lastPage(session).catch(() => nowhere), sleep(GRACE_MS, nowhere, { ref: false })])
-        return { end, last, viewport, robots: session.barredByRobots, gated: gathered.gated || session.hung > 0 }
+        return {
+          end,
+          last,
+          viewport,
+          robots: session.barredByRobots,
+          gated: gathered.gated || session.hung > 0,
+          frameRefused: [...session.hungFrames].some(frame => !frame.isDetached()),
+        }
       } finally {
         // the context closes once this returns, which ends whatever the loop still waits for
         signal.removeEventListener('abort', stop)
@@ -641,7 +637,7 @@ async function attempt({ site, errand, model, run, robots, signal }: Asked) {
     { serviceWorkers: 'block', acceptDownloads: false, deviceScaleFactor: PICTURE_SCALE },
     () => void (gathered.gated = true),
   )
-  const { end, last, viewport, gated } = done
+  const { end, last, viewport, gated, frameRefused } = done
   const visited = new Set(gathered.record.map(step => keyOf(step.url)))
   for (const [key, { to }] of gathered.controls) if (to && gathered.tried.has(key)) visited.add(keyOf(to))
   const untried = [...gathered.controls].filter(([key, { to }]) => !gathered.tried.has(key) && !(to && visited.has(keyOf(to)))).map(([, { name }]) => name)
@@ -676,6 +672,7 @@ async function attempt({ site, errand, model, run, robots, signal }: Asked) {
     moved,
     robots: done.robots,
     gated,
+    frameRefused,
     untried,
     ...(end.ended ? { ended: end.ended } : {}),
   }

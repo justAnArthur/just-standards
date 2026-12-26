@@ -17,6 +17,10 @@ const site = testSite({
   '/asks': wall(`<form><input type="email" name="e"><button type="button" onclick="${drop}">Subscribe</button></form>`),
   '/sends': wall(`<button type="button" onclick="fetch('/consent', { method: 'POST' }).then(() => ${drop}).catch(() => {})">Fine</button>`),
   '/vendor': wall(`<button type="button" onclick="fetch('http://127.0.0.1:1/consent', { method: 'POST' }).then(() => ${drop}).catch(() => {})">Fine</button>`),
+  '/tracked': wall(
+    `<button type="button" onclick="fetch('https://www.google-analytics.com/g/collect', { method: 'POST' }).then(() => ${drop}).catch(() => {})">Fine</button>`,
+  ),
+  '/window': wall(`<button type="button" onclick="window.open('/goal')">Fine</button>`),
   '/branch': wall(`<select id="s"><option value="">Choose your branch</option><option>Trnava</option></select>
     <button type="button" onclick="if (document.getElementById('s').value) ${drop}">Continue</button>`),
   '/age': wall(
@@ -93,7 +97,8 @@ describe.skipIf(!canRun)('uncover', () => {
   test.concurrent(
     'a button whose request is refused is barred',
     async () => {
-      for (const path of ['/sends', '/vendor']) expect(await uncovered(path), path).toMatchObject({ stillCovered: true, barred: [{ name: 'Fine' }] })
+      for (const path of ['/sends', '/vendor', '/tracked', '/window'])
+        expect(await uncovered(path), path).toMatchObject({ stillCovered: true, barred: [{ name: 'Fine' }] })
       expect(site.served.filter(line => line.startsWith('POST '))).toEqual([])
     },
     90_000,

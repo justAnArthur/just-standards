@@ -24,6 +24,21 @@ const site = testSite({
     <input id="field" aria-label="Guests">
     <div id="drawer" style="position:fixed;right:0;top:0;width:300px;height:300px;background:#cde;transform:translateX(100%);transition:transform .2s">Drawer</div>
     <div style="height:3000px"></div><div id="form">Form</div><div style="height:3000px"></div>`,
+  // a button that waits for a choice, and says nothing of it
+  '/choice/calendar': `<div>${Array.from({ length: 30 }, (_, i) => `<div style="float:left;width:30px">${i + 1}</div>`).join('')}</div><br><button type="button">Book</button>`,
+  '/choice/times': '<button type="button">10:00</button><button type="button">11:30</button><button type="button">Book</button>',
+  '/choice/grid': '<div role="grid"><div role="gridcell">Mon</div></div><button type="button">Book</button>',
+  '/choice/radio': '<label><input type="radio" name="r" style="display:none">Double</label><button type="button">Book</button>',
+  '/choice/select': '<select><option>Choose</option><option>Trnava</option></select><button type="button">Book</button>',
+  '/choice/picker': '<input readonly aria-label="Arrival"><button type="button">Book</button>',
+  '/choice/toggle': '<button type="button" aria-pressed="false">Double</button><button type="button">Book</button>',
+  '/chosen/radio':
+    '<label><input type="radio" name="r" checked>Double</label><label><input type="radio" name="r">Single</label><button type="button">Book</button>',
+  '/chosen/toggle':
+    '<button type="button" aria-pressed="true">Double</button><button type="button" aria-pressed="false">Single</button><button type="button">Book</button>',
+  '/chosen/header': '<header><select><option>EN</option><option>SK</option></select></header><p>Open 10:00</p><button type="button">Book</button>',
+  '/chosen/hidden':
+    '<div style="display:none"><label><input type="checkbox">Statistics</label></div><input type="email" aria-label="News"><button type="button">Book</button>',
   '/styled': `<style>button:hover, button:focus { background: #f00; outline: 5px solid #00f; box-shadow: 0 0 20px #000 }</style><button type="button">Noop</button>`,
   '/file': () => new Response('x', { headers: { 'content-disposition': 'attachment', 'content-type': 'application/pdf' } }),
   '/last': `<h1> Book  a table </h1><p>Times</p><form><input type="date" name="day"><input type="text" name="off" disabled><input type="hidden" name="h">
@@ -87,6 +102,20 @@ describe.skipIf(!canRun)('pressEffects', () => {
     ['Gets', 'download', 'link'],
     ['Leads', 'address', 'link'],
   ])('%s shows as %s', async (name, effect, role) => expect((await pressed(name, role))![effect]).toBe(true), 30_000)
+})
+
+describe.skipIf(!canRun)('a dead button', () => {
+  const idle = (path: string) =>
+    site.visit(path, async session => {
+      const seen = await snapshot(session.page)
+      return (await pressEffects(session, seen, refOf(seen, 'button', 'Book'))).effects
+    })
+  test.each(['calendar', 'times', 'grid', 'radio', 'select', 'picker', 'toggle'])(
+    'with a choice left to make says nothing: %s',
+    async kind => expect((await idle(`/choice/${kind}`))!.idle).toBe(true),
+    30_000,
+  )
+  test.each(['radio', 'toggle', 'header', 'hidden'])('with none left is dead: %s', async kind => expect(await idle(`/chosen/${kind}`)).toEqual(quiet), 30_000)
 })
 
 describe.skipIf(!canRun)('lastPage', () => {

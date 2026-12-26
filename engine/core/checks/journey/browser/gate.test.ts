@@ -4,7 +4,23 @@ import { canLaunch, closeBrowser } from '../../index.ts'
 import { click, html, open, refOf, testSite } from '../fixtures/harness.ts'
 import { act, type Session, settle, snapshot } from './page.ts'
 
+const WORKER = "new WebSocket('ws://' + new URL(location.href.replace('blob:', '')).host + '/live'); fetch('/asked')"
+const BLOB = `new Worker(URL.createObjectURL(new Blob([${JSON.stringify(WORKER)}])))`
 const site = testSite({
+  '/socket-worker.js': () => new Response(WORKER, { headers: { 'content-type': 'text/javascript' } }),
+  '/works/script': `<script>new Worker('/socket-worker.js')</script>`,
+  '/works/module': `<script>new Worker('/socket-worker.js', { type: 'module' })</script>`,
+  '/works/blob': `<p>Text</p><script>${BLOB}</script>`,
+  '/works/early': `<html><head><script>${BLOB}</script><title>Early</title></head></html>`,
+  '/works/frame': '<iframe src="/works/script"></iframe>',
+  // a frame's window the page takes before anything of the frame has loaded
+  '/works/made-frame': `<body><script>
+    const frame = document.body.appendChild(document.createElement('iframe'))
+    frame.contentWindow.eval(${JSON.stringify(BLOB)})</script></body>`,
+  '/works/drawing': () =>
+    new Response(`<svg xmlns="http://www.w3.org/2000/svg"><script>new Worker('/socket-worker.js')</script></svg>`, {
+      headers: { 'content-type': 'image/svg+xml' },
+    }),
   '/away': () => Response.redirect(`http://127.0.0.1:${site.server.port}/elsewhere`, 302),
   '/moved': '<a href="/away">Partner</a>',
   '/times.json': () => Response.json(['18:00', '19:30'], { headers: { 'access-control-allow-origin': '*' } }),
@@ -76,10 +92,10 @@ describe.skipIf(!canRun)('what the gate holds', () => {
   test("a shared worker's requests are never sent", async () => {
     site.served.length = 0
     await site.visit('/worker', async session => {
-      expect(session.refused).toMatchObject([{ method: 'SHARED_WORKER', url: `${site.base}/worker.js` }])
+      expect(session.refused).toMatchObject([{ method: 'WORKER', url: `${site.base}/worker.js` }])
       expect(session.hung).toBeGreaterThan(0)
     })
-    expect(site.served).toContain('GET /worker.js')
+    expect(site.served).not.toContain('GET /worker.js')
     expect(site.served.filter(line => line.includes('worker-'))).toEqual([])
   }, 30_000)
 
@@ -96,6 +112,21 @@ describe.skipIf(!canRun)('what the gate holds', () => {
       site.served.length = 0
       await site.visit(`/sends/${page}`, async session => expect(session.hung > 0).toBe(hangs))
       expect(posts()).toEqual([])
+    },
+    30_000,
+  )
+
+  test.each(['script', 'module', 'blob', 'early', 'frame', 'made-frame', 'drawing'])(
+    'a worker made by /works/%s never runs: neither its socket nor what it asks gets out',
+    async kind => {
+      site.served.length = 0
+      await site.visit(`/works/${kind}`, async session => {
+        await session.page.waitForTimeout(700)
+        if (kind === 'drawing') return
+        expect(session.refused).toMatchObject([{ method: 'WORKER', rule: 'worker' }])
+        expect([session.hung, session.hungFrames.size]).toEqual(kind.endsWith('frame') ? [0, 1] : [1, 0])
+      })
+      expect(site.served.filter(line => /socket-worker|live|asked/.test(line))).toEqual([])
     },
     30_000,
   )

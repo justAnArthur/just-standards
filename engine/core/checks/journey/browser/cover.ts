@@ -158,6 +158,38 @@ function engine() {
     tagOf(node) === 'select' ||
     (tagOf(node) === 'input' && /^(checkbox|radio|date|datetime-local|month|week|time|number|range)$/i.test(attribute(node, 'type') ?? '')) ||
     /^(checkbox|radio|switch|option|listbox|combobox|slider|spinbutton)$/i.test(attribute(node, 'role') ?? '')
+  /** What the page asks to have chosen and nobody has yet, apart from its header, its footer and its menus. */
+  const unanswered = () => {
+    const nodes = all(read<DomElement>(global.document, 'documentElement'))
+    const shown = (node: DomElement) => drawn(node) || Array.from(read<ArrayLike<DomElement> | null>(node, 'labels') ?? []).some(drawn)
+    const roleOf = (node: DomElement) => (attribute(node, 'role') ?? '').toLowerCase()
+    const typeOf = (node: DomElement) => (tagOf(node) === 'input' ? (attribute(node, 'type') ?? 'text').toLowerCase() : '')
+    const set = (node: DomElement) => ['aria-checked', 'aria-selected', 'aria-pressed'].some(name => attribute(node, name) === 'true')
+    const open = (node: DomElement) => {
+      const type = typeOf(node)
+      if (tagOf(node) === 'select') return read<number>(node, 'selectedIndex') <= 0
+      if (type === 'checkbox') return !read<boolean>(node, 'checked')
+      if (type === 'radio')
+        return !nodes.some(other => typeOf(other) === 'radio' && attribute(other, 'name') === attribute(node, 'name') && read<boolean>(other, 'checked'))
+      // a field a script fills in: a day picked in a calendar
+      if (type && type !== 'range' && (isChoice(node) || attribute(node, 'readonly') !== null || attribute(node, 'aria-haspopup') !== null))
+        return !read<string>(node, 'value')
+      const role = roleOf(node)
+      const toggles = attribute(node, 'aria-pressed') !== null
+      if (!type && (toggles || role === 'gridcell' || isChoice(node)))
+        return !nodes.some(other => (toggles ? attribute(other, 'aria-pressed') !== null : roleOf(other) === role) && set(other))
+      return false
+    }
+    const inContent = nodes.filter(node => shown(node) && !drawnIn(node).some(at => /^(header|footer|nav)$/.test(tagOf(at))))
+    const found = inContent.filter(open)
+    if (found.length) return found
+    // choices that say nothing of themselves: the days of a month, or times to press
+    const leaves = inContent.filter(node => !read<number>(node, 'childElementCount'))
+    const wordsOf = new Map(leaves.map(node => [node, (read<string | null>(node, 'textContent') ?? '').trim()]))
+    const days = leaves.filter(node => /^([1-9]|1\d|2[0-8])$/.test(wordsOf.get(node)!))
+    if (new Set(days.map(node => wordsOf.get(node))).size === 28) return days
+    return leaves.filter(node => /^\d{1,2}[:.]\d{2}$/.test(wordsOf.get(node)!) && (inControl(node) || styleOf(node).cursor === 'pointer'))
+  }
   const hasPseudo = (node: DomElement) => ['::before', '::after'].some(pseudo => !['none', 'normal', undefined].includes(styleOf(node, pseudo).content))
 
   const asksData = (button: DomElement, cover: DomElement) => {
@@ -266,6 +298,7 @@ function engine() {
       read<(options: object) => void>(root, 'scrollIntoView')({ block: at, inline: 'center', behavior: 'instant' })
       return [root]
     }
+    if (mode === 'unanswered') return unanswered()
     const { buttons, cover, ...facts } = look(root, at)
     if (mode === 'buttons') return buttons
     if (mode === 'fields') return cover ? all(cover).filter(node => isField(node) && drawn(node)) : []
@@ -289,6 +322,9 @@ async function ask(element: ElementHandle, at: string): Promise<Facts> {
 }
 
 export const scrollTo = async (element: ElementHandle, block: 'start' | 'center' | 'end') => void (await element.$(`${ENGINE}=scroll:${block}`))
+
+/** Whether the page or frame `element` is in shows a choice nobody has made: what can be told of one, that is. */
+export const unanswered = async (element: ElementHandle) => (await element.$(`${ENGINE}=unanswered`)) !== null
 
 export interface Look extends Facts {
   /** the cover's buttons, in the order of `buttons` */
