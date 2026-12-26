@@ -1,5 +1,5 @@
 id: ai-visibility
-version: 18
+version: 19
 title: AI visibility
 description: What AI assistants and their crawlers need to find, read and quote a site correctly; the site is built for search and AI alike.
 kind: outcome
@@ -12,9 +12,18 @@ items:
   - { id: llms-txt, since: 2 }
   - { id: markdown, since: 9 }
   - server-rendered
+  - { id: not-found-markdown, since: 19 }
+  - { id: page-size, since: 19 }
   # content
   - answers
+  - { id: prices, since: 19 }
+  - { id: hidden-instructions, since: 19 }
+  - { id: about, since: 19 }
 changelog:
+  - version: 19
+    date: 2026-12-26
+    change: added
+    notes: "Added: prices and hidden-instructions (should); not-found-markdown, page-size and about (nice). prices applies only where the home page links a price list or has priced offers, and not-found-markdown only where the site gives Markdown by Accept; elsewhere they are not applicable and count for nothing. None asks a model. In a report: new rows, and a site's score may move either way without a change on the site."
   - version: 18
     date: 2026-12-25
     change: fixed-false-positive

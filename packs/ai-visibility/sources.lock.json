@@ -34,6 +34,27 @@
       "ai-visibility/answers"
     ]
   },
+  "https://developers.google.com/search/docs/appearance/structured-data/merchant-listing": {
+    "sha256": "60e9b4141b2c162c4f1d13a3f56a9d2099b83748941e1c4556eff87b02b2e2cc",
+    "checked_at": "2026-12-26T07:49:24.176Z",
+    "items": [
+      "ai-visibility/prices"
+    ]
+  },
+  "https://developers.google.com/search/docs/appearance/structured-data/sd-policies": {
+    "sha256": "335ffcdb4e1dd5361174191562cebfa27665b99d33f74d305ed7dc16d53b106c",
+    "checked_at": "2026-12-26T07:49:24.526Z",
+    "items": [
+      "ai-visibility/prices"
+    ]
+  },
+  "https://developers.google.com/search/docs/crawling-indexing/googlebot": {
+    "sha256": "9efaf8d6e5ba5b179af6d3fea691c51ce1172ee01b69f4e63aa29330c49d4488",
+    "checked_at": "2026-12-26T07:49:22.304Z",
+    "items": [
+      "ai-visibility/page-size"
+    ]
+  },
   "https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics": {
     "sha256": "e6c2c66caae04ee52e6021348875f11691ecc8b58f6411c0319734060986f6fc",
     "checked_at": "2026-12-06T22:25:59.572Z",
@@ -41,11 +62,19 @@
       "ai-visibility/server-rendered"
     ]
   },
+  "https://developers.google.com/search/docs/essentials/spam-policies": {
+    "sha256": "9ab788474dd2ba7a350d6dd899aab959cf08f79865c53e7d9cd89e84d5cf16f3",
+    "checked_at": "2026-12-26T07:49:25.699Z",
+    "items": [
+      "ai-visibility/hidden-instructions"
+    ]
+  },
   "https://developers.google.com/search/docs/fundamentals/creating-helpful-content": {
     "sha256": "2191454ebedb2f1e533de796644718a7719d44ce26117a45ac8a6c941323fb67",
     "checked_at": "2026-12-06T22:26:00.463Z",
     "items": [
-      "ai-visibility/answers"
+      "ai-visibility/answers",
+      "ai-visibility/about"
     ]
   },
   "https://developers.openai.com/api/docs/bots": {
@@ -70,12 +99,26 @@
       "ai-visibility/ai-crawlers"
     ]
   },
+  "https://genai.owasp.org/llmrisk/llm01-prompt-injection/": {
+    "sha256": "6397adaf4b3de122b7ea418545c016c15a3a34974ff78ff4edeece6a355304fc",
+    "checked_at": "2026-12-26T07:49:25.777Z",
+    "items": [
+      "ai-visibility/hidden-instructions"
+    ]
+  },
   "https://llmstxt.org/": {
     "sha256": "9cb025a6a085f25502d55eb3547ce2428d1afd1701d0d8b07442cdcccf2cb802",
     "checked_at": "2026-12-06T22:25:59.084Z",
     "items": [
       "ai-visibility/llms-txt",
       "ai-visibility/markdown"
+    ]
+  },
+  "https://schema.org/Offer": {
+    "sha256": "f188a820c3ae68cf058abc94e69b38af83f3dea645c5a24e981652761f36f285",
+    "checked_at": "2026-12-26T07:49:23.604Z",
+    "items": [
+      "ai-visibility/prices"
     ]
   },
   "https://support.apple.com/en-us/119829": {
@@ -117,7 +160,8 @@
     "sha256": "a154d47bd964c40995d96629b8bf50059f9fe459e139723a244b09d6e69da4fb",
     "checked_at": "2026-12-12T17:06:09.559Z",
     "items": [
-      "ai-visibility/markdown"
+      "ai-visibility/markdown",
+      "ai-visibility/not-found-markdown"
     ]
   }
 }

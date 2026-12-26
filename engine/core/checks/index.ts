@@ -92,6 +92,7 @@ export {
   outOfIndex,
   sniff,
   videoInfo,
+  hidesByStyle,
   visibleText,
   AXE_TAGS,
   browsing,

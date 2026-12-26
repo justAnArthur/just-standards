@@ -1,0 +1,28 @@
+id: about
+version: 1
+title: The site says who is behind it
+label: about
+why: a person or an assistant deciding whether to trust a site looks for who runs it; without a page or section that says so, the answer comes from somewhere else
+applies_to: [website]
+group: content
+tags: [ai, content]
+severity: nice
+strength: substance
+scope: pages
+owner_role: content
+basis:
+  kind: source
+  sources:
+    - title: "Google Search Central: Creating helpful, reliable, people-first content"
+      url: "https://developers.google.com/search/docs/fundamentals/creating-helpful-content"
+      type: official-docs
+      section: "Expertise questions: background about the author or the site that publishes it, such as an About page"
+manual:
+  - the page names the people or the company, and what it says is true
+runs_on: anonymous
+cost: free
+interval: monthly
+check:
+  # a page about the site that the home page links and that has text of its own, or a section of the home page. Without either, a person looks;
+  # contact and privacy are content/contact-reachable's and lawful-eu/privacy's
+  kind: script

@@ -1,0 +1,28 @@
+id: not-found-markdown
+version: 1
+title: An agent asking for a page that isn't there is told so in Markdown
+label: 404 for agents
+why: an agent that follows a dead link and gets 200, or a whole HTML page where every other address gave it Markdown, reads the error as the content or gives up; a short 404 in Markdown says what happened and where to go on
+applies_to: [website]
+group: access
+tags: [ai]
+severity: nice
+strength: substance
+scope: pages
+owner_role: engineering
+basis:
+  kind: source
+  sources:
+    - title: "RFC 9110: HTTP Semantics, client errors and Accept"
+      url: "https://www.rfc-editor.org/rfc/rfc9110.html"
+      type: spec
+      section: "15.5 Client Error 4xx (a representation containing an explanation); 12.5.1 Accept"
+  practice:
+    why: "The RFC asks for an explanation and leaves its form open; that it is Markdown where the site's pages are, and links on, is ours."
+runs_on: anonymous
+cost: free
+interval: monthly
+check:
+  # only where the home page answers Accept: text/markdown with Markdown; an unknown address asked for the same way
+  # answers 404 in Markdown, in words, with a link that leads on
+  kind: script
