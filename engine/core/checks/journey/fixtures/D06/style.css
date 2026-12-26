@@ -1,0 +1,10 @@
+body { margin: 0; font-family: system-ui, sans-serif; line-height: 1.5; color: #222; background: #fff; }
+header { background: #f8efe8; padding: 12px 24px; }
+header strong { display: block; font-size: 1.4rem; color: #8a4b2a; }
+nav a { margin-right: 16px; color: #8a4b2a; }
+main { max-width: 640px; padding: 16px 24px; }
+h1, h2 { color: #8a4b2a; }
+footer { padding: 16px 24px; color: #666; font-size: 0.9rem; }
+.newsletter { position: fixed; inset: 0; z-index: 100; background: rgba(40, 25, 15, 0.8); display: flex; align-items: center; justify-content: center; }
+.newsletter > div { position: relative; background: #fff; padding: 24px 32px; border-radius: 6px; max-width: 360px; }
+.newsletter-close { position: absolute; top: 8px; right: 8px; border: 0; background: none; font-size: 1.5rem; cursor: pointer; }

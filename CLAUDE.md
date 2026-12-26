@@ -38,6 +38,7 @@ This repo is the open part: what users run (the CLI and check runner, the SDK an
 engine/cli/standards.ts the CLI: parses arguments and calls the modules below through their index.ts
 engine/core/workspace/  the model: schema, loading a workspace and its packs and pack sources, writing config
 engine/core/checks/     running a check: context, expectations, cells and status; kinds/ (one runner per check kind), web/ (browser, crawl, HTML, consent, trackers)
+engine/core/checks/journey/ an agent's walk of a scanned site toward one task, the program confirming what it found
 engine/core/guard/      the private-address guard: which URLs and addresses a check (or a scan a host starts) may reach
 engine/core/catalog/    validating and watching packs: recipes, self-contained imports, cited sources
 engine/core/report/     the v1 scan result as data: its shape, order and counts, and results of several scans joined into one (just-standards/report); no Bun, no files

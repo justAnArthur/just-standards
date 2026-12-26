@@ -73,6 +73,12 @@ export interface JudgeOptions {
   signal?: AbortSignal
   /** how long it then has to end by itself before it is killed */
   graceMs?: number
+  /** the most responses it may ask the model for (--max-turns) */
+  maxTurns?: number
+  /** the most tokens one answer may have */
+  maxOutputTokens?: number
+  /** its prompt isn't written to the cache */
+  noCache?: true
 }
 
 /** What a judge cost is paid whatever its verdict: a judge that gave none still cost its turns. */
@@ -82,16 +88,24 @@ export type Judged<T> = {
 } & (
   | { ok: true; output: T }
   /** `prerequisite`: claude isn't installed where this ran, can't be run, or is older than CLOSED_SINCE: nothing was spent; `error`: it ran and gave no answer */
-  | { ok: false; reason: 'prerequisite' | 'error'; error: string; overBudget?: boolean }
+  | {
+      ok: false
+      reason: 'prerequisite' | 'error'
+      error: string
+      overBudget?: boolean
+      /** it ran to its end and gave no answer of the schema */
+      unstructured?: true
+    }
 )
 
-/** What claude's result says of the run, however it exited: its cost, and whether it stopped itself at --max-budget-usd. */
-function told(stdout: string): { overBudget: boolean; reported_usd?: number } {
+/** What claude's result says of the run, however it exited: its cost, and which limit of ours stopped it. */
+function told(stdout: string): { overBudget: boolean; outOfTurns: boolean; reported_usd?: number } {
   try {
     const { subtype, total_cost_usd: usd } = JSON.parse(stdout) as { subtype?: unknown; total_cost_usd?: unknown }
-    return { overBudget: subtype === 'error_max_budget_usd', ...(typeof usd === 'number' && usd >= 0 ? { reported_usd: usd } : {}) }
+    const limits = { overBudget: subtype === 'error_max_budget_usd', outOfTurns: subtype === 'error_max_turns' }
+    return { ...limits, ...(typeof usd === 'number' && usd >= 0 ? { reported_usd: usd } : {}) }
   } catch {
-    return { overBudget: false }
+    return { overBudget: false, outOfTurns: false }
   }
 }
 
@@ -136,13 +150,15 @@ export async function judgeBin(): Promise<{ bin: string } | { refused: string }>
  * One judge's structured answer, or why there is none (not installed, not signed in, no answer). Throws when claude
  * exits 0 with something that isn't its JSON: what that cost is unknown, so the caller must not book it as nothing.
  */
-export async function runJudge<T>({ cwd, root = cwd, model, schema, tools, prompt, effort, maxUsd, signal, graceMs }: JudgeOptions): Promise<Judged<T>> {
+export async function runJudge<T>(options: JudgeOptions): Promise<Judged<T>> {
+  const { cwd, root = cwd, model, schema, tools, prompt, effort, maxUsd, signal, graceMs, maxTurns, maxOutputTokens, noCache } = options
   const claude = await judgeBin()
   if ('refused' in claude) return { ok: false, reason: 'prerequisite', error: claude.refused }
   if (signal?.aborted) return { ok: false, reason: 'error', error: 'stopped before it was asked', reported_usd: 0 }
   const args = [claude.bin, '-p', '--model', model, '--output-format', 'json', '--json-schema', schema]
   if (effort) args.push('--effort', effort)
   if (maxUsd !== undefined) args.push('--max-budget-usd', String(Math.floor(maxUsd * 1e6) / 1e6))
+  if (maxTurns !== undefined) args.push('--max-turns', String(maxTurns))
   if (root !== cwd) args.push('--add-dir', root)
   if (tools.length) args.push('--tools', ...tools, '--allowedTools', ...tools)
   else args.push('--tools', '', '--disallowedTools', 'mcp__*', '--safe-mode')
@@ -152,7 +168,12 @@ export async function runJudge<T>({ cwd, root = cwd, model, schema, tools, promp
     proc = Bun.spawn([...args, '--restricted', '--strict-mcp-config', '--no-session-persistence'], {
       cwd,
       // an `@path` in the prompt stays text
-      env: { ...judgeEnv(), CLAUDE_CODE_DISABLE_FILE_MENTIONS: '1' },
+      env: {
+        ...judgeEnv(),
+        CLAUDE_CODE_DISABLE_FILE_MENTIONS: '1',
+        ...(maxOutputTokens ? { CLAUDE_CODE_MAX_OUTPUT_TOKENS: String(maxOutputTokens) } : {}),
+        ...(noCache ? { DISABLE_PROMPT_CACHING: '1' } : {}),
+      },
       // on stdin: prompts are long
       stdin: new Blob([prompt]),
       stdout: 'pipe',
@@ -164,10 +185,12 @@ export async function runJudge<T>({ cwd, root = cwd, model, schema, tools, promp
     return { ok: false, reason: 'prerequisite', error: `claude (Claude Code) is not installed where this check ran: ${(error as Error).message}` }
   }
   const { stdout, stderr, code } = await supervised(proc, { signal, graceMs })
-  const { overBudget, ...reported } = told(stdout)
-  const failed = { ok: false, reason: 'error', error: judgeFailure(code, stdout, stderr), overBudget, ...reported } as const
+  const { overBudget, outOfTurns, ...reported } = told(stdout)
+  const unstructured = outOfTurns ? ({ unstructured: true } as const) : {}
+  const failed = { ok: false, reason: 'error', error: judgeFailure(code, stdout, stderr), overBudget, ...unstructured, ...reported } as const
   if (code !== 0) return TOO_OLD.test(stderr) ? { ...failed, reason: 'prerequisite' } : failed
   const output = JSON.parse(stdout) as { is_error?: boolean; structured_output?: T }
-  if (output.is_error || !output.structured_output) return failed
+  if (output.is_error) return failed
+  if (!output.structured_output) return { ...failed, unstructured: true }
   return { ok: true, output: output.structured_output, ...reported }
 }

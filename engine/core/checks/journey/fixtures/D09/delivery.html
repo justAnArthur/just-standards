@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Delivery | Hazel &amp; Twine</title>
+<link rel="stylesheet" href="/D09/style.css">
+</head>
+<body>
+<header>
+<strong>Hazel &amp; Twine</strong>
+<nav>
+<a href="/D09/index.html">Home</a>
+<a href="/D09/shop.html">Our goods</a>
+<a href="/D09/delivery.html">Delivery</a>
+</nav>
+</header>
+<main>
+<h1>Delivery</h1>
+<p>Open a question to read the answer.</p>
+<div class="question">
+<h2><button type="button" aria-expanded="false" aria-controls="answer-1">How much is delivery to Bratislava?</button></h2>
+<p id="answer-1" hidden>Delivery to Bratislava costs 3.60 € and takes one working day.</p>
+</div>
+<div class="question">
+<h2><button type="button" aria-expanded="false" aria-controls="answer-2">How much is delivery to Trnava?</button></h2>
+<p id="answer-2" hidden>Delivery to Trnava costs 4.90 € and takes two working days.</p>
+</div>
+<div class="question">
+<h2><button type="button" aria-expanded="false" aria-controls="answer-3">How much is delivery to Košice?</button></h2>
+<p id="answer-3" hidden>Delivery to Košice costs 6.20 € and takes three working days.</p>
+</div>
+<div class="question">
+<h2><button type="button" aria-expanded="false" aria-controls="answer-4">How are parcels packed?</button></h2>
+<p id="answer-4" hidden>Each parcel is wrapped in recycled paper and packed in a sturdy box.</p>
+</div>
+</main>
+<footer>Hazel &amp; Twine</footer>
+<script>
+for (const button of document.querySelectorAll('.question button'))
+  button.addEventListener('click', () => {
+    const answer = document.getElementById(button.getAttribute('aria-controls'))
+    answer.hidden = !answer.hidden
+    button.setAttribute('aria-expanded', String(!answer.hidden))
+  })
+</script>
+</body>
+</html>

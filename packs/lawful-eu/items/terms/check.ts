@@ -1,7 +1,8 @@
 import type { Context, Outcome } from 'just-standards/sdk'
-import { htmlOf, linksOf, pathOf, PRIVACY, TERMS, TERMS_HREF } from 'just-standards/sdk/links'
+import { htmlOf, linksOf, pathOf, TERMS, TERMS_HREF } from 'just-standards/sdk/links'
 import { baselineOf, type LegalPage, type Lexicon, matchIn, readLanguage, readLegalPage, reads, rendersInBrowser } from 'just-standards/sdk/legal'
 import { legalLinksOf } from '../../language.ts'
+import { businessesOnlyManual, NOT_TERMS, sellsToBusinessesOnly } from '../../businesses-only.ts'
 import { salesSign } from '../../sells.ts'
 import { unreadHome } from 'just-standards/sdk/site'
 
@@ -9,12 +10,6 @@ export { salesSign }
 
 /** Fewer words than this is a link target, not terms a consumer can read before ordering. */
 export const MIN_WORDS = 250
-
-const NOT_TERMS = new RegExp(
-  `${Object.values(PRIVACY)
-    .map(pattern => pattern.source)
-    .join('|')}|cookie`,
-)
 
 // The text is lowercased before it is matched; a word edge is `(?<!\p{L})`, which `\b` is not for "á" or "ł".
 /** What the Consumer Rights Directive (Art. 6) asks the terms of a sale to say, per language. */
@@ -104,7 +99,8 @@ export default async function terms({ asset }: Context): Promise<Outcome> {
   if (!sells)
     return {
       state: 'na',
-      evidence: 'the home page shows no sign of selling (no price, cart, checkout, booking, price list or Product/Offer data): no terms are asked of it',
+      evidence:
+        'the home page shows no sign of selling (no price of its own, cart, checkout, booking, price list or priced Product/Offer data): no terms are asked of it',
     }
   const { named, also, lang } = await legalLinksOf(home.html, links, TERMS, TERMS_HREF, NOT_TERMS)
   if (named.length === 0) {
@@ -141,7 +137,10 @@ export default async function terms({ asset }: Context): Promise<Outcome> {
   if (missing.length) {
     const where = lang ? ` in ${lang}` : ''
     const evidence = `the site sells (${sells}), and ${shown.join(', ')} say nothing${where} about ${missing.join(', ')}${rest}`
-    return unread ? { state: 'error', reason: 'refused', evidence } : { state: 'fail', evidence }
+    if (unread) return { state: 'error', reason: 'refused', evidence }
+    // what Art. 6 asks the terms to say is a consumer's to know
+    const businesses = await sellsToBusinessesOnly(home.html, links, home.final)
+    return businesses ? businessesOnlyManual(evidence, businesses) : { state: 'fail', evidence }
   }
   return { state: 'pass', evidence: `${shown.join(', ')} cover the price, withdrawal or cancellation, and complaints${rest}` }
 }

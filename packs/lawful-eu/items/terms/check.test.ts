@@ -184,8 +184,8 @@ test('an amount in millions or thousands is a figure about money, not a price: a
     '/en/': home('en', '<a href="/contact">Contact</a>', '<p>€3 tissues and €4 tissue paper</p>'),
   })
   for (const path of ['/', '/m2/', '/de/', '/nl/', '/en/']) expect((await terms(shops.ctx(path))).evidence).toStartWith('the site sells (the price')
-  // a real price beside a figure still counts: the evidence quotes it from its currency to its first digit, as before
-  expect((await terms(news.ctx('/shop/'))).evidence).toStartWith('the site sells (the price "€9")')
+  // a real price beside a figure still counts: the evidence quotes it whole
+  expect((await terms(news.ctx('/shop/'))).evidence).toStartWith('the site sells (the price "€9,99")')
 })
 
 // just-standards.vercel.app, 2026-12-13: its comparison links a competitor's pricing page, which made it read as a shop

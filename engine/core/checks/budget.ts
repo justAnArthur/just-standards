@@ -17,8 +17,9 @@ export interface AiBudget {
    * Holds a call's share before it starts: the smaller of the per-call estimate and what is left. Throws
    * AiBudgetSpent when nothing is left, counting what calls in flight hold, so calls at once can't all start while
    * nothing is spent yet. `model` is the one the call runs on: a budget that sizes its holds by it (`commandBudget`) reads it.
+   * With `whole`, that sum is held, all of it, or AiBudgetSpent is thrown: never a part.
    */
-  reserve(model?: string): Promise<AiHold>
+  reserve(model?: string, whole?: number): Promise<AiHold>
   /** Throws AiBudgetSpent when no more may be spent. */
   check(): Promise<void>
   /** Records what a call cost. */
@@ -62,11 +63,11 @@ const ROUNDING = 1e-9
 function holding(usd: number, callUsd: number, spent: () => Promise<number>, record: (usd: number) => Promise<void>, refused: (sum: number) => string) {
   let held = 0
   let queue: Promise<unknown> = Promise.resolve()
-  const reserve = () => {
+  const reserve = (_model?: string, whole?: number) => {
     const next = queue.then(async (): Promise<AiHold> => {
       const sum = (await spent()) + held
-      if (sum >= usd) throw new AiBudgetSpent(refused(sum))
-      const share = Math.min(callUsd, usd - sum)
+      if (sum >= usd || (whole !== undefined && sum + whole > usd + ROUNDING)) throw new AiBudgetSpent(refused(sum))
+      const share = whole ?? Math.min(callUsd, usd - sum)
       held += share
       let settled = false
       return {
@@ -161,8 +162,8 @@ export function commandBudget({ usd, callUsd = CALL_USD, beyond }: { usd: number
   const fits = (share: number) => left() > ROUNDING && share <= (beyond ? beyond() - held : left()) + ROUNDING
   return {
     // nothing is awaited between reading what is left and holding it
-    async reserve(model) {
-      const share = callShare(model, callUsd)
+    async reserve(model, whole) {
+      const share = whole ?? callShare(model, callUsd)
       while (!fits(share) && held > ROUNDING) await ending.promise
       if (!fits(share))
         throw new AiBudgetSpent(

@@ -1,5 +1,5 @@
 id: withdrawal-function
-version: 6
+version: 7
 title: A site that sells shows a "withdraw from contract here" function
 label: withdrawal button
 why: >-
@@ -28,7 +28,7 @@ manual:
   - "the contracts the site makes carry a right of withdrawal at all: services fully performed, goods made to order, sealed hygiene goods, and leisure services for a set date (car rental, hotels, events) are exempt (Art. 16)"
   - "a function placed only in the customer account: it must be reachable for every order, a guest's included"
   - "the function's form asks only for the name, the contract and the e-mail for the confirmation, ends in a 'confirm withdrawal' button, and sends an acknowledgement (Art. 11a(2)-(4))"
-  - "the site sells to consumers, not only to businesses"
+  - "where the site says it sells to businesses only: the limit is plain to a visitor before ordering, not only in the terms, and the order itself keeps consumers out as far as it can (for Germany: OLG Hamm, 12 U 52/16). Consumer law then doesn't apply; otherwise it may"
 runs_on: anonymous
 cost: free
 interval: weekly

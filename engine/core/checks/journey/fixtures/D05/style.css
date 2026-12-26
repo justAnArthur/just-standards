@@ -1,0 +1,9 @@
+body { margin: 0; font-family: system-ui, sans-serif; line-height: 1.5; color: #222; background: #fff; }
+header { background: #eef4ee; padding: 12px 24px; }
+header strong { display: block; font-size: 1.4rem; color: #2f5d46; }
+nav a { margin-right: 16px; color: #2f5d46; }
+main { max-width: 640px; padding: 16px 24px; }
+h1, h2 { color: #2f5d46; }
+footer { padding: 16px 24px; color: #666; font-size: 0.9rem; }
+.cookie-notice { position: fixed; inset: 0; z-index: 100; background: rgba(20, 30, 25, 0.75); display: flex; align-items: flex-end; justify-content: center; }
+.cookie-notice > div { background: #fff; padding: 16px 24px; margin: 24px; border-radius: 6px; max-width: 480px; }

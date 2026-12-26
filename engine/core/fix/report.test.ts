@@ -35,6 +35,7 @@ test("a couldn't-measure finding carries the engine's reason; met, manual and an
     tally: tally(['error', 'error', 'error', 'pass', 'manual', 'na']),
     manual: [],
     paused: ['ai-visibility/answers'],
+    left_out: [],
     unfinished: [],
     site_timing: TIMING,
     results,

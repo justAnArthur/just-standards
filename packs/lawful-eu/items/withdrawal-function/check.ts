@@ -1,6 +1,7 @@
 import { type Context, type Outcome, pathOf, select } from 'just-standards/sdk'
 import { rendersInBrowser } from 'just-standards/sdk/legal'
 import { linksOf } from 'just-standards/sdk/links'
+import { businessesOnlyManual, sellsToBusinessesOnly } from '../../businesses-only.ts'
 import { salesSign } from '../../sells.ts'
 import { crawledSite } from 'just-standards/sdk/site'
 
@@ -32,7 +33,7 @@ export async function functionsOn(html: string, base: string) {
 /**
  * A site that sells shows, on its pages, a link or button labelled as the withdrawal function (Art. 11a): "withdraw
  * from contract here" or the national equivalent. A site that shows no sign of selling makes no distance contracts the
- * check can see: not applicable.
+ * check can see: not applicable. Where the terms say it sells to businesses only, a person looks whether that holds.
  */
 export default async function withdrawalFunction({ asset }: Context): Promise<Outcome> {
   const site = await crawledSite({ asset })
@@ -43,12 +44,13 @@ export default async function withdrawalFunction({ asset }: Context): Promise<Ou
       state: 'error',
       evidence: `${home.url} serves no links and almost no text (an app its scripts render in the browser, or a bot challenge): the checker reads the served HTML, so it couldn't check`,
     }
-  const sells = await salesSign(home.html, await linksOf(home.html, home.final), home.final)
+  const links = await linksOf(home.html, home.final)
+  const sells = await salesSign(home.html, links, home.final)
   if (!sells)
     return {
       state: 'na',
       evidence:
-        'the home page shows no sign of selling (no price, cart, checkout, booking, price list or Product/Offer data): no distance contracts to withdraw from',
+        'the home page shows no sign of selling (no price of its own, cart, checkout, booking, price list or priced Product/Offer data): no distance contracts to withdraw from',
     }
 
   const shown: { page: string; label: string }[] = []
@@ -57,11 +59,11 @@ export default async function withdrawalFunction({ asset }: Context): Promise<Ou
     if (found) shown.push({ page: pathOf(page.url), label: found.label })
   }
   const first = shown[0]
-  if (!first)
-    return {
-      state: 'fail',
-      evidence: `the site sells (${sells}), and none of ${read.length} pages shows a "withdraw from contract here" link or button (Vertrag widerrufen, odstúpiť od zmluvy tu)`,
-    }
+  if (!first) {
+    const businesses = await sellsToBusinessesOnly(home.html, links, home.final)
+    const evidence = `the site sells (${sells}), and none of ${read.length} pages shows a "withdraw from contract here" link or button (Vertrag widerrufen, odstúpiť od zmluvy tu)`
+    return businesses ? businessesOnlyManual(evidence, businesses) : { state: 'fail', evidence }
+  }
   const missing = read.length - shown.length
   const where = missing
     ? `on ${shown.length} of ${read.length} pages (${shown

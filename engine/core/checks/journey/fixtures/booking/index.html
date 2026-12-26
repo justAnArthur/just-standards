@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Booking</title></head>
+<body>
+<h1>Book a table</h1>
+<form method="post" action="/booking/send">
+  <label>Guests <select name="guests"><option>1 guest</option><option>2 guests</option></select></label>
+  <div id="days"><button data-day="tue">Tuesday</button><button data-day="wed">Wednesday</button></div>
+  <div id="times"></div>
+  <p id="chosen"></p>
+  <button>Confirm</button>
+  <button>Send request</button>
+</form>
+<script>
+  const form = document.querySelector("form")
+  const chip = (time) => {
+    const button = document.createElement("button")
+    button.textContent = time
+    button.onclick = (event) => {
+      event.preventDefault()
+      document.getElementById("chosen").textContent = "Chosen: " + time + " for " + form.guests.value
+    }
+    return button
+  }
+  for (const day of document.querySelectorAll("#days button"))
+    day.onclick = async (event) => {
+      event.preventDefault()
+      const times = await (await fetch("/times.json?day=" + day.dataset.day)).json()
+      document.getElementById("times").replaceChildren(...times.map(chip))
+    }
+</script>
+</body>
+</html>

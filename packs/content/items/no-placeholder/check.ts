@@ -45,13 +45,34 @@ export const RULES: Rule[] = [
   {
     what: 'an unfinished section',
     test: node =>
-      node.length <= 80
+      node.length <= 80 && !announces(node)
         ? node.match(
-            /\bcoming soon\b|\bunder construction\b|\bvo výstavbe\b|\bpripravujeme\b|\bčoskoro (tu|k dispozícii)\b|\bkemur (skjótt|bráðum)\b|\bkommer snart\b|\bin bearbeitung\b|\bdemnächst\b/i,
+            /\bcoming soon\b|\bunder construction\b|\bvo výstavbe\b|\bpripravujeme\b|(?<!\p{L})čoskoro (tu|k dispozícii)(?!\p{L})|\bkemur (skjótt|bráðum)\b|\bkommer snart\b|\bin bearbeitung\b|\bdemnächst\b/iu,
           )
         : null,
   },
 ]
+
+/**
+ * "Coming soon: fixes as pull requests" says of a named thing that it isn't there yet: a plan told honestly, not a section
+ * left empty. After the colon it names it in two words or more; the site itself, a part of it, or only a plea for
+ * patience is no such thing.
+ */
+const ANNOUNCEMENT = /^(?:coming soon|pripravujeme|čoskoro(?: k dispozícii)?|kommer snart|demnächst):\s+(?=\p{L}+\s+\p{L})(.+)$/iu
+const PART_OF_THE_SITE = new RegExp(
+  [
+    String.raw`(?<!\p{L})(?:pages?|sites?|websites?|homepage|sections?|areas?|content|texts?|details|information|info|infos|shops?|stores?|blog|gallery|galleries|price lists?|descriptions?|catalogues?|catalogs?)(?!\p{L})(?! \p{L})`,
+    String.raw`stránk|sekci|obsah|informáci|(?<!\p{L})(?:web|e-?shop|obchod|blog)(?!\p{L})|galéri|cenník|popis|katalóg`,
+    String.raw`seiten?(?!\p{L})|website|webseite|bereich|inhalt|information|auftritt|onlineshop|webshop|webbutik|galerie|preisliste|beschreibung|webbplats|webbsid|hemsid|hjemmeside|nettside|innehåll|innhold|indhold`,
+  ].join('|'),
+  'iu',
+)
+const PLEA =
+  /(?<!\p{L})(?:more to come|viac čoskoro|mehr dazu|watch this|stay|check back|come back|thank|thanks|patience|something|surprise|sledujte|ďakujeme|trpezlivosť|niečo|prekvapenie|hier entsteht|etwas|geduld|under construction|vo výstavbe|in bearbeitung|todo|tbd)(?!\p{L})/iu
+const announces = (node: string) => {
+  const named = ANNOUNCEMENT.exec(node.trim())?.[1]
+  return named !== undefined && !PART_OF_THE_SITE.test(named) && !PLEA.test(named)
+}
 
 /** URL attributes a broken expression leaves its mark in: `href="/cars/undefined"`. */
 const BROKEN_URL = /(^|[/=?&])(undefined|null|NaN)([/?&#]|$)/

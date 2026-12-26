@@ -1,7 +1,7 @@
 // Results of several scans joined into one valid v1 result: each item's newest, with its own date.
 import { describe, expect, test } from 'bun:test'
 import { z } from 'zod'
-import { Area, Basis, CouldntMeasureReason, Crawl, HomeAnswer, LinkProblem, Severity } from 'just-standards/schema'
+import { Area, Basis, CouldntMeasureReason, Crawl, HomeAnswer, Journey, LinkProblem, Severity } from 'just-standards/schema'
 import sample from '../../contract/sample-result.json'
 import { assemble, Coverage, coveredBy, type Finding, type FindingState, JoinError, joinResults as joinAt, type ScanReport } from './index.ts'
 
@@ -333,5 +333,19 @@ describe('where a finding is, additive to v1', () => {
     const joined = joinResults([{ ...scan, crawl, findings: scan.findings.map(one => ({ ...one, ...keys })) }])
     expect(joined.findings[0]).toMatchObject(keys)
     expect(joined).not.toHaveProperty('crawl')
+  })
+})
+
+describe('the journey, additive to v1', () => {
+  const journey: Journey = { state: 'not_walked', reason: 'no_task', runs: [] }
+  const scan = scanned({ at: '2026-12-16', checked: { a: 'not_met' }, rest: {} })
+
+  test('is assembled into the result of its scan, changing no other key, and leaves it with a join', () => {
+    const { url, checked_at, jurisdiction, findings, not_applicable } = scan
+    const parts = { url, checked_at, jurisdiction, findings, not_applicable }
+    const without = assemble(parts)
+    expect(assemble({ ...parts, journey })).toEqual({ ...without, journey })
+    expect(without).not.toHaveProperty('journey')
+    expect(joinResults([{ ...scan, journey }])).not.toHaveProperty('journey')
   })
 })

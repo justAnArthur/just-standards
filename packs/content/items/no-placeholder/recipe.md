@@ -5,7 +5,7 @@ The check passes on the PR's preview, and no crawled page shows filler text (Lor
 - **Find where each leftover comes from** (the evidence names the page and quotes the text): a CMS entry, a translation file, a component.
 - **A code value as text:** the data is missing or arrives under another name. Fix the field mapping, and render nothing (or the section without that line) when the value is absent: `price != null && …`, not a string of `undefined`. A `NaN` price usually means a string was parsed as a number with a comma decimal (`"22,50"`).
 - **An unfilled template:** the variable isn't passed to the translation (`t('hello', { name })`) or the CMS text holds a token nothing replaces.
-- **Filler, to-dos, "coming soon":** write the real text from facts on the site and in the business context, in the site's language and voice. When there is nothing true to say yet, remove the section; don't ship a "coming soon".
+- **Filler, to-dos, "coming soon":** write the real text from facts on the site and in the business context, in the site's language and voice. When there is nothing true to say yet, remove the section; don't ship a "coming soon". A line that names one planned thing ("Coming soon: fixes as pull requests") is no leftover, as long as it is true.
 
 ## Stacks
 - **Next.js / React:** guard optional values in JSX; `next-intl` and `i18next` report missing interpolation values in development.

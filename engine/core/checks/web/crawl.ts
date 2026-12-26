@@ -342,9 +342,20 @@ export function disallowedForAll(robots: string) {
   return paths
 }
 
-const robotsFiles = runMemory<string>()
-/** The site's robots.txt, once per run; empty when there is none. */
-export const robotsOf = (base: string) => robotsFiles(base, async () => (await text(resolve('/robots.txt', base))) ?? '')
+const robotsFiles = runMemory<string | null>()
+/** The site's robots.txt, once per run; empty when there is none, null when it couldn't be asked: no answer, or a server error. */
+export const robotsRead = (base: string) =>
+  robotsFiles(base, async () => {
+    try {
+      const response = await get(resolve('/robots.txt', base))
+      if (response.ok) return await sitemapText(response)
+      return response.status >= 500 ? null : ''
+    } catch {
+      return null
+    }
+  })
+/** The site's robots.txt, once per run; empty when none was read. */
+export const robotsOf = async (base: string) => (await robotsRead(base)) ?? ''
 
 /**
  * The pages of a crawl that items hold to page standards: those that answered with HTML, except pages found only by a
