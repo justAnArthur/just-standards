@@ -1,4 +1,4 @@
-import { aside, type Context, get, hostOf, type Outcome, pathOf, resolve, spread, whyUnanswered } from 'just-standards/sdk'
+import { aside, type Context, get, hostOf, leftAlone, type Outcome, pathOf, resolve, spread, whyUnanswered } from 'just-standards/sdk'
 import { refused } from 'just-standards/sdk/firewall'
 import { type FoundLink, linksFound } from 'just-standards/sdk/links'
 import { htmlPages, pool, some } from 'just-standards/sdk/seo'
@@ -142,7 +142,8 @@ export default async function internalLinks(ctx: Context): Promise<Outcome> {
     return said ? [{ said: `${shown(url)} ${said} (on ${from(url)})`, link: { href: url, status, on: on.get(url)! } }] : []
   })
   const chains = probes
-    .filter(({ status, hops }) => hops.length > MAX_HOPS && hops.length < LOOP && status < 400)
+    // the crawl counts the pages it left out beside this: a chain to such a site would say which
+    .filter(({ status, hops }) => hops.length > MAX_HOPS && hops.length < LOOP && status < 400 && !hops.some(leftAlone))
     .map(({ url, hops }) => `${shown(url)} → ${hops.map(shown).join(' → ')} (on ${from(url)})`)
   const problems = [...(soft.problem ? [soft.problem] : []), ...dead.map(({ said }) => said)]
   const notes = [chains.length && `${chains.length} links through a chain of redirects: ${some(chains, 2, '; ')}`].filter(Boolean)

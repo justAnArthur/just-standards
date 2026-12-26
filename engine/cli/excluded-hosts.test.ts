@@ -34,6 +34,7 @@ const site = loopback({
     if (pathname === '/hop') return Response.redirect(`${there}/there`, 301)
     if (pathname === '/chain/') return html('<a href="/old">An old page</a> <a href="/about">About</a> <a href="/plain/">Prices</a>')
     if (pathname === '/down/') return new Response('down', { status: 503 })
+    if (pathname === '/lazy/') return html(`<div style="height:9000px"></div><iframe loading="lazy" title="Map" src="${there}/map"></iframe>`)
     if (pathname === '/says/') return html(`<img src="${there}/a.png" alt="A car" onerror="throw new Error('no picture at ' + this.src)">`)
     if (pathname === '/partner') return Response.redirect(`${there}/partner`, 302)
     if (pathname === '/script-move/') return html(`<script>location.replace(${JSON.stringify(`${there}/`)})</script>`)
@@ -106,7 +107,7 @@ test('a page of the site that leads there is left out of the sample, unnamed, an
 }, 60_000)
 
 test('`standards check` keeps to it: a page that leads there, or asks it for anything, is judged by no browser and given to no service', async () => {
-  const pages = ['moved', 'script-move/', 'needs/', 'shows/', 'says/', 'down/', 'plain/']
+  const pages = ['moved', 'script-move/', 'needs/', 'shows/', 'says/', 'down/', 'plain/', 'lazy/']
   const assets = [
     ...pages.map((path, i) => `  - { id: a${i}, kind: website, url: "${at(`/${path}`)}" }\n`),
     // code that names a site is no check of that site
@@ -133,6 +134,8 @@ test('`standards check` keeps to it: a page that leads there, or asks it for any
   // where it leads isn't known: no service is asked to find out
   expect(of('a5')['performance/lighthouse']).toBe('error')
   expect(of('a6')).toMatchObject({ 'seo/one-h1': 'pass', 'content/no-console-errors': 'pass', 'performance/page-weight': 'pass' })
+  // met only once the page is seen to its end, as these and PageSpeed Insights do
+  expect(of('a7')).toEqual({ ...all('excluded'), 'seo/one-h1': 'pass' })
   expect(new Set(services.map(service => new URL(`http://x${service}`).searchParams.get('url')))).toEqual(new Set([at('/plain/')]))
   // run, and stopped only by what the folder lacks
   expect(of('code')).toEqual({ 'code-quality/gitignore': 'prerequisite' })
@@ -140,11 +143,12 @@ test('`standards check` keeps to it: a page that leads there, or asks it for any
   for (const said of [LISTED, 'opted-out.example']) expect(stdout + stderr + saved).not.toContain(said)
 }, 240_000)
 
-test('a chain of redirects that ends there doesn’t say where', async () => {
+test('a chain of redirects that ends there is left out of the evidence', async () => {
   const { stdout } = await run('scan', at('/chain/'), '--json', '--item', 'seo/internal-links', ...listed())
   expect(asked).toEqual([])
   const [finding] = (JSON.parse(stdout) as ScanReport).findings
-  expect(finding!.evidence).toContain('/old → /hop → another site')
+  expect(finding!.evidence).toContain('2 crawled pages left out')
+  expect(finding!.evidence).not.toContain('/hop')
   expect(stdout).not.toContain(LISTED)
 }, 60_000)
 

@@ -4,7 +4,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type { Outcome, SiteTiming } from '../workspace/index.ts'
 import { env } from '../env/index.ts'
-import { excluding, LEFT_ALONE, withoutExcluded } from '../guard/index.ts'
+import { excluding, LEFT_ALONE } from '../guard/index.ts'
 import { SharedAnswers } from './answers.ts'
 
 export class ScanRun {
@@ -439,8 +439,7 @@ export const aside = <T>(fn: () => Promise<T>): Promise<T> => (notes.getStore() 
 export async function heard(measure: () => Promise<Outcome>): Promise<Outcome> {
   if (!scanRun() && !excluding()) return measure()
   const note: Note = {}
-  const measured = await notes.run(note, measure)
-  const outcome = excluding() ? { ...measured, evidence: withoutExcluded(measured.evidence) } : measured
+  const outcome = await notes.run(note, measure)
   if (note.excluded) return { ...LEFT_ALONE_OUTCOME, ...(outcome.cost_usd ? { cost_usd: outcome.cost_usd } : {}) }
   if (note.limited && outcome.state === 'error' && !outcome.reason) return { ...outcome, reason: 'refused' }
   if (!note.withheld || outcome.reason === 'jurisdiction') return outcome

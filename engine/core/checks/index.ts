@@ -42,6 +42,7 @@ export {
   alias,
   answerOf,
   clearToVisit,
+  leftAlone,
   authorize,
   bypassed,
   challengeMarked,

@@ -14,9 +14,12 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
   - Upgrade step, before you give a list: a strict reader of `reason` adds `excluded` (`CouldntMeasureReason` in `just-standards/schema`).
   - A page that moves on by a script or a meta refresh is stopped in the browser, so the browser's checks are `excluded`; the checks that read only its HTML judge the
     page as it is.
-  - A service that visits the page itself is asked only once the page answered us and met no such host: PageSpeed Insights after a load in our own browser, Observatory
+  - A service that visits the page itself is asked only once the page answered us and met no such host: PageSpeed Insights after a load of the page's whole height in our own browser, Observatory
     after the host's root over http and https. Else its check couldn't be measured. Packs ask `clearToVisit(url)` of the SDK before they hand an address to one.
-  - An address of such a host in a check's evidence, such as a link of the site's, reads "another site".
+    What such a service is served and we aren't stays unknown to us.
+  - A site's own link to such a host stands in evidence as it does without a list, and nothing marks it. `leftAlone(url)` of the SDK is for a check whose evidence would.
+- `i18n/copy-language` says `budget` only when every language it couldn't read was paused for the budget; before, one paused language hid why another couldn't be read.
+  Reasons that agree are now said, and ones that differ give none.
 
 - **`standards scan --journey <dir>`** (`journey: { dir }` of `scan`) has a model walk the site toward one task after the checks, and only read it. The v1
   result gets the optional key `journey`; no count, result or exit code changes, and a joined result has none. Its rules are in

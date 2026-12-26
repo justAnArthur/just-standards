@@ -3,6 +3,7 @@ import {
   assertPublic,
   ExcludedHostError,
   excluding,
+  isExcluded,
   guarding,
   guardProxy,
   imageSize,
@@ -585,9 +586,20 @@ export async function leadsToExcluded(url: string): Promise<boolean> {
   return leads
 }
 
+/** Whether `url` is of a host the checker was told to leave alone. */
+export const leftAlone = (url: string) => URL.canParse(url) && isExcluded(new URL(url).hostname)
+
+/** Whether the connection was refused, by the error or a cause of it: no server is there. */
+function nothingListens(error: unknown): boolean {
+  if (!(error instanceof Error)) return false
+  const { code } = error as { code?: unknown }
+  return code === 'ConnectionRefused' || code === 'ECONNREFUSED' || nothingListens(error.cause)
+}
+
 /**
  * Whether a service that visits `url` itself, and follows it anywhere, may be asked: always without hosts to leave alone; with them, only
- * once `url` has answered us with a page, all its redirects followed here. An address that didn't may lead anywhere.
+ * once `url` has answered us with a page, all its redirects followed here, or refused the connection: nothing there leads on. An address
+ * that didn't answer may lead anywhere.
  */
 export async function clearToVisit(url: string): Promise<boolean> {
   if (!excluding()) return true
@@ -595,8 +607,8 @@ export async function clearToVisit(url: string): Promise<boolean> {
     const response = await get(url)
     await response.body?.cancel()
     return response.status < 400
-  } catch {
-    return false
+  } catch (error) {
+    return nothingListens(error)
   }
 }
 

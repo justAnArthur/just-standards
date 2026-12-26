@@ -13,7 +13,7 @@ export {
   REFUSED_HEADER,
   refusedByGuard,
 } from '../../guard/index.ts'
-export { AXE_TAGS, bodyOf, browsing, type Capture, canLaunch, capture, closeBrowser, showsBypass, visit } from './browser.ts'
+export { AXE_TAGS, bodyOf, browsing, type Capture, canLaunch, capture, closeBrowser, seeWhole, showsBypass, visit } from './browser.ts'
 export type { AxeViolation, Focus, Visit, VisitOptions } from './browser.ts'
 export { clickConsent, consentButtons, dismissConsent } from './privacy/index.ts'
 export type { ConsentButton } from './privacy/index.ts'

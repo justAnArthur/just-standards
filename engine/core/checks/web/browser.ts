@@ -234,6 +234,29 @@ const users = new WeakMap<Promise<Browser>, number>()
 let idle: ReturnType<typeof setTimeout> | undefined
 const waiting: (() => void)[] = []
 
+/** What a page loads once it is seen has this long to begin, and this long in all. */
+const SEEN_QUIET_MS = 1000
+const SEEN_MAX_MS = 8000
+
+/**
+ * A probe that has the page load what waits to be seen (lazy pictures and frames): the window is made as high as the page, again while the
+ * page grows with it, until it asks for nothing more.
+ */
+export async function seeWhole(page: Page) {
+  const until = Date.now() + SEEN_MAX_MS
+  let last = Date.now()
+  page.on('request', () => (last = Date.now()))
+  while (Date.now() < until) {
+    const width = page.viewportSize()?.width ?? VIEWPORTS.desktop.viewport.width
+    const height = await page.evaluate(() => Math.max(document.documentElement.scrollHeight, innerHeight))
+    if (height !== page.viewportSize()?.height) {
+      await page.setViewportSize({ width, height })
+      last = Date.now()
+    } else if (Date.now() - last >= SEEN_QUIET_MS) return
+    await Bun.sleep(100)
+  }
+}
+
 /** Closes the shared browser now; the next check launches another. */
 export async function closeBrowser() {
   clearTimeout(idle)

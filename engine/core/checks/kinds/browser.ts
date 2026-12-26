@@ -29,7 +29,7 @@ const fresh = async (url: string, options: VisitOptions) => (await browser()).vi
  * that split axe's rules between them read one page load and one axe run per page. Like the crawl, it lasts the
  * run.
  */
-export function shared(url: string, options: Omit<VisitOptions, 'probe'>) {
+function shared(url: string, options: Omit<VisitOptions, 'probe'>) {
   const key = JSON.stringify([url, options.viewport, !!options.reducedMotion, !!options.axe, options.tabs ?? 0])
   return visited(key, () => fresh(url, options))
 }

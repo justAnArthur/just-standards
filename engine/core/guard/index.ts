@@ -70,18 +70,6 @@ export function isExcluded(host: string) {
   return labels.some((_, i) => excluded.has(labels.slice(i).join('.')))
 }
 
-/** What reads as an address or a host name. */
-const ADDRESS = /(?:\b[a-z][a-z0-9+.-]*:\/\/)?((?:[\p{L}\p{N}_-]+\.)+[\p{L}\p{N}-]+)\.?(?::\d+)?(?:[/?#][^\s"'<>)]*)?/giu
-
-/**
- * `text` with every address of a host to leave alone as "another site": beside a result that says something wasn't followed, the site's own
- * link to it would say which host is on the list.
- */
-export function withoutExcluded(text: string) {
-  if (!excluded.size) return text
-  return text.replace(ADDRESS, (address, host: string) => (isExcluded(hostNamed(host) ?? host) ? 'another site' : address))
-}
-
 /** The header the proxy marks its refusals with, so `get` can tell a refusal from a site's own 403. */
 export const REFUSED_HEADER = 'x-standards-refused'
 

@@ -5,7 +5,6 @@ import { resolve } from '../web/index.ts'
 import { env } from '../../env/index.ts'
 import { excluding } from '../../guard/index.ts'
 import { runMemory } from '../scan-run.ts'
-import { shared } from './browser.ts'
 
 type PsiCheck = Extract<Check, { kind: 'psi' }>
 
@@ -62,14 +61,20 @@ async function ask(query: URLSearchParams) {
 
 const ms = (value: number) => (value >= 1000 ? `${(value / 1000).toFixed(1)} s` : `${Math.round(value)} ms`)
 
+const loaded = runMemory<boolean>()
+
 /**
  * Whether PageSpeed Insights, whose Chrome loads the page with all it asks for, may be given it: with hosts to leave alone, only once our own
- * browser has loaded it and met none (one it met makes the check `excluded`). A page that didn't load for us may lead anywhere.
+ * browser has loaded it, all its height as Lighthouse does, and met none (one it met makes the check `excluded`). A page that didn't load
+ * for us may lead anywhere.
  */
 async function clearToLoad(page: string, viewport: PsiCheck['strategy']) {
   if (!excluding()) return true
-  const { status, error, challenged } = await shared(page, { viewport })
-  return !error && !challenged && status > 0 && status < 400
+  return loaded(JSON.stringify([page, viewport]), async () => {
+    const { seeWhole, visit } = await import('../web/index.ts')
+    const { status, error, challenged } = await visit(page, { viewport, probe: seeWhole })
+    return !error && !challenged && status > 0 && status < 400
+  })
 }
 
 export async function psi(check: PsiCheck, { asset, wsDir }: Context): Promise<Outcome> {

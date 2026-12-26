@@ -24,6 +24,8 @@ export { installDeps, managerOf } from '../core/checks/index.ts'
  * leaves alone, and the page may lead to one. Without such sites it is true, and asks nothing.
  */
 export { clearToVisit } from '../core/checks/index.ts'
+/** Whether the checker was told to leave the host of `url` alone: evidence that counts what was left out must not lead there. */
+export { leftAlone } from '../core/checks/index.ts'
 export { get, local, sameUrl, timed, whyUnanswered } from '../core/checks/index.ts'
 /** The name the checker's requests send, and a browser's or crawler's user agent with it after. */
 export { checker, withChecker } from '../core/checks/index.ts'
