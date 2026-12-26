@@ -237,6 +237,8 @@ const waiting: (() => void)[] = []
 /** What a page loads once it is seen has this long to begin, and this long in all. */
 const SEEN_QUIET_MS = 1000
 const SEEN_MAX_MS = 8000
+/** The highest window: a page as high as its window and more would grow with it for ever. Lighthouse stops at 16383. */
+const SEEN_MAX_PX = 50_000
 
 /**
  * A probe that has the page load what waits to be seen (lazy pictures and frames): the window is made as high as the page, again while the
@@ -247,10 +249,10 @@ export async function seeWhole(page: Page) {
   let last = Date.now()
   page.on('request', () => (last = Date.now()))
   while (Date.now() < until) {
-    const width = page.viewportSize()?.width ?? VIEWPORTS.desktop.viewport.width
-    const height = await page.evaluate(() => Math.max(document.documentElement.scrollHeight, innerHeight))
-    if (height !== page.viewportSize()?.height) {
-      await page.setViewportSize({ width, height })
+    const { width, height } = page.viewportSize() ?? VIEWPORTS.desktop.viewport
+    const whole = Math.min(SEEN_MAX_PX, await page.evaluate(() => document.documentElement.scrollHeight))
+    if (whole > height) {
+      await page.setViewportSize({ width, height: whole })
       last = Date.now()
     } else if (Date.now() - last >= SEEN_QUIET_MS) return
     await Bun.sleep(100)
