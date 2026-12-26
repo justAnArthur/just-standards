@@ -29,6 +29,8 @@ function domainName(url: string) {
 
 /** Longer than this, what a page gives as its site's name is none. */
 const MAX_NAME = 200
+/** As much of a table's title is read: every table after a heading has it in its own. */
+const MAX_TITLE = 500
 /** Shorter than this, a name found inside a longer domain says little (`go` in google). */
 const MIN_INSIDE = 5
 /** A company's name and its domain's: the same, or the name inside it (Fathom, usefathom.com). */
@@ -173,7 +175,7 @@ async function tablesOf(html: string, base: string) {
     const table = gridOf(rows, left)
     if (!table) return []
     left -= table.places
-    return [{ grid: table.grid, rivals: RIVALS.test(decode(title)) }]
+    return [{ grid: table.grid, rivals: RIVALS.test(decode(title.slice(0, MAX_TITLE))) }]
   })
 }
 

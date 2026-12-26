@@ -51,7 +51,7 @@ export interface Session {
   loads: Load[]
   /** requests of its main frame, or whose frame can't be told, that the page's own content may hang on and that were refused: a run that gives up after one says nothing of the site */
   hung: number
-  /** the page's frames where one was: the page may wait for a word of theirs */
+  /** the frames of the document shown where one was, those it took away since too: the page may wait for a word of theirs */
   hungFrames: Set<Frame>
 }
 
@@ -197,6 +197,11 @@ export async function openSession(context: BrowserContext, site: URL, goal: stri
       // a request gone with its page has nothing to continue; one left paused ends at the run's time limit
     })
   })
+  // a new document of the page's, not a mere change of its address
+  browser.on('Page.frameNavigated', ({ frame }) => {
+    if (frame.id === main) opened.hungFrames.clear()
+  })
+  await browser.send('Page.enable')
   await browser.send('Fetch.enable', { patterns: [{ urlPattern: '*', resourceType: 'Document' }] })
   page.on('response', response => {
     const status = response.status()

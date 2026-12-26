@@ -31,9 +31,9 @@ const shopPath = (path: string, ours: boolean) =>
     .toLowerCase()
     .split('/')
     .some(segment => segment.length <= MAX_SEGMENT && (SHOP.exec(segment)?.index === 0 || (ours && PRICE_LIST.exec(segment)?.index === 0)))
-/** An amount with its currency, either side: 29 €, €29, 1 290 Kč, 9,90 EUR, 4990 Ft, 99 zł, 199 kr, £5. */
+/** An amount with its currency, either side: 29 €, €29, 1 290 Kč, 9,90 EUR, 4990 Ft, 99 zł, 199 kr, £5. Of a longer run of digits, its end. */
 const PRICE =
-  /(?:[€£$]|(?<!\p{L})(?:eur|czk|huf|pln|dkk|sek|nok|chf|ron|gbp))\s?\d|\d(?:[\d\s.,]*\d)?\s?(?:[€£$]|(?:eur|kč|czk|ft|huf|zł|pln|kr|dkk|sek|nok|chf|lei|ron|gbp)(?!\p{L}))/iu
+  /(?:[€£$]|(?<!\p{L})(?:eur|czk|huf|pln|dkk|sek|nok|chf|ron|gbp))\s?\d|\d(?:[\d\s.,]{0,30}\d)?\s?(?:[€£$]|(?:eur|kč|czk|ft|huf|zł|pln|kr|dkk|sek|nok|chf|lei|ron|gbp)(?!\p{L}))/iu
 /**
  * A scale after an amount whose currency comes first: "€480 miljoen", "€2,5 mld.", "€10 Mio.", "$300k", "£40m",
  * "€2.5bn". An amount in thousands or millions is a figure about money (a budget, a fund, a fine in the news), not a

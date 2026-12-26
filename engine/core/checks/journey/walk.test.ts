@@ -32,6 +32,7 @@ const site = testSite({
   '/waits': `<h1>Rooms</h1><button type="button">Book</button><iframe src="/settings"></iframe>
     <div id="w" style="position:fixed;inset:0;background:#fff">Loading</div><script>addEventListener('message', () => document.getElementById('w').remove())</script>`,
   '/gone': `<h1>Rooms</h1><button type="button">Book</button><iframe src="/map"></iframe><script>setTimeout(() => document.querySelector('iframe').remove(), 400)</script>`,
+  '/to-one-way': '<h1>Home</h1><a href="/one-way">Booking</a><iframe src="/map"></iframe>',
   '/settings': `<script>fetch('/slots', { method: 'POST' }).then(() => {
     parent.postMessage('ready', '*')
     addEventListener('message', () => (document.body.textContent = 'Choose a day'))
@@ -223,7 +224,13 @@ describe.skipIf(!canRun)('walk', () => {
     ['another frame refused', '/beside', [click('Book', 'button'), stuck], { state: 'unclear', reason: 'request_refused' }],
     ['a word it posts to a frame refused', '/tells', [click('Book', 'button'), stuck], { state: 'unclear', reason: 'request_refused' }],
     ['a cover that waits for a frame refused', '/waits', [stuck], { state: 'unclear', reason: 'request_refused' }],
-    ['a frame refused that is gone since', '/gone', [click('Book', 'button'), stuck], { state: 'stopped', proof: { kind: 'unchanged', control: 'Book' } }],
+    ['a frame refused that is gone since', '/gone', [click('Book', 'button'), stuck], { state: 'unclear', reason: 'request_refused' }],
+    [
+      'a frame refused on the page before',
+      '/to-one-way',
+      [click('Booking'), click('Book', 'button'), stuck],
+      { state: 'stopped', proof: { kind: 'unchanged', control: 'Book' } },
+    ],
   ])(
     'a dead booking button with %s',
     async (_, path, steps, verdict) => {

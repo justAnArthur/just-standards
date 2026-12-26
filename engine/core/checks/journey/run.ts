@@ -627,7 +627,7 @@ async function attempt({ site, errand, model, run, robots, signal }: Asked) {
           viewport,
           robots: session.barredByRobots,
           gated: gathered.gated || session.hung > 0,
-          frameRefused: [...session.hungFrames].some(frame => !frame.isDetached()),
+          frameRefused: session.hungFrames.size > 0,
         }
       } finally {
         // the context closes once this returns, which ends whatever the loop still waits for

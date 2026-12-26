@@ -64,6 +64,8 @@ describe('what a comparison table says of another company is not this site’s o
     ],
     ['cells that span ten thousand places each', `<table>${'<tr><td colspan=100 rowspan=100>a'.repeat(10_000)}</table>`],
     ['one wide row over a great many empty ones', `<table><tr>${'<td colspan=100>a'.repeat(1000)}${'<tr>'.repeat(200_000)}</table>`],
+    ['a number of 200 thousand digits', `<p>${'1'.repeat(200_000)}</p><p>${'1 '.repeat(100_000)}</p>`],
+    ['a heading of half a megabyte over many tables', `<h2>${'a '.repeat(250_000)}</h2>${'<table><tr><td>a</table>'.repeat(10_000)}`],
     ['many tables that span', `<table><tr><td colspan=100 rowspan=100>a${'<tr>'.repeat(99)}</table>`.repeat(1000)],
   ])(
     'junk: %s are read at once, and the price beside them still counts',
@@ -214,6 +216,8 @@ test('a statement under the heading of a part of the offer, or with an exception
 
 test('junk: a page that writes the marks headings are found by is read at once', async () => {
   expect(await businessesOnly(`<p>${'⁋1'.repeat(200_000)}</p><p>Our products are for businesses only.</p>`)).toBe('Our products are for businesses only')
+  const long = `<h1>${'a '.repeat(250_000)}</h1>${'<p>a</p>'.repeat(15_000)}<p>Our products are for businesses only.</p>`
+  expect(await businessesOnly(long)).toBe('Our products are for businesses only')
 }, 5000)
 
 test('a consumer’s right to withdraw is heard in its usual words, and a consent taken back or a right denied is none', async () => {

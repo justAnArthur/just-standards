@@ -73,7 +73,10 @@ const PART =
 const HEADING = 'h1, h2, h3, h4, h5, h6'
 const BLOCK = 'address, article, blockquote, br, caption, dd, div, dt, figcaption, footer, header, li, main, nav, p, section, summary, table, td, th, tr'
 
-/** The blocks of text a page shows, each with the headings it stands under, the higher ones too: a heading or a menu is no part of the sentence after it. */
+/**
+ * The blocks of text a page shows, each with whether a heading it stands under, the higher ones too, names a part of the
+ * offer: a heading or a menu is no part of the sentence after it.
+ */
 async function blocks(html: string) {
   const marked = new HTMLRewriter()
     .on(BLOCK, {
@@ -91,13 +94,13 @@ async function blocks(html: string) {
     .transform(new Response(html))
   // a block inside a heading doesn't end it
   const text = (await visibleText(await marked.text())).replace(/⁋(\d)([^⁋⁌]*)⁌/g, (_, level, title: string) => `¶#${level}${title.replaceAll('¶', ' ')}¶`)
-  let open: string[] = []
+  let open: boolean[] = []
   return text.split('¶').flatMap(block => {
     const [, level, title] = /^#(\d)(.*)$/.exec(block) ?? []
     // a heading closes those of its own level and below
-    if (level) open = Object.assign(open.slice(0, Number(level)), { [level]: title?.toLowerCase() })
+    if (level) open = Object.assign(open.slice(0, Number(level)), { [level]: PART.test(title?.toLowerCase() ?? '') })
     const shown = (title ?? block).trim()
-    return shown ? [{ text: shown, headings: open.filter(Boolean) }] : []
+    return shown ? [{ text: shown, inPart: open.some(Boolean) }] : []
   })
 }
 const sentencesOf = (text: string) => text.split(/(?<=[.!?])\s+(?=[\p{Lu}\d])/u)
@@ -114,7 +117,7 @@ export const speaksToConsumers = async (html: string) =>
 
 /** The sentence of a terms page that says the whole offer is for businesses only; undefined when none does. */
 export async function businessesOnly(html: string) {
-  const whole = (await blocks(html)).filter(({ headings }) => !headings.some(heading => PART.test(heading)))
+  const whole = (await blocks(html)).filter(({ inPart }) => !inPart)
   const said = whole
     .flatMap(block => sentencesOf(block.text))
     .find(sentence => {
