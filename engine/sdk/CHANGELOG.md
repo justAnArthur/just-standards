@@ -22,6 +22,10 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
 - `i18n/copy-language` says `budget` only when every language it couldn't read was paused for the budget; before, one paused language hid why another couldn't be read.
   Reasons that agree are now said, and ones that differ give none.
 
+## 0.19.0
+
+### For hosts
+
 - **`standards scan --journey <dir>`** (`journey: { dir }` of `scan`) has a model walk the site toward one task after the checks, and only read it. The v1
   result gets the optional key `journey`; no count, result or exit code changes, and a joined result has none. Its rules are in
   `just-standards/contract/sample-result.md`.
