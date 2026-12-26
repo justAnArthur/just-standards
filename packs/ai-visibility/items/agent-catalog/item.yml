@@ -1,0 +1,30 @@
+id: agent-catalog
+version: 1
+title: The catalog for agents is well-formed and leads somewhere
+label: agent catalog
+why: a program that finds a catalog trusts it; a broken one, or one that lists addresses that are gone, is worse than none
+applies_to: [website]
+group: programs
+tags: [ai, docs]
+severity: nice
+strength: substance
+scope: pages
+owner_role: engineering
+basis:
+  kind: source
+  sources:
+    - title: "Agentic Resource Discovery specification"
+      url: "https://agenticresourcediscovery.org/spec/"
+      type: spec
+      section: "4.2 and 4.3 entries; 5.1 the well-known file"
+    - title: "RFC 9727: api-catalog, a well-known URI to help discovery of APIs"
+      url: "https://www.rfc-editor.org/rfc/rfc9727.html"
+      type: spec
+      section: "2 and 4: the well-known URI and its linkset"
+runs_on: anonymous
+cost: free
+interval: monthly
+check:
+  # only where the site has /.well-known/ard.json, ai-catalog.json or api-catalog: it has the form its specification asks
+  # for, and what it lists answers
+  kind: script

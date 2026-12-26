@@ -126,6 +126,9 @@ function summary(expect: BrowserExpect, visits: Visit[]) {
   return 'no tracker requests or tracker cookies before any choice'
 }
 
+/** The pages a script holds something against, when it says so: whole only where nothing declarative failed beside it. */
+const named = ({ pages, pages_total }: Outcome) => ({ ...(pages ? { pages } : {}), ...(pages_total ? { pages_total } : {}) })
+
 export async function browserCheck(check: BrowserCheck, ctx: Context): Promise<Outcome> {
   const { asset } = ctx
   if (!asset.url) return { state: 'error', reason: 'prerequisite', evidence: `asset ${asset.id} has no url` }
@@ -212,7 +215,11 @@ export async function browserCheck(check: BrowserCheck, ctx: Context): Promise<O
   if (failures.length || scripted?.state === 'fail') {
     const all = [...failures, ...(scripted?.state === 'fail' ? [scripted.evidence] : [])]
     const more = all.length > SHOWN ? `; and ${all.length - SHOWN} more` : ''
-    return { state: 'fail', evidence: `${all.slice(0, SHOWN).join('; ')}${more} ${checked}` }
+    return {
+      state: 'fail',
+      evidence: `${all.slice(0, SHOWN).join('; ')}${more} ${checked}`,
+      ...(scripted?.state === 'fail' && !failures.length ? named(scripted) : {}),
+    }
   }
   const passed = [...check.expect.map(expect => summary(expect, visits)), ...(scripted ? [scripted.evidence] : [])]
   return { state: 'pass', evidence: `${passed.join('; ')} ${checked}` }
