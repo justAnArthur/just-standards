@@ -1,4 +1,4 @@
-import { type Context, env, get, type Outcome } from 'just-standards/sdk'
+import { clearToVisit, type Context, env, get, type Outcome } from 'just-standards/sdk'
 import { listed } from 'just-standards/sdk/exec'
 
 /** Observatory's grades, best first. */
@@ -90,6 +90,17 @@ export default async function observatory({ asset }: Context): Promise<Outcome> 
   const host = new URL(asset.url).hostname
   if (host === 'localhost' || /^[\d.]+$|:/.test(host)) return { state: 'error', evidence: `Observatory scans public hosts only, not ${host}` }
   const min = minGrade()
+
+  // it visits the host's root over both, and follows where they lead
+  for (const root of [`http://${host}/`, `https://${host}/`]) {
+    const { clear, reason } = await clearToVisit(root)
+    if (!clear)
+      return {
+        state: 'error',
+        ...(reason ? { reason } : {}),
+        evidence: `Observatory wasn't asked: where ${root} leads isn't known, as the checker got no page from it`,
+      }
+  }
 
   let result: Scan
   try {

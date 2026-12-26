@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { answerOf, get, getPage, local, reasonOf, refused, sameUrl, turnedAway, unreadReason, Withheld, whyUnanswered } from '../expect.ts'
 import { env } from '../../env/index.ts'
-import { aside, jittered, pause, retryAfterMs, runMemory, scanRun } from '../scan-run.ts'
+import { LEFT_ALONE_OUTCOME, aside, jittered, pause, retryAfterMs, runMemory, scanRun } from '../scan-run.ts'
 import type { CouldntMeasureReason, Outcome } from '../../workspace/index.ts'
 import { select, streamed } from './html.ts'
 
@@ -105,6 +105,8 @@ export interface Page {
 
 /** How many pages a crawl would have read and a scan didn't ask for, the site having refused them: by the crawl's pages. */
 const unasked = new WeakMap<Page[], number>()
+/** How many pages a crawl left out, as they lead to a host the checker was told to leave alone: by the crawl's pages. */
+const leftAlone = new WeakMap<Page[], number>()
 /** Crawls that ended because the scan's time did: their last pages gave no answer for that, and not for the site. */
 const cutShort = new WeakSet<Page[]>()
 
@@ -270,11 +272,16 @@ async function crawlFresh(base: string, count: number) {
   const homePage = (await fetchAll([home], 'home', again)).read[0] as Page
   const pages: Page[] = [homePage]
   let left = 0
+  let alone = 0
   seen.add(keyOf(homePage.final))
   // A page that redirects to one already in the sample is the same page: it is left out.
   const add = (fetched: Awaited<ReturnType<typeof fetchAll>>) => {
     left += fetched.unasked
     const kept = fetched.read.filter(page => {
+      if (page.unanswered === 'excluded') {
+        alone++
+        return false
+      }
       // a page that ended where it was asked for (on a preview, the alias's spelling of the same URL) was counted when asked
       if (page.final === page.url || keyOf(page.final) === keyOf(page.url)) return true
       const key = keyOf(page.final)
@@ -315,6 +322,7 @@ async function crawlFresh(base: string, count: number) {
     for (const page of pages) page.listed = listed.has(keyOf(page.url)) || listed.has(keyOf(page.final))
   }
   if (left) unasked.set(pages, left)
+  if (alone) leftAlone.set(pages, alone)
   if (scanRun()?.signal?.aborted) cutShort.add(pages)
   return pages
 }
@@ -367,6 +375,8 @@ interface LeftOut {
   elsewhere: Map<string, string>
   /** how many pages of its crawl a scan didn't ask for */
   unasked: number
+  /** how many pages of its crawl lead to a host the checker was told to leave alone */
+  alone: number
   /** the crawled pages, the home page aside, whose request the site's limit or firewall answered instead, by path */
   limited: Set<string>
   /** the crawled pages the sitemap lists, so the site wants them read, that answered 401, 403 or a server error, or nothing: path and answer */
@@ -390,12 +400,20 @@ const leftOut = new AsyncLocalStorage<LeftOut>()
  * link) are only named, unless they are most of the crawl: they may be no pages for the public.
  */
 export async function noteLeftOut(run: () => Promise<Outcome>): Promise<Outcome> {
-  const lacks: LeftOut = { elsewhere: new Map(), unasked: 0, limited: new Set(), listed: new Map(), linked: new Map(), refused: false, pages: 0 }
+  const lacks: LeftOut = { elsewhere: new Map(), unasked: 0, alone: 0, limited: new Set(), listed: new Map(), linked: new Map(), refused: false, pages: 0 }
   let outcome = await leftOut.run(lacks, run)
   if (lacks.unasked) {
     const pages = lacks.unasked === 1 ? "1 page wasn't asked for" : `${lacks.unasked} pages weren't asked for`
     outcome = { ...outcome, evidence: `${outcome.evidence}; ${pages}: the site had answered 429` }
   }
+  // most of the crawl left out: what is left doesn't speak for the site
+  if ((outcome.state === 'pass' || outcome.state === 'na') && lacks.alone > lacks.pages)
+    return { ...LEFT_ALONE_OUTCOME, ...(outcome.cost_usd ? { cost_usd: outcome.cost_usd } : {}) }
+  if (lacks.alone)
+    outcome = {
+      ...outcome,
+      evidence: `${outcome.evidence}; ${lacks.alone === 1 ? '1 crawled page' : `${lacks.alone} crawled pages`} left out: the checker was told not to follow where ${lacks.alone === 1 ? 'it leads' : 'they lead'}`,
+    }
   if (lacks.limited.size) {
     const [first, ...more] = lacks.limited
     const pages = more.length ? `${first} and ${more.length} more pages` : first
@@ -491,6 +509,7 @@ export async function crawl(base: string, count = CRAWL_PAGES) {
   const lacks = leftOut.getStore()
   if (lacks) {
     lacks.unasked = Math.max(lacks.unasked, unasked.get(pages) ?? 0)
+    lacks.alone = Math.max(lacks.alone, leftAlone.get(pages) ?? 0)
     lacks.pages = Math.max(lacks.pages, pages.length - 1)
     for (const page of pages.slice(1)) {
       if (turnedAway(page)) lacks.limited.add(pathOf(page.url))

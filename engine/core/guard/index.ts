@@ -19,6 +19,57 @@ export class PrivateAddressError extends Error {
   }
 }
 
+/** What is said wherever a host the checker was told to leave alone is met: never which, as the list is its giver's alone. */
+export const LEFT_ALONE = 'Not read: it leads to a site the checker was told to leave alone.'
+
+/** A request the guard refused because its host is one the checker was told to leave alone (`excludeHosts`). It names no host. */
+export class ExcludedHostError extends Error {
+  constructor() {
+    super(LEFT_ALONE)
+  }
+}
+
+let excluded: ReadonlySet<string> = new Set()
+
+/** A domain as hosts are compared: lower case, punycode, without a last dot. Undefined for what is more, or less, than one, an address included. */
+function hostNamed(text: string) {
+  if (/[\s/\\?#@:]/.test(text)) return undefined
+  try {
+    const host = new URL(`http://${text}`).hostname.replace(/\.$/, '')
+    return /^[a-z0-9_-]+(\.[a-z0-9_-]+)*$/.test(host) && !isIP(host) ? host : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * The domains this process leaves alone, in place of those given before: each with everything under it, with `www.` or without. No request
+ * goes to them, a redirect's or a page's included; a check that would have to read one couldn't be measured (`excluded`). Empty strings are
+ * skipped. An entry that is no domain throws, and is named by its place alone: the list is said nowhere. Called before the first check: a
+ * browser that is open already keeps the guard it was started with. The services the checker itself asks (PageSpeed Insights, DNS over HTTPS)
+ * are no sites it checks, and are asked still.
+ */
+export function excludeHosts(domains: readonly string[]) {
+  excluded = new Set(
+    domains.flatMap((domain, i) => {
+      if (!domain) return []
+      const host = hostNamed(domain)
+      if (!host) throw new Error(`entry ${i + 1} of the hosts to leave alone is not a domain`)
+      return [host.replace(/^www\.(?=.*\.)/, '')]
+    }),
+  )
+}
+
+/** Whether there are hosts to leave alone. */
+export const excluding = () => excluded.size > 0
+
+/** Whether `host` is one to leave alone, or under one. */
+export function isExcluded(host: string) {
+  if (!excluded.size) return false
+  const labels = host.toLowerCase().replace(/\.$/, '').split('.')
+  return labels.some((_, i) => excluded.has(labels.slice(i).join('.')))
+}
+
 /** The header the proxy marks its refusals with, so `get` can tell a refusal from a site's own 403. */
 export const REFUSED_HEADER = 'x-standards-refused'
 
@@ -118,8 +169,8 @@ function allowedHosts() {
   )
 }
 
-/** Whether the guard is on for every host: it is, unless STANDARDS_PRIVATE_HOSTS is `*` (local tests only). */
-export const guarding = () => !allowedHosts().has('*')
+/** Whether the guard is on: it is, unless STANDARDS_PRIVATE_HOSTS is `*` (local tests only) and no host is to be left alone. */
+export const guarding = () => excluding() || !allowedHosts().has('*')
 
 const LOOKUP_TTL_MS = 30_000
 const lookups = new Map<string, { at: number; addresses: Promise<string[]> }>()
@@ -142,22 +193,27 @@ export const forgetLookups = () => lookups.clear()
 /**
  * The address a request to `url` may connect to, after its host is resolved: throws PrivateAddressError when any of
  * its addresses is one no check may reach (a host with one private address among public ones is refused: the
- * connection could pick it). A host in STANDARDS_PRIVATE_HOSTS is let through. Only http and https are fetched.
+ * connection could pick it). A host in STANDARDS_PRIVATE_HOSTS is let through. Only http and https are fetched. A host to leave
+ * alone throws ExcludedHostError before its name is looked up.
  */
-export async function publicAddress(url: string): Promise<string> {
+export const publicAddress = async (url: string): Promise<string> => (await publicAddresses(url))[0]!
+
+/** All of them, each checked. */
+async function publicAddresses(url: string): Promise<string[]> {
   const parsed = new URL(url)
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw new Error(`${url} can't be checked: only http and https URLs are fetched`)
   const host = hostnameOf(parsed)
+  if (isExcluded(host)) throw new ExcludedHostError()
   const allowed = allowedHosts()
   const addresses = await addressesOf(host)
-  if (allowed.has('*') || allowed.has(host)) return addresses[0]!
+  if (allowed.has('*') || allowed.has(host)) return addresses
   const refused = addresses.find(isPrivateAddress)
   if (refused !== undefined || addresses.length === 0) throw new PrivateAddressError(host, refused ?? 'no address')
-  return addresses[0]!
+  return addresses
 }
 
 /**
- * Throws PrivateAddressError when `url`'s host is one no check may reach; resolves otherwise. A `data:` URL reaches no
+ * Throws PrivateAddressError when `url`'s host is one no check may reach, ExcludedHostError when it is to be left alone; resolves otherwise. A `data:` URL reaches no
  * host and passes; any other scheme than http and https (`file:` reads the machine's own files) is refused.
  */
 export async function assertPublic(url: string) {
@@ -165,7 +221,7 @@ export async function assertPublic(url: string) {
   await publicAddress(url)
 }
 
-/** Throws when `url` can't be scanned: not an absolute http(s) URL, or a private address (the guard, R7). */
+/** Throws when `url` can't be scanned: not an absolute http(s) URL, a private address (the guard, R7), or a host to leave alone. */
 export async function scannable(url: string) {
   let parsed: URL
   try {
@@ -209,10 +265,38 @@ function remember(host: string) {
   refusedHosts.set(host, now)
 }
 
-function refuse(client: Socket, reason: string) {
+const KNOCK_TIMEOUT_MS = 5000
+
+/**
+ * Whether nothing listens where `url` points: every address of its host refuses the connection. A firewall that resets ours alone looks the
+ * same. False where it can't be told, or the address is one no check may reach.
+ */
+export async function nothingListens(url: string): Promise<boolean> {
+  try {
+    const { protocol, port } = new URL(url)
+    const refused = (await publicAddresses(url)).map(host => knockRefused(host, Number(port || (protocol === 'https:' ? 443 : 80))))
+    return (await Promise.all(refused)).every(Boolean)
+  } catch {
+    return false
+  }
+}
+
+const knockRefused = (host: string, port: number) =>
+  new Promise<boolean>(resolve => {
+    const socket = connect({ host, port, timeout: KNOCK_TIMEOUT_MS })
+    const say = (refused: boolean) => {
+      socket.destroy()
+      resolve(refused)
+    }
+    socket.once('connect', () => say(false))
+    socket.once('timeout', () => say(false))
+    socket.once('error', (error: NodeJS.ErrnoException) => say(error.code === 'ECONNREFUSED'))
+  })
+
+function refuse(client: Socket, reason: string, rule: 'private-address' | 'excluded' = 'private-address') {
   const body = `${reason}\n`
   client.end(
-    `HTTP/1.1 403 Forbidden\r\n${REFUSED_HEADER}: private-address\r\ncontent-type: text/plain\r\ncontent-length: ${Buffer.byteLength(body)}\r\nconnection: close\r\n\r\n${body}`,
+    `HTTP/1.1 403 Forbidden\r\n${REFUSED_HEADER}: ${rule}\r\ncontent-type: text/plain\r\ncontent-length: ${Buffer.byteLength(body)}\r\nconnection: close\r\n\r\n${body}`,
   )
 }
 
@@ -233,7 +317,13 @@ function originHead(lines: string[], url: URL) {
   return `${method} ${url.pathname}${url.search} ${version}\r\n${[...kept, 'connection: close'].join('\r\n')}\r\n\r\n`
 }
 
-async function forward(client: Socket, head: string, rest: Buffer) {
+/** What a visit's own proxy hears: each request that comes (a tunnel's bytes too, whose requests it can't read), and each refusal. */
+interface Heard {
+  asked: () => void
+  excluded: () => void
+}
+
+async function forward(client: Socket, head: string, rest: Buffer, heard?: Heard) {
   const lines = head.split('\r\n')
   const [method = '', target = ''] = lines[0]!.split(' ')
   let url: URL
@@ -255,8 +345,9 @@ async function forward(client: Socket, head: string, rest: Buffer) {
   try {
     address = await publicAddress(url.href)
   } catch (error) {
+    if (error instanceof ExcludedHostError) heard?.excluded()
     remember(url.hostname)
-    return refuse(client, (error as Error).message)
+    return refuse(client, (error as Error).message, error instanceof ExcludedHostError ? 'excluded' : undefined)
   }
   // to the address just checked, never the name: a second lookup could answer differently
   const upstream = connect({ host: address, port })
@@ -281,8 +372,9 @@ async function forward(client: Socket, head: string, rest: Buffer) {
   })
 }
 
-function accept(client: Socket) {
+function accept(client: Socket, heard?: Heard) {
   client.unref()
+  if (heard) client.on('data', heard.asked)
   let buffered = Buffer.alloc(0)
   client.on('error', () => client.destroy())
   const onData = (chunk: Buffer) => {
@@ -294,10 +386,21 @@ function accept(client: Socket) {
     }
     client.off('data', onData)
     client.pause()
-    void forward(client, buffered.subarray(0, end).toString('latin1'), buffered.subarray(end + 4))
+    void forward(client, buffered.subarray(0, end).toString('latin1'), buffered.subarray(end + 4), heard)
   }
   client.on('data', onData)
 }
+
+/** A proxy on a port of its own; it doesn't keep the process alive. */
+const listen = (heard?: Heard) =>
+  new Promise<{ url: string; server: Server }>((resolve, reject) => {
+    const server = createServer(client => accept(client, heard))
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', () => {
+      server.unref()
+      resolve({ url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, server })
+    })
+  })
 
 let proxy: Promise<{ url: string; server: Server }> | undefined
 
@@ -308,15 +411,19 @@ let proxy: Promise<{ url: string; server: Server }> | undefined
  */
 export function guardProxy(): Promise<string> {
   if (!proxy) {
-    proxy = new Promise((resolve, reject) => {
-      const server = createServer(accept)
-      server.once('error', reject)
-      server.listen(0, '127.0.0.1', () => {
-        server.unref()
-        resolve({ url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, server })
-      })
-    })
+    proxy = listen()
     proxy.catch(() => (proxy = undefined))
   }
   return proxy.then(({ url }) => url)
+}
+
+/**
+ * A guard's proxy for one visit alone. The browser doesn't tell of every request a page causes (a shared worker's, a redirect's next hop),
+ * and its proxy hears them all: `onExcluded` is called for each to a host to leave alone, which it refused, and `lastAsked` is when the last
+ * of any came. `close` it when the visit is over.
+ */
+export async function watchedProxy(onExcluded: () => void) {
+  let last = Date.now()
+  const { url, server } = await listen({ asked: () => void (last = Date.now()), excluded: onExcluded })
+  return { url, lastAsked: () => last, close: () => void server.close() }
 }

@@ -17,10 +17,10 @@ import {
 } from 'playwright-core'
 import { CHECK_HEADER, challengedBy, headersFor, local, pageTurn, rewriting, staysWith, withChecker } from '../expect.ts'
 import { siteOf, trackerOf, trackingCookie } from './privacy/index.ts'
-import { assertPublic, guarding, guardProxy, REFUSED_HEADER, refusedByGuard } from '../../guard/index.ts'
+import { assertPublic, excluding, guarding, guardProxy, isExcluded, LEFT_ALONE, REFUSED_HEADER, refusedByGuard, watchedProxy } from '../../guard/index.ts'
 import { browserEnv, env } from '../../env/index.ts'
 import { blanker, bypassNow, carrier, detector, splitDetector } from '../bypass.ts'
-import { ASKS, scanRun } from '../scan-run.ts'
+import { noteExcluded, ASKS, scanRun } from '../scan-run.ts'
 import type { ComputedStyleOf, DomDocument, DomElement, DomField, StyleSheetConstructor } from './dom.ts'
 
 // The functions handed to `page.evaluate` run in the page. The project's lib has no DOM (it would clash with Bun's
@@ -234,6 +234,31 @@ const users = new WeakMap<Promise<Browser>, number>()
 let idle: ReturnType<typeof setTimeout> | undefined
 const waiting: (() => void)[] = []
 
+/** What a page loads once it is seen, or a chat it starts on a timer, has this long to begin, and this long in all. */
+const SEEN_QUIET_MS = 5000
+const SEEN_MAX_MS = 15_000
+/** The highest window: a page as high as its window and more would grow with it for ever. Lighthouse stops at 16383. */
+const SEEN_MAX_PX = 50_000
+
+/**
+ * Has the page load what waits to be seen (lazy pictures and frames): the window is made as high as the page, again while the
+ * page grows with it, until it asks for nothing more. Whether it came to that: one that never does may ask for anything yet.
+ */
+async function seeWhole(page: Page, lastAsked: () => number) {
+  const until = Date.now() + SEEN_MAX_MS
+  let resized = Date.now()
+  while (Date.now() < until) {
+    const { width, height } = page.viewportSize() ?? VIEWPORTS.desktop.viewport
+    const whole = Math.min(SEEN_MAX_PX, await page.evaluate(() => document.documentElement.scrollHeight))
+    if (whole > height) {
+      await page.setViewportSize({ width, height: whole })
+      resized = Date.now()
+    } else if (Date.now() - Math.max(resized, lastAsked()) >= SEEN_QUIET_MS) return true
+    await Bun.sleep(100)
+  }
+  return false
+}
+
 /** Closes the shared browser now; the next check launches another. */
 export async function closeBrowser() {
   clearTimeout(idle)
@@ -243,23 +268,33 @@ export async function closeBrowser() {
   if (closing) await Promise.race([closing.then(browser => browser.close()).catch(() => {}), Bun.sleep(CLOSE_TIMEOUT_MS)])
 }
 
-/** Runs `fn` in a fresh incognito context (no cookies, no cache) of the shared browser, at most MAX_CONTEXTS at once. */
-async function withContext<T>(options: (browser: Browser) => Parameters<Browser['newContext']>[0], fn: (context: BrowserContext) => Promise<T>) {
+/**
+ * Runs `fn` in a fresh incognito context (no cookies, no cache) of the shared browser, at most MAX_CONTEXTS at once. With hosts to leave
+ * alone, the context has a proxy of its own: `onExcluded` is called for each request it refused to one, and `fn` gets when it was last asked.
+ */
+async function withContext<T>(
+  options: (browser: Browser) => Parameters<Browser['newContext']>[0],
+  fn: (context: BrowserContext, lastAsked?: () => number) => Promise<T>,
+  onExcluded: () => void,
+) {
   // a closed context hands its place to the next waiting one
   if (open >= MAX_CONTEXTS) await new Promise<void>(go => waiting.push(go))
   else open++
   clearTimeout(idle)
   const own = browser()
   users.set(own, (users.get(own) ?? 0) + 1)
+  let proxy: Awaited<ReturnType<typeof watchedProxy>> | undefined
   try {
     const shared = await own
-    const context = await shared.newContext(options(shared))
+    if (excluding()) proxy = await watchedProxy(onExcluded)
+    const context = await shared.newContext({ ...options(shared), ...(proxy ? { proxy: { server: proxy.url } } : {}) })
     try {
-      return await fn(context)
+      return await fn(context, proxy?.lastAsked)
     } finally {
       await context.close().catch(() => {})
     }
   } finally {
+    proxy?.close()
     const left = (users.get(own) as number) - 1
     users.set(own, left)
     const next = waiting.shift()
@@ -352,6 +387,11 @@ export interface Visit {
   /** the checker's own private-address guard refused the page (its proxy's 403, or a tunnel it refused): not the site's answer */
   guarded?: true
   /**
+   * the page leads to a host the checker was told to leave alone, or asked one for anything at all: what it is without that isn't what
+   * visitors get, so nothing of it is told, and `error` says so without naming the host
+   */
+  excluded?: true
+  /**
    * a request of the page that goes through the checker wasn't passed on (`error` says which and how), so what the page lacks
    * says nothing of the site: the mistake is `ours`, or its cause `unknown`
    */
@@ -369,6 +409,8 @@ export interface Visit {
   keyboard?: Focus[]
   /** what the item's `probe` returned */
   probe?: unknown
+  /** with `whole`: whether it came to ask for nothing more */
+  whole?: boolean
 }
 
 export interface VisitOptions {
@@ -379,6 +421,8 @@ export interface VisitOptions {
   tabs?: number
   /** Runs once the page has settled, after cookies are read and axe ran, before the keyboard; may click. */
   probe?: (page: Page, visit: Visit) => Promise<unknown>
+  /** Sees the page to its end and waits until it asks for nothing more; only with hosts to leave alone. */
+  whole?: boolean
   /** Stops the visit when it fires; the scan's time limit when the visit is one of a scan's. */
   signal?: AbortSignal
 }
@@ -405,6 +449,7 @@ export const browsing = <T>(fn: (context: BrowserContext) => Promise<T>, options
       await carryBypass(context, () => {}, lost)
       return fn(context)
     },
+    lost,
   )
 
 const hostOf = (url: string) => {
@@ -457,6 +502,8 @@ async function visitPatiently(url: string, options: VisitOptions) {
   if (!backoff) return ask()
   for (let asked = 1; ; asked++) {
     const seen = await ask(asked - 1)
+    // one that met a host to leave alone is not made again: a second may miss it
+    if (seen.excluded) return seen
     const hit = limited.get(seen)
     if (hit?.again && asked < (hit.refusal ? ASKS : 2)) continue
     if (hit?.refusal) {
@@ -469,8 +516,16 @@ async function visitPatiently(url: string, options: VisitOptions) {
 
 /** Loads `url` in a fresh context and collects what `options` asks for. Never throws: a page that fails to load has `error`. */
 export async function visit(url: string, options: VisitOptions): Promise<Visit> {
+  const seen = await visitTwice(url, options)
+  if (!seen.excluded) return seen
+  noteExcluded()
+  const { viewport, dpr } = seen
+  return { url, final: url, status: 0, viewport, dpr, requests: [], cookies: [], console: [], error: LEFT_ALONE, excluded: true }
+}
+
+async function visitTwice(url: string, options: VisitOptions): Promise<Visit> {
   const first = await visitPatiently(url, options)
-  if (!first.error?.startsWith(CUT)) return first
+  if (first.excluded || !first.error?.startsWith(CUT)) return first
   // A visit cut off by the deadline is tried once more: a page or a shared browser busy for a moment says nothing about
   // the page. A second cut stands, and says it was the second.
   const again = await politely(url, () => visitNow(url, options))
@@ -694,9 +749,14 @@ async function visitNow(url: string, options: VisitOptions, { asked = 0, anyway 
   /** Gives back what the visit holds at the site: its turn, and the quiet. */
   let loaded: (() => void) | undefined
   let settled: (() => void) | undefined
-  return withContext(
-    shared => ({ ...device, userAgent: userAgent(shared.version(), options.viewport), reducedMotion: options.reducedMotion ? 'reduce' : 'no-preference' }),
-    async context => {
+  let excluded = false
+  const seen = await withContext(
+    shared => ({
+      ...device,
+      userAgent: userAgent(shared.version(), options.viewport),
+      reducedMotion: options.reducedMotion ? 'reduce' : 'no-preference',
+    }),
+    async (context, lastAsked) => {
       const result: Visit = { url, final: url, status: 0, viewport: options.viewport, dpr: device.deviceScaleFactor, requests: [], cookies: [], console: [] }
       // On a preview check: production URLs are read from the preview, and the preview gets its bypass header. With
       // a bypass secret, the checked site's pages get CHECK_HEADER, for its firewall's bypass rule.
@@ -758,6 +818,10 @@ async function visitNow(url: string, options: VisitOptions, { asked = 0, anyway 
         )
       }
       await carryBypass(context, carries, (address, error) => lose(address, error))
+      // one a route stops here never comes to the proxy, which tells of the others (`excluded`)
+      context.on('request', request => {
+        if (URL.canParse(request.url()) && isExcluded(new URL(request.url()).hostname)) result.excluded = true
+      })
       const page = await context.newPage()
       /** What the visit was doing, for a visit the deadline cuts off. */
       let phase = 'loading the page'
@@ -876,6 +940,7 @@ async function visitNow(url: string, options: VisitOptions, { asked = 0, anyway 
         if (options.axe) result.axe = await runAxe(page)
         phase = 'reading the page'
         if (options.probe) result.probe = await options.probe(page, result)
+        if (options.whole && lastAsked) result.whole = await seeWhole(page, lastAsked)
         // what a probe saw, a screenshot included, may have been drawn after the page had settled
         const drawn = await showsBypass(page)
         if (drawn) return { ...result, probe: undefined, error: drawn }
@@ -893,10 +958,13 @@ async function visitNow(url: string, options: VisitOptions, { asked = 0, anyway 
       if (lost && !cut) return { ...result, error: lost.said, lost: lost.whose }
       return result
     },
+    () => void (excluded = true),
   ).finally(() => {
     loaded?.()
     settled?.()
   })
+  if (excluded) seen.excluded = true
+  return seen
 }
 
 // --- axe ----------------------------------------------------------------------------------------------------------

@@ -19,6 +19,14 @@ export { crawl, hostOf, outOfIndex, pathOf, sampled, sitemapOf, sitemapLocs, sit
 export { BROWSER_UA, CRAWLER_UA, sameForUa } from '../core/checks/index.ts'
 export type { Page } from '../core/checks/index.ts'
 export { installDeps, managerOf } from '../core/checks/index.ts'
+/**
+ * Asked before a service that visits a page itself (Observatory) is given its address: not `clear` where the host that runs the checks
+ * has sites it leaves alone, and the page may lead to one; `reason` says why that isn't known, for the outcome. Without such sites it is clear, and
+ * asks nothing.
+ */
+export { type Clear, clearToVisit } from '../core/checks/index.ts'
+/** Whether the checker was told to leave the host of `url` alone: evidence that counts what was left out must not lead there. */
+export { leftAlone } from '../core/checks/index.ts'
 export { get, local, sameUrl, timed, whyUnanswered } from '../core/checks/index.ts'
 /** The name the checker's requests send, and a browser's or crawler's user agent with it after. */
 export { checker, withChecker } from '../core/checks/index.ts'

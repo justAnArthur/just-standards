@@ -16,6 +16,7 @@ import { type EvidenceStep, type RunRecord, writeEvidence } from './evidence.ts'
 import type { RefusedAction } from './browser/forms.ts'
 import { Halt, type Model, type Step, type Usage } from './model.ts'
 import {
+  LEFT_OUT,
   act,
   type Acted,
   aim,
@@ -260,7 +261,8 @@ function recorder(session: Session, gathered: Gathered) {
       // no line leads from a click or a link that loaded nothing
       const via = step.via === 'typed' ? step.via : loaded && step.via && (loaded.redirected ? 'redirect' : step.via)
       const taken = await picture(name(n))
-      gathered.refusedRequests.push(...refused.map(({ method, url }) => ({ method, url, atStep: n })))
+      const told = refused.filter(({ rule }) => rule !== LEFT_OUT.rule)
+      gathered.refusedRequests.push(...told.map(({ method, url }) => ({ method, url, atStep: n })))
       gathered.record.push({
         n,
         from,
