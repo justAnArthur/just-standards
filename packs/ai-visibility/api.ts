@@ -18,7 +18,7 @@ const NAMED_IN_PAGE = /["'(]([^"'()\s<>]{1,300})(?=["')])/g
 const MAX_CANDIDATES = 12
 const SNIFFED = 20_000
 /** Docs of an API called over HTTP: a request line, curl, a header, an address to send to. A library's function reference has none. */
-const HTTP_USE = /\b(?:GET|POST|PUT|PATCH|DELETE) (?:https?:\/\/|\/)|\bcurl\b|\bAuthorization:|\bbase url\b|\bendpoints?\b|\bhttps:\/\/api\./i
+const HTTP_USE = /\b(?:GET|POST|PUT|PATCH|DELETE) (?:https?:\/\/|\/)|\bcurl (?:-|https?:)|\bhttps:\/\/api\./
 
 export interface Description {
   url: string

@@ -82,8 +82,12 @@ test('junk: docs without a description, an empty one and one that says nothing a
 })
 test('a library’s reference goes to a person', async () =>
   expect(
-    (await run({ '/': home('<a href="/docs/api">API</a>'), '/docs/api': home('<h2>createStore(options)</h2><p>Returns a store. Call get() to read it.</p>') }))
-      .state,
+    (
+      await run({
+        '/': home('<a href="/docs/api">API</a>'),
+        '/docs/api': home('<h2>createStore(options)</h2><p>Returns a store. Its router registers your endpoints under a base URL. Call get() to read it.</p>'),
+      })
+    ).state,
   ).toBe('manual'))
 test('a hostile file is told from a description in good time', () => {
   for (const part of ['#\n', 'openapi', '{']) parseDescription(part.repeat(500_000 / part.length))

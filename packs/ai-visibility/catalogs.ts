@@ -23,19 +23,21 @@ const wellKnown = (path: string, site: string) => resolve(path, new URL(site).or
  */
 export async function catalogsOf(site: string): Promise<{ catalogs: Catalog[]; unread: Unanswered[] }> {
   const paths = [...ARD_PATHS.map(path => ({ path, kind: 'ard' as const })), { path: API_CATALOG_PATH, kind: 'api-catalog' as const }]
-  const found: (Catalog & { body: string })[] = []
+  const found: Catalog[] = []
   const unread: Unanswered[] = []
   for (const { path, kind } of paths) {
     const answer = await read(wellKnown(path, site))
     if (!answered(answer)) unread.push(answer)
     else if (answer.status === 200 && !/html/.test(answer.type) && !/^\s*</.test(answer.body))
-      found.push({ kind, url: answer.url, type: answer.type, value: json(answer.body), body: answer.body })
+      found.push({ kind, url: answer.url, type: answer.type, value: json(answer.body) })
   }
   if (!found.length) return { catalogs: [], unread }
   // a host may answer 200 with the same words for any address
   const missing = await read(wellKnown(`/.well-known/standards-check-${crypto.randomUUID().slice(0, 8)}`, site))
-  const always = answered(missing) && missing.status === 200 ? missing.body : undefined
-  return { catalogs: found.filter(({ body }) => body !== always).map(({ body: _, ...catalog }) => catalog), unread }
+  // such a host may repeat the address in its answer, so only what has a catalog's own list counts there
+  const always = answered(missing) && missing.status === 200
+  const isCatalog = ({ value }: Catalog) => isRecord(value) && (Array.isArray(value.entries) || Array.isArray(value.linkset))
+  return { catalogs: always ? found.filter(isCatalog) : found, unread }
 }
 
 export interface ArdEntry {

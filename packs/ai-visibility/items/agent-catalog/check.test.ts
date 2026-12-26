@@ -49,7 +49,7 @@ test('a host that gives any address the same words has no catalog', async () => 
     fetch: request =>
       new URL(request.url).pathname === '/'
         ? new Response('<h1>Acme</h1>', { headers: { 'content-type': 'text/html' } })
-        : Response.json({ error: 'not found' }),
+        : Response.json({ error: 'not found', path: new URL(request.url).pathname }),
   })
   const { ctx, server } = site({})
   const outcome = await agentCatalog({ ...ctx(), asset: { ...ctx().asset, url: served.url.href } })
