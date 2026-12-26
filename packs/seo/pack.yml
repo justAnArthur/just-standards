@@ -1,5 +1,5 @@
 id: seo
-version: 14
+version: 15
 title: SEO
 description: What a site that lives on search carries on every page, checked on the home page and a crawl of the sitemap and the site's own links (one crawl shared by every item).
 kind: outcome
@@ -23,9 +23,14 @@ items:
   # structured-data
   - breadcrumbs
   - { id: organization, since: 2 }
+  - { id: same-as, since: 15 }
   - { id: faq, since: 3 }
   - { id: structured-data, since: 8 }
 changelog:
+  - version: 15
+    date: 2026-12-26
+    change: added
+    notes: "Added: same-as (nice): where the home page's header or footer links the site's own profiles, or its data has sameAs, the data names at least one of them, and what it names is a page about the organisation on another site. A site that shows no profile is not held to it."
   - version: 14
     date: 2026-12-24
     change: [fixed-false-positive, tightened]

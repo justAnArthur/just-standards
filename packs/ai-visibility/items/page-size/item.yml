@@ -1,0 +1,27 @@
+id: page-size
+version: 1
+title: Pages are short enough to be read whole
+label: page size
+why: an assistant reads a page into a limited space and drops what doesn't fit, and Googlebot stops after 2 MB of HTML; what stands at the end of a longer page is never read
+applies_to: [website]
+group: access
+tags: [ai, performance]
+severity: nice
+strength: substance
+scope: crawl
+owner_role: engineering
+basis:
+  kind: source
+  sources:
+    - title: "Google Search Central: Googlebot, file size limits"
+      url: "https://developers.google.com/search/docs/crawling-indexing/googlebot"
+      type: official-docs
+      section: "The first 2 MB of a file"
+  practice:
+    why: "No standard sets how much text an agent reads. 100,000 characters, about 25,000 tokens, is where common agents cut a page, and the limit ai-visibility/llms-txt uses."
+runs_on: anonymous
+cost: free
+interval: monthly
+check:
+  # each crawled page: its HTML at most 2 MB, its visible text at most 100,000 characters
+  kind: script

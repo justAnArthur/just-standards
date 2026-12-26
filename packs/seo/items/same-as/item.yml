@@ -1,0 +1,33 @@
+id: same-as
+version: 1
+title: The site's data names its own profiles elsewhere
+label: sameAs
+why: many organisations share a name; the addresses of its own profiles let a search engine or an assistant tell this one from the others
+applies_to: [website]
+group: structured-data
+tags: [seo, ai]
+severity: nice
+strength: substance
+scope: home
+owner_role: seo
+basis:
+  kind: source
+  sources:
+    - title: "Google Search Central: Organization structured data"
+      url: "https://developers.google.com/search/docs/appearance/structured-data/organization"
+      type: official-docs
+      section: "sameAs"
+    - title: "schema.org: sameAs"
+      url: "https://schema.org/sameAs"
+      type: spec
+  practice:
+    why: "Google recommends sameAs and doesn't require it; that it is expected only of a site that shows its profiles is ours."
+manual:
+  - the profiles named are the organisation's own; a linked profile whose address doesn't carry the site's name
+runs_on: anonymous
+cost: free
+interval: monthly
+check:
+  # only where the home page's header or footer links the site's profiles, or its data has sameAs: the data names at least one
+  # of them, and what it names is a page about the organisation on another site
+  kind: script

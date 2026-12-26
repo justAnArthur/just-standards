@@ -81,6 +81,7 @@
     "./sdk/links": "./engine/sdk/web/links.ts",
     "./sdk/locales": "./engine/sdk/web/locales.ts",
     "./sdk/lockfiles": "./engine/sdk/code/lockfiles.ts",
+    "./sdk/money": "./engine/sdk/web/money.ts",
     "./sdk/modules": "./engine/sdk/code/modules.ts",
     "./sdk/next": "./engine/sdk/code/next.ts",
     "./sdk/npm": "./engine/sdk/code/npm.ts",

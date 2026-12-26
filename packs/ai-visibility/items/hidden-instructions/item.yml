@@ -1,0 +1,33 @@
+id: hidden-instructions
+version: 1
+title: No text hidden from visitors orders AI assistants about
+label: hidden instructions
+why: text a visitor can't see that tells an AI to praise the site, keep quiet or drop its instructions deceives the people who ask it; search engines treat it as spam, and on a site whose owner didn't write it, it is a sign of a break-in
+applies_to: [website]
+group: content
+tags: [ai, security]
+severity: should
+strength: substance
+scope: crawl
+owner_role: engineering
+basis:
+  kind: source
+  sources:
+    - title: "Google Search Central: Spam policies for Google web search"
+      url: "https://developers.google.com/search/docs/essentials/spam-policies"
+      type: official-docs
+      section: "Hidden text and link abuse"
+    - title: "OWASP Top 10 for LLM Applications: LLM01 Prompt Injection"
+      url: "https://genai.owasp.org/llmrisk/llm01-prompt-injection/"
+      type: official-docs
+      section: "Indirect prompt injection"
+manual:
+  - an order in text for screen readers, a menu or dialog that opens, a template, noscript or a meta tag, which may have another reason
+  - text hidden by a stylesheet or a script, which the HTML as served doesn't show to be hidden
+runs_on: anonymous
+cost: free
+interval: weekly
+check:
+  # comments, hidden elements, screen-reader text, attributes and meta tags of the crawled pages, as served, held to the
+  # shapes of an order to an AI. Not met only for one that names an AI and is hidden from everyone; a neutral note is none
+  kind: script

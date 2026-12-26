@@ -1,5 +1,6 @@
 import { siteOf } from 'just-standards/sdk'
 import { type Link, linksOf, pathOf } from 'just-standards/sdk/links'
+import { AMOUNT } from 'just-standards/sdk/money'
 import { type JsonLdNode, jsonLdNodes, nodesOfType, visibleText } from 'just-standards/sdk/text'
 import { withoutOthersOffers } from './others-offers.ts'
 
@@ -31,9 +32,6 @@ const shopPath = (path: string, ours: boolean) =>
     .toLowerCase()
     .split('/')
     .some(segment => segment.length <= MAX_SEGMENT && (SHOP.exec(segment)?.index === 0 || (ours && PRICE_LIST.exec(segment)?.index === 0)))
-/** An amount with its currency, either side: 29 €, €29, 1 290 Kč, 9,90 EUR, 4990 Ft, 99 zł, 199 kr, £5. Of a longer run of digits, its end. */
-const PRICE =
-  /(?:[€£$]|(?<!\p{L})(?:eur|czk|huf|pln|dkk|sek|nok|chf|ron|gbp))\s?\d|\d(?:[\d\s.,]{0,30}\d)?\s?(?:[€£$]|(?:eur|kč|czk|ft|huf|zł|pln|kr|dkk|sek|nok|chf|lei|ron|gbp)(?!\p{L}))/iu
 /**
  * A scale after an amount whose currency comes first: "€480 miljoen", "€2,5 mld.", "€10 Mio.", "$300k", "£40m",
  * "€2.5bn". An amount in thousands or millions is a figure about money (a budget, a fund, a fine in the news), not a
@@ -102,7 +100,7 @@ export async function salesSign(served: string, linked: Link[], home: string) {
   const text = await visibleText(html)
   // only a currency written first can have a scale after the amount: "29 € k objednávke" is a price
   const figure = (found: RegExpExecArray) => /^\D/.test(found[0]) && SCALE.test(text.slice(found.index + found[0].length))
-  const price = [...text.matchAll(new RegExp(PRICE, `g${PRICE.flags}`))].find(found => !figure(found))
+  const price = [...text.matchAll(new RegExp(AMOUNT, `g${AMOUNT.flags}`))].find(found => !figure(found))
   if (!price) return undefined
   // a currency written first is found with one digit: quoted with the rest of its amount
   const rest = /^\D/.test(price[0]) ? /^(?:[\d.,]*\d)?(?: \d{3}(?!\d))*(?:[.,]\d+)?/.exec(text.slice(price.index + price[0].length))?.[0] : ''

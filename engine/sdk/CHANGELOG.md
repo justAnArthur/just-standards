@@ -2,6 +2,11 @@
 
 What changed for pack authors, newest first. The SDK ships in the `just-standards` package; its version is the package's.
 
+## Unreleased
+
+- **`AMOUNT` from `just-standards/sdk/money`** (additive): the pattern of an amount with its currency, either side, that `lawful-eu` used alone.
+- **`hidesByStyle(style)` from `just-standards/sdk/text`** (additive): whether an inline `style` hides its element, as `visibleText` reads it.
+
 ## 0.20.0
 
 ### For hosts

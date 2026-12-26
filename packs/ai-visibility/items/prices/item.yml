@@ -1,0 +1,38 @@
+id: prices
+version: 1
+title: The price list has prices an agent can read
+label: readable prices
+why: people ask assistants what something costs; a price in a picture, or one only the page's scripts draw, is answered with a guess or a competitor's
+applies_to: [website]
+group: content
+tags: [ai, content]
+severity: should
+strength: substance
+scope: pages
+owner_role: content
+basis:
+  kind: source
+  sources:
+    - title: "schema.org: Offer"
+      url: "https://schema.org/Offer"
+      type: spec
+      section: "price, priceCurrency"
+    - title: "Google Search Central: Merchant listing (Product, Offer) structured data"
+      url: "https://developers.google.com/search/docs/appearance/structured-data/merchant-listing"
+      type: official-docs
+      section: "Offer: price, priceCurrency"
+    - title: "Google Search Central: General structured data guidelines"
+      url: "https://developers.google.com/search/docs/appearance/structured-data/sd-policies"
+      type: official-docs
+      section: "Don't mark up content that is not visible to readers of the page"
+  practice:
+    why: "That a page of prices names them in its text is the plain reading of what an agent needs; the sources speak of the offers' data."
+manual:
+  - the prices are the ones charged; a price list in pictures or a PDF, and a price in the data that wasn't found on the page
+runs_on: anonymous
+cost: free
+interval: weekly
+check:
+  # only where the home page links a price list or has priced offers in its data: the list names amounts in its HTML as
+  # served, or says they are on request; an offer's data has a currency
+  kind: script

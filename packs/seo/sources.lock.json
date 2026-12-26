@@ -59,7 +59,8 @@
     "sha256": "2d40661d87264d4d5d40c889bee3e9d88186f302996ea5730f2b5874172b2df4",
     "checked_at": "2026-12-06T22:26:47.843Z",
     "items": [
-      "seo/organization"
+      "seo/organization",
+      "seo/same-as"
     ]
   },
   "https://developers.google.com/search/docs/appearance/structured-data/sd-policies": {
@@ -165,6 +166,13 @@
     "checked_at": "2026-12-12T22:10:11.556Z",
     "items": [
       "seo/organization"
+    ]
+  },
+  "https://schema.org/sameAs": {
+    "sha256": "ae54292f1dacfde2d1cc59d219d0f7f76ea2578d6e209838bfa724015afb8cdc",
+    "checked_at": "2026-12-26T07:49:40.620Z",
+    "items": [
+      "seo/same-as"
     ]
   },
   "https://www.rfc-editor.org/rfc/rfc9309.html": {
