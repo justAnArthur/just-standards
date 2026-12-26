@@ -19,6 +19,11 @@ export { crawl, hostOf, outOfIndex, pathOf, sampled, sitemapOf, sitemapLocs, sit
 export { BROWSER_UA, CRAWLER_UA, sameForUa } from '../core/checks/index.ts'
 export type { Page } from '../core/checks/index.ts'
 export { installDeps, managerOf } from '../core/checks/index.ts'
+/**
+ * Asked before a service that visits a page itself (Observatory) is given its address: false where the host that runs the checks has sites it
+ * leaves alone, and the page may lead to one. Without such sites it is true, and asks nothing.
+ */
+export { clearToVisit } from '../core/checks/index.ts'
 export { get, local, sameUrl, timed, whyUnanswered } from '../core/checks/index.ts'
 /** The name the checker's requests send, and a browser's or crawler's user agent with it after. */
 export { checker, withChecker } from '../core/checks/index.ts'

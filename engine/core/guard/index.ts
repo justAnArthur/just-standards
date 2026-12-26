@@ -45,7 +45,9 @@ function hostNamed(text: string) {
 /**
  * The domains this process leaves alone, in place of those given before: each with everything under it, with `www.` or without. No request
  * goes to them, a redirect's or a page's included; a check that would have to read one couldn't be measured (`excluded`). Empty strings are
- * skipped. An entry that is no domain throws, and is named by its place alone: the list is said nowhere.
+ * skipped. An entry that is no domain throws, and is named by its place alone: the list is said nowhere. Called before the first check: a
+ * browser that is open already keeps the guard it was started with. The services the checker itself asks (PageSpeed Insights, DNS over HTTPS)
+ * are no sites it checks, and are asked still.
  */
 export function excludeHosts(domains: readonly string[]) {
   excluded = new Set(
@@ -53,7 +55,7 @@ export function excludeHosts(domains: readonly string[]) {
       if (!domain) return []
       const host = hostNamed(domain)
       if (!host) throw new Error(`entry ${i + 1} of the hosts to leave alone is not a domain`)
-      return [host.replace(/^www\./, '')]
+      return [host.replace(/^www\.(?=.*\.)/, '')]
     }),
   )
 }
@@ -66,6 +68,18 @@ export function isExcluded(host: string) {
   if (!excluded.size) return false
   const labels = host.toLowerCase().replace(/\.$/, '').split('.')
   return labels.some((_, i) => excluded.has(labels.slice(i).join('.')))
+}
+
+/** What reads as an address or a host name. */
+const ADDRESS = /(?:\b[a-z][a-z0-9+.-]*:\/\/)?((?:[\p{L}\p{N}_-]+\.)+[\p{L}\p{N}-]+)\.?(?::\d+)?(?:[/?#][^\s"'<>)]*)?/giu
+
+/**
+ * `text` with every address of a host to leave alone as "another site": beside a result that says something wasn't followed, the site's own
+ * link to it would say which host is on the list.
+ */
+export function withoutExcluded(text: string) {
+  if (!excluded.size) return text
+  return text.replace(ADDRESS, (address, host: string) => (isExcluded(hostNamed(host) ?? host) ? 'another site' : address))
 }
 
 /** The header the proxy marks its refusals with, so `get` can tell a refusal from a site's own 403. */

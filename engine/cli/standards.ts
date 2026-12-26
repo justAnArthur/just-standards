@@ -320,6 +320,8 @@ async function leaveAlone(file: string) {
   const text = await readFile(file, 'utf8').catch((error: NodeJS.ErrnoException) => {
     throw new RunError(`--excluded-hosts can't be read (${error.code})`)
   })
+  // no list at all is said by leaving the option out: an empty file is a list that went missing
+  if (!text.trim()) throw new RunError('--excluded-hosts names a file without a host in it')
   try {
     excludeHosts(text.split('\n').map(line => line.trim()))
   } catch (error) {

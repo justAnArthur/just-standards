@@ -8,12 +8,15 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
 
 - **`--excluded-hosts <file>`** of `standards scan` and `standards check` (`excludeHosts(domains)` of `just-standards/guard`, for the whole process) names domains the
   checker leaves alone, one a line, each with everything under it. No request goes to them: not where a page redirects, not for a file of a page in the browser. A check
-  that would have had to is couldn't measure with the new reason `excluded` and one fixed sentence, which names no host. Where the asset's own page leads there, every
-  check that would run on it is; with a list, that page is therefore asked first, one more request a site in `standards check`. A crawled page that leads there is left
+  that would have had to, a browser's of a page that asks them for anything, is couldn't measure with the new reason `excluded` and one fixed sentence, which names no host. Where the asset's own page leads there, every
+  check that reads the site is; with a list, that page is therefore asked first, one more request a site in `standards check`. A crawled page that leads there is left
   out of the sample. Without a list nothing is different.
   - Upgrade step, before you give a list: a strict reader of `reason` adds `excluded` (`CouldntMeasureReason` in `just-standards/schema`).
   - A page that moves on by a script or a meta refresh is stopped in the browser, so the browser's checks are `excluded`; the checks that read only its HTML judge the
-    page as it is. A service that visits the page itself (PageSpeed Insights) follows such a move.
+    page as it is.
+  - A service that visits the page itself is asked only once the page answered us and met no such host: PageSpeed Insights after a load in our own browser, Observatory
+    after the host's root over http and https. Else its check couldn't be measured. Packs ask `clearToVisit(url)` of the SDK before they hand an address to one.
+  - An address of such a host in a check's evidence, such as a link of the site's, reads "another site".
 
 - **`standards scan --journey <dir>`** (`journey: { dir }` of `scan`) has a model walk the site toward one task after the checks, and only read it. The v1
   result gets the optional key `journey`; no count, result or exit code changes, and a joined result has none. Its rules are in

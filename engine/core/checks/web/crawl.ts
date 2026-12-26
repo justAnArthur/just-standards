@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { answerOf, get, getPage, local, reasonOf, refused, sameUrl, turnedAway, unreadReason, Withheld, whyUnanswered } from '../expect.ts'
 import { env } from '../../env/index.ts'
-import { aside, jittered, pause, retryAfterMs, runMemory, scanRun } from '../scan-run.ts'
+import { LEFT_ALONE_OUTCOME, aside, jittered, pause, retryAfterMs, runMemory, scanRun } from '../scan-run.ts'
 import type { CouldntMeasureReason, Outcome } from '../../workspace/index.ts'
 import { select, streamed } from './html.ts'
 
@@ -406,6 +406,9 @@ export async function noteLeftOut(run: () => Promise<Outcome>): Promise<Outcome>
     const pages = lacks.unasked === 1 ? "1 page wasn't asked for" : `${lacks.unasked} pages weren't asked for`
     outcome = { ...outcome, evidence: `${outcome.evidence}; ${pages}: the site had answered 429` }
   }
+  // most of the crawl left out: what is left doesn't speak for the site
+  if ((outcome.state === 'pass' || outcome.state === 'na') && lacks.alone > lacks.pages)
+    return { ...LEFT_ALONE_OUTCOME, ...(outcome.cost_usd ? { cost_usd: outcome.cost_usd } : {}) }
   if (lacks.alone)
     outcome = {
       ...outcome,

@@ -41,6 +41,7 @@ export { PrivateAddressError } from './web/index.ts'
 export {
   alias,
   answerOf,
+  clearToVisit,
   authorize,
   bypassed,
   challengeMarked,

@@ -3,7 +3,9 @@ import type { Check, Outcome } from '../../workspace/index.ts'
 import type { Context } from '../context.ts'
 import { resolve } from '../web/index.ts'
 import { env } from '../../env/index.ts'
+import { excluding } from '../../guard/index.ts'
 import { runMemory } from '../scan-run.ts'
+import { shared } from './browser.ts'
 
 type PsiCheck = Extract<Check, { kind: 'psi' }>
 
@@ -60,9 +62,21 @@ async function ask(query: URLSearchParams) {
 
 const ms = (value: number) => (value >= 1000 ? `${(value / 1000).toFixed(1)} s` : `${Math.round(value)} ms`)
 
+/**
+ * Whether PageSpeed Insights, whose Chrome loads the page with all it asks for, may be given it: with hosts to leave alone, only once our own
+ * browser has loaded it and met none (one it met makes the check `excluded`). A page that didn't load for us may lead anywhere.
+ */
+async function clearToLoad(page: string, viewport: PsiCheck['strategy']) {
+  if (!excluding()) return true
+  const { status, error, challenged } = await shared(page, { viewport })
+  return !error && !challenged && status > 0 && status < 400
+}
+
 export async function psi(check: PsiCheck, { asset, wsDir }: Context): Promise<Outcome> {
   if (!asset.url) return { state: 'error', reason: 'prerequisite', evidence: `asset ${asset.id} has no url` }
   const page = resolve(check.path, asset.url)
+  if (!(await clearToLoad(page, check.strategy)))
+    return { state: 'error', evidence: `PageSpeed Insights wasn't asked for ${page}: the page didn't load in the checker's own browser first` }
   const query = new URLSearchParams({ url: page, strategy: check.strategy, category: 'performance' })
   const key = await keyOf(wsDir)
   if (key) query.set('key', key)

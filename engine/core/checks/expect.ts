@@ -17,7 +17,7 @@ import {
 } from './web/index.ts'
 import { env } from '../env/index.ts'
 import { blanked, blankedResponse, bypassFor, bypassNow, carrier, hasCarried, inBypass, twin } from './bypass.ts'
-import { ASKS, jittered, noteExcluded, noteLimited, noteWithheld, pause, quietly, runMemory, scanRun } from './scan-run.ts'
+import { ASKS, aside, jittered, noteExcluded, noteLimited, noteWithheld, pause, quietly, runMemory, scanRun } from './scan-run.ts'
 
 /** The name every request of the checker sends (env `STANDARDS_CHECKER`): a host lets it through, or keeps it out, by this text. */
 export const checker = () => env().STANDARDS_CHECKER
@@ -467,8 +467,8 @@ function marked<E>(error: E, reason: CouldntMeasureReason): E {
 /**
  * Why `get` or `timed` threw, as a couldn't-measure reason: `unavailable` when the site didn't answer (fetch failed: a
  * network error, a timeout; endless redirects; a name that doesn't exist), `refused` for a deployment behind Vercel's
- * sign-in and for what a scan didn't ask the site for again (`Withheld`); an error's `cause` is followed. Undefined for
- * a request that led to a host the checker was told to leave alone is `excluded`. Undefined for
+ * sign-in and for what a scan didn't ask the site for again (`Withheld`), `excluded` for a request that led to a host the checker
+ * was told to leave alone; an error's `cause` is followed. Undefined for
  * anything else the engine can't pin on the site: the guard refusing a private address (by its lookup or its proxy) and
  * our own resolver failing for a moment included.
  */
@@ -566,19 +566,38 @@ export const getPage = (url: string, signal?: AbortSignal) => reading(url, {}, t
 const led = runMemory<boolean>()
 
 /**
- * Whether the page at `url` leads to a host the checker was told to leave alone, asked once per run: before a service that visits the
- * page itself (PageSpeed Insights, Observatory) is asked, which would follow where our guard doesn't. Nothing is asked without such hosts.
+ * Whether the asset's page at `url` leads to a host the checker was told to leave alone, asked once per run: then no check of that site is
+ * run. Any other answer, or none, is each check's own to read. Nothing is asked without such hosts.
  */
 export async function leadsToExcluded(url: string): Promise<boolean> {
   if (!excluding()) return false
-  return led(url, async () => {
-    try {
-      await (await get(url)).body?.cancel()
-    } catch (error) {
-      return whyUnanswered(error) === 'excluded'
-    }
+  const leads = await led(url, () =>
+    aside(async () => {
+      try {
+        await (await get(url)).body?.cancel()
+      } catch (error) {
+        return whyUnanswered(error) === 'excluded'
+      }
+      return false
+    }),
+  )
+  if (leads) noteExcluded()
+  return leads
+}
+
+/**
+ * Whether a service that visits `url` itself, and follows it anywhere, may be asked: always without hosts to leave alone; with them, only
+ * once `url` has answered us with a page, all its redirects followed here. An address that didn't may lead anywhere.
+ */
+export async function clearToVisit(url: string): Promise<boolean> {
+  if (!excluding()) return true
+  try {
+    const response = await get(url)
+    await response.body?.cancel()
+    return response.status < 400
+  } catch {
     return false
-  })
+  }
 }
 
 async function reading(url: string, { cache, ...init }: RequestInit, page: boolean, signal?: AbortSignal) {

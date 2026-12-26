@@ -42,6 +42,13 @@ export async function mismatchesOf(locales: Locale[], pages: { url: string; html
   return problems
 }
 
+/** Why languages couldn't be read, as one reason: a pause for the budget doesn't hide another cause; causes that differ have none. */
+export function reasonAmong(outcomes: Pick<Outcome, 'reason'>[]) {
+  const reasons = new Set(outcomes.map(o => o.reason))
+  if (reasons.size > 1) reasons.delete('budget')
+  return reasons.size === 1 ? [...reasons][0] : undefined
+}
+
 /** For each language, an AI reads its home and a page of the crawl in it: the visible text is in that language, with its diacritics. */
 export default async function copyLanguage(ctx: Context): Promise<Outcome> {
   const site = await siteOf(ctx)
@@ -68,6 +75,6 @@ export default async function copyLanguage(ctx: Context): Promise<Outcome> {
   const state = outcomes.some(o => o.state === 'fail') ? 'fail' : outcomes.some(o => o.state === 'error') ? 'error' : 'pass'
   const shown = state === 'pass' ? outcomes : outcomes.filter(o => o.state === state)
   const cost = outcomes.reduce((sum, o) => sum + (o.cost_usd ?? 0), 0)
-  const paused = state === 'error' && outcomes.some(o => o.reason === 'budget')
-  return { state, ...(paused ? { reason: 'budget' as const } : {}), evidence: shown.map(o => o.evidence).join(' | '), ...(cost ? { cost_usd: cost } : {}) }
+  const reason = state === 'error' ? reasonAmong(outcomes.filter(o => o.state === 'error')) : undefined
+  return { state, ...(reason ? { reason } : {}), evidence: shown.map(o => o.evidence).join(' | '), ...(cost ? { cost_usd: cost } : {}) }
 }

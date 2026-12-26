@@ -22,19 +22,24 @@ const asked: string[] = []
 const services: string[] = []
 const site = loopback({
   fetch(request) {
-    const { hostname, pathname, port } = new URL(request.url)
+    const { hostname, pathname, port, search } = new URL(request.url)
     const there = `http://${LISTED}:${port}`
     if (hostname === LISTED) asked.push(pathname)
     if (pathname.startsWith('/service')) {
-      services.push(pathname)
+      services.push(`${pathname}${search}`)
       return Response.json({ messages: [] })
     }
     if (pathname.startsWith('/moved')) return Response.redirect(`${there}/`, 301)
+    if (pathname === '/old') return Response.redirect(at('/hop'), 301)
+    if (pathname === '/hop') return Response.redirect(`${there}/there`, 301)
+    if (pathname === '/chain/') return html('<a href="/old">An old page</a> <a href="/about">About</a> <a href="/plain/">Prices</a>')
+    if (pathname === '/down/') return new Response('down', { status: 503 })
+    if (pathname === '/says/') return html(`<img src="${there}/a.png" alt="A car" onerror="throw new Error('no picture at ' + this.src)">`)
     if (pathname === '/partner') return Response.redirect(`${there}/partner`, 302)
     if (pathname === '/script-move/') return html(`<script>location.replace(${JSON.stringify(`${there}/`)})</script>`)
     if (pathname === '/needs/') return html(`<script src="${there}/app.js"></script>`)
     if (pathname === '/shows/') return html(`<img src="${there}/a.png" alt="A car">`)
-    if (pathname === '/' || pathname === '/about') return html('<a href="/about">About</a> <a href="/partner">Our partner</a>')
+    if (['/', '/about', '/plain/'].includes(pathname)) return html('<a href="/about">About</a> <a href="/partner">Our partner</a>')
     return new Response('nothing here', { status: 404 })
   },
 })
@@ -100,11 +105,20 @@ test('a page of the site that leads there is left out of the sample, unnamed, an
   expect(crawl!.pages.map(({ url }) => url)).toEqual([at('/'), at('/about')])
 }, 60_000)
 
-test('`standards check` keeps to it: the site, a redirect by script, and a script the page needs; a picture is only not loaded', async () => {
-  const assets = ['moved', 'script-move/', 'needs/', 'shows/'].map((path, i) => `  - { id: a${i}, kind: website, url: "${at(`/${path}`)}" }\n`)
+test('`standards check` keeps to it: a page that leads there, or asks it for anything, is judged by no browser and given to no service', async () => {
+  const pages = ['moved', 'script-move/', 'needs/', 'shows/', 'says/', 'down/', 'plain/']
+  const assets = [
+    ...pages.map((path, i) => `  - { id: a${i}, kind: website, url: "${at(`/${path}`)}" }\n`),
+    // code that names a site is no check of that site
+    `  - { id: code, kind: repo, path: "${join(dir, 'code')}", url: "${at('/moved')}" }\n`,
+  ]
+  await Bun.write(join(dir, 'code', 'package.json'), '{}')
   const ws = join(dir, 'ws')
-  await Bun.write(join(ws, 'businesses/acme.yml'), `id: acme\nname: Acme\nassets:\n${assets.join('')}packs: [content, seo, performance]\n`)
-  const items = ['performance/lighthouse', 'seo/one-h1', 'content/no-console-errors'].flatMap(item => ['--item', item])
+  await Bun.write(join(ws, 'businesses/acme.yml'), `id: acme\nname: Acme\nassets:\n${assets.join('')}packs: [content, seo, performance, code-quality]\n`)
+  const items = ['performance/lighthouse', 'performance/page-weight', 'seo/one-h1', 'content/no-console-errors', 'code-quality/gitignore'].flatMap(item => [
+    '--item',
+    item,
+  ])
   const { stdout, stderr } = await run('check', 'acme', '--json', '--workspace', ws, ...items, ...listed())
   expect(asked).toEqual([])
   const results = stdout
@@ -112,13 +126,27 @@ test('`standards check` keeps to it: the site, a redirect by script, and a scrip
     .split('\n')
     .map(line => JSON.parse(line) as Result)
   const of = (asset: string) => Object.fromEntries(results.filter(result => result.asset === asset).map(({ item, state, reason }) => [item, reason ?? state]))
-  expect(of('a0')).toEqual({ 'performance/lighthouse': 'excluded', 'seo/one-h1': 'excluded', 'content/no-console-errors': 'excluded' })
-  expect(of('a1')).toMatchObject({ 'seo/one-h1': 'pass', 'content/no-console-errors': 'excluded' })
-  expect(of('a2')).toMatchObject({ 'seo/one-h1': 'pass', 'content/no-console-errors': 'excluded' })
-  expect(of('a3')).toMatchObject({ 'seo/one-h1': 'pass', 'content/no-console-errors': 'pass' })
+  const browsers = ['content/no-console-errors', 'performance/lighthouse', 'performance/page-weight']
+  const all = (reason: string) => Object.fromEntries(browsers.map(item => [item, reason]))
+  expect(of('a0')).toEqual({ ...all('excluded'), 'seo/one-h1': 'excluded' })
+  for (const asset of ['a1', 'a2', 'a3', 'a4']) expect([asset, of(asset)]).toEqual([asset, { ...all('excluded'), 'seo/one-h1': 'pass' }])
+  // where it leads isn't known: no service is asked to find out
+  expect(of('a5')['performance/lighthouse']).toBe('error')
+  expect(of('a6')).toMatchObject({ 'seo/one-h1': 'pass', 'content/no-console-errors': 'pass', 'performance/page-weight': 'pass' })
+  expect(new Set(services.map(service => new URL(`http://x${service}`).searchParams.get('url')))).toEqual(new Set([at('/plain/')]))
+  // run, and stopped only by what the folder lacks
+  expect(of('code')).toEqual({ 'code-quality/gitignore': 'prerequisite' })
   const saved = await Bun.file(join(ws, '.state/results/acme.json')).text()
   for (const said of [LISTED, 'opted-out.example']) expect(stdout + stderr + saved).not.toContain(said)
-}, 120_000)
+}, 240_000)
+
+test('a chain of redirects that ends there doesn’t say where', async () => {
+  const { stdout } = await run('scan', at('/chain/'), '--json', '--item', 'seo/internal-links', ...listed())
+  expect(asked).toEqual([])
+  const [finding] = (JSON.parse(stdout) as ScanReport).findings
+  expect(finding!.evidence).toContain('/old → /hop → another site')
+  expect(stdout).not.toContain(LISTED)
+}, 60_000)
 
 test('without a list the same page is followed, as before', async () => {
   const { stdout } = await run('scan', at('/moved'), '--json', '--item', 'seo/one-h1')
@@ -128,7 +156,9 @@ test('without a list the same page is followed, as before', async () => {
 
 test('a list that can’t be used stops the run before anything is asked, and is not repeated', async () => {
   await Bun.write(join(dir, 'bad'), 'fine.example\nhttps://secret.example/\n')
+  await Bun.write(join(dir, 'blank'), '\n')
   const refused = [
+    [['scan', at('/'), '--excluded-hosts', join(dir, 'blank')], '--excluded-hosts names a file without a host in it\n'],
     [['scan', at('/'), '--excluded-hosts', join(dir, 'bad')], '--excluded-hosts, by line: entry 2 of the hosts to leave alone is not a domain\n'],
     [['scan', at('/'), '--excluded-hosts', join(dir, 'none')], "--excluded-hosts can't be read (ENOENT)\n"],
     [['scan', `http://${LISTED}:${site.port}/`, ...listed()], `${LEFT_ALONE}\n`],

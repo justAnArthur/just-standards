@@ -2,6 +2,7 @@ export {
   assertPublic,
   ExcludedHostError,
   excluding,
+  isExcluded,
   forgetLookups,
   guarding,
   guardProxy,

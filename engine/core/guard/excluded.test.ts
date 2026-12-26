@@ -1,6 +1,17 @@
 import { afterEach, describe, expect, test } from 'bun:test'
 import { setEnv } from '../env/index.ts'
-import { assertPublic, ExcludedHostError, excludeHosts, excluding, guarding, isExcluded, LEFT_ALONE, publicAddress, scannable } from './index.ts'
+import {
+  assertPublic,
+  ExcludedHostError,
+  excludeHosts,
+  excluding,
+  guarding,
+  isExcluded,
+  LEFT_ALONE,
+  publicAddress,
+  scannable,
+  withoutExcluded,
+} from './index.ts'
 
 afterEach(() => excludeHosts([]))
 
@@ -12,6 +23,19 @@ describe('hosts to leave alone', () => {
     expect(isExcluded(new URL('https://www.žltý.example/').hostname)).toBe(true)
     for (const host of ['example', 'workshop.example', 'shop.example.net', 'shop.example.evil.test', '192.0.2.8'])
       expect([host, isExcluded(host)]).toEqual([host, false])
+  })
+
+  test('www. is taken off a name, never leaving a whole ending', () => {
+    excludeHosts(['www.com'])
+    expect([isExcluded('www.com'), isExcluded('shop.com')]).toEqual([true, false])
+  })
+
+  test('its addresses in a text read "another site", every other stays', () => {
+    const text =
+      'see https://www.shop.example/a?b=1 (on /x), Shop.example:8080, me@shop.example, wss://a.shop.example/s; not https://workshop.example/a.b 1.5 s'
+    expect(withoutExcluded(text)).toBe(text)
+    excludeHosts(['shop.example'])
+    expect(withoutExcluded(text)).toBe('see another site (on /x), another site, me@another site, another site not https://workshop.example/a.b 1.5 s')
   })
 
   test('a list takes the place of the one before, and none is none', () => {
