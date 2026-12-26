@@ -139,8 +139,7 @@ describe('the guard on get', () => {
       expect(await clear('/ok')).toBe(true)
       expect(await clear('/to-listed')).toBe(false)
       expect(await clear('/down')).toBe(false)
-      // no server is there to lead anywhere
-      expect(await clearToVisit('http://localhost:1/')).toBe(true)
+      expect(await clearToVisit('http://localhost:1/')).toBe(false)
       expect(whyUnanswered(await get(`http://localhost:${server.port}/to-listed`).catch((error: unknown) => error))).toBe('excluded')
     } finally {
       excludeHosts([])

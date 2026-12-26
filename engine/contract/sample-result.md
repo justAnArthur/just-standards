@@ -31,7 +31,10 @@ from it, and `standards scan <url> --json` (row 7) outputs exactly this shape.
     not a check that broke. Only a scan given a limit has it.
   - `excluded`: the check would have had to read a host the checker was told to leave alone (`--excluded-hosts`): the scanned page
     leads there, or a page the check opens in a browser asks it for something. Nothing was asked of that host. The evidence is always the same sentence, and names no host.
-    Only a scan given such hosts has it.
+    Only a scan given such hosts has it. Upgrade step: a reader whose schema lists the reasons itself rejects such a scan's result until it
+    knows `excluded`; add it before you pass `--excluded-hosts`.
+    A page that moves there by a script or a meta refresh answers 200 itself: the checks that open it in a browser are `excluded`, and the
+    ones that read only its HTML judge the page as served.
   No reason is given for the checker's own private-address guard refusing a request, a temporary failure of our resolver, or
   a page that never loaded for a cause the engine can't tell. A host that validates strictly (unknown keys refused) adds the
   optional key before it upgrades to an engine that emits it (engine/sdk/CHANGELOG.md).

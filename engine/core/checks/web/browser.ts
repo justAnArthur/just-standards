@@ -234,9 +234,9 @@ const users = new WeakMap<Promise<Browser>, number>()
 let idle: ReturnType<typeof setTimeout> | undefined
 const waiting: (() => void)[] = []
 
-/** What a page loads once it is seen has this long to begin, and this long in all. */
-const SEEN_QUIET_MS = 1000
-const SEEN_MAX_MS = 8000
+/** What a page loads once it is seen, or a chat it starts on a timer, has this long to begin, and this long in all. */
+const SEEN_QUIET_MS = 5000
+const SEEN_MAX_MS = 15_000
 /** The highest window: a page as high as its window and more would grow with it for ever. Lighthouse stops at 16383. */
 const SEEN_MAX_PX = 50_000
 

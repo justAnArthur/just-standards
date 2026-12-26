@@ -35,6 +35,8 @@ const site = loopback({
     if (pathname === '/chain/') return html('<a href="/old">An old page</a> <a href="/about">About</a> <a href="/plain/">Prices</a>')
     if (pathname === '/down/') return new Response('down', { status: 503 })
     if (pathname === '/lazy/') return html(`<div style="height:9000px"></div><iframe loading="lazy" title="Map" src="${there}/map"></iframe>`)
+    if (pathname === '/late/') return html(`<script>setTimeout(() => (new Image().src = '${there}/chat.png'), 4000)</script>`)
+    if (pathname === '/links/') return html(`<a href="${there}/shop">Our partner</a>`)
     if (pathname === '/says/') return html(`<img src="${there}/a.png" alt="A car" onerror="throw new Error('no picture at ' + this.src)">`)
     if (pathname === '/partner') return Response.redirect(`${there}/partner`, 302)
     if (pathname === '/script-move/') return html(`<script>location.replace(${JSON.stringify(`${there}/`)})</script>`)
@@ -107,7 +109,7 @@ test('a page of the site that leads there is left out of the sample, unnamed, an
 }, 60_000)
 
 test('`standards check` keeps to it: a page that leads there, or asks it for anything, is judged by no browser and given to no service', async () => {
-  const pages = ['moved', 'script-move/', 'needs/', 'shows/', 'says/', 'down/', 'plain/', 'lazy/']
+  const pages = ['moved', 'script-move/', 'needs/', 'shows/', 'says/', 'down/', 'plain/', 'lazy/', 'late/']
   const assets = [
     ...pages.map((path, i) => `  - { id: a${i}, kind: website, url: "${at(`/${path}`)}" }\n`),
     // code that names a site is no check of that site
@@ -136,6 +138,8 @@ test('`standards check` keeps to it: a page that leads there, or asks it for any
   expect(of('a6')).toMatchObject({ 'seo/one-h1': 'pass', 'content/no-console-errors': 'pass', 'performance/page-weight': 'pass' })
   // met only once the page is seen to its end, as these and PageSpeed Insights do
   expect(of('a7')).toEqual({ ...all('excluded'), 'seo/one-h1': 'pass' })
+  // a chat that starts on a timer: only the visit made for the service waits for it
+  expect(of('a8')['performance/lighthouse']).toBe('excluded')
   expect(new Set(services.map(service => new URL(`http://x${service}`).searchParams.get('url')))).toEqual(new Set([at('/plain/')]))
   // run, and stopped only by what the folder lacks
   expect(of('code')).toEqual({ 'code-quality/gitignore': 'prerequisite' })
@@ -151,6 +155,45 @@ test('a chain of redirects that ends there is left out of the evidence', async (
   expect(finding!.evidence).not.toContain('/hop')
   expect(stdout).not.toContain(LISTED)
 }, 60_000)
+
+/** Items that ask for links, pictures and scripts, or count what a page loads. */
+const READS_FILES = [
+  'seo/internal-links',
+  'seo/one-h1',
+  'content/broken-images',
+  'content/no-console-errors',
+  'accessibility/image-alternatives',
+  'performance/page-weight',
+  'performance/image-dimensions',
+]
+test.each([
+  ['a link', '/links/', []],
+  ['a picture', '/shows/', READS_FILES.filter(item => !item.startsWith('seo/'))],
+  ['a script', '/needs/', READS_FILES.filter(item => !item.startsWith('seo/') && item !== 'content/broken-images')],
+])(
+  'an ordinary site with %s of a listed host fails nothing by it, and says nothing of it',
+  async (_, path, unread) => {
+    const scan = async (list: string[]) => {
+      const { stdout } = await run('scan', at(path), '--json', ...READS_FILES.flatMap(item => ['--item', item]), ...list)
+      return (JSON.parse(stdout) as ScanReport).findings.map(({ item, state, reason, evidence }) => ({ item, state, reason, evidence }))
+    }
+    const without = await scan([])
+    if (path !== '/links/') expect(asked).not.toEqual([])
+    asked.length = 0
+    const given = await scan(listed())
+    expect(asked).toEqual([])
+    const left = (finding: (typeof given)[number]) => finding.reason === 'excluded'
+    expect(
+      given
+        .filter(left)
+        .map(({ item }) => item)
+        .sort(),
+    ).toEqual([...unread].sort())
+    // all the rest is, word for word, what it is without the list
+    expect(given.filter(finding => !left(finding))).toEqual(without.filter(({ item }) => !unread.includes(item)))
+  },
+  120_000,
+)
 
 test('without a list the same page is followed, as before', async () => {
   const { stdout } = await run('scan', at('/moved'), '--json', '--item', 'seo/one-h1')

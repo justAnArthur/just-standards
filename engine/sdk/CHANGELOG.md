@@ -10,13 +10,14 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
   checker leaves alone, one a line, each with everything under it. No request goes to them: not where a page redirects, not for a file of a page in the browser. A check
   that would have had to, a browser's of a page that asks them for anything, is couldn't measure with the new reason `excluded` and one fixed sentence, which names no host. Where the asset's own page leads there, every
   check that reads the site is; with a list, that page is therefore asked first, one more request a site in `standards check`. A crawled page that leads there is left
-  out of the sample. Without a list nothing is different.
+  out of the sample. A site that only links to such a host loses nothing: no check asks the link, or says anything of it. Without a list nothing is different.
   - Upgrade step, before you give a list: a strict reader of `reason` adds `excluded` (`CouldntMeasureReason` in `just-standards/schema`).
   - A page that moves on by a script or a meta refresh is stopped in the browser, so the browser's checks are `excluded`; the checks that read only its HTML judge the
-    page as it is.
+    page as it is, so such a result still has findings, of the page before the move.
   - A service that visits the page itself is asked only once the page answered us and met no such host: PageSpeed Insights after a load of the page's whole height in our own browser, Observatory
     after the host's root over http and https. Else its check couldn't be measured. Packs ask `clearToVisit(url)` of the SDK before they hand an address to one.
-    What such a service is served and we aren't stays unknown to us.
+    What such a service is served and we aren't, or a page asks for more than 5 s after all else, stays unknown to us. A site that doesn't answer over plain http isn't
+    given to Observatory.
   - A site's own link to such a host stands in evidence as it does without a list, and nothing marks it. `leftAlone(url)` of the SDK is for a check whose evidence would.
 - `i18n/copy-language` says `budget` only when every language it couldn't read was paused for the budget; before, one paused language hid why another couldn't be read.
   Reasons that agree are now said, and ones that differ give none.
