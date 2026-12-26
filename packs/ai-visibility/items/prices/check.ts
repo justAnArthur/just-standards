@@ -15,11 +15,16 @@ const PRICE_PATH =
 /** Currencies the shared amount doesn't read. */
 const OTHER_AMOUNT =
   /[¥₹₩₽₺₴₪]\s?\d|\d\s?[¥₹₩₽₺₴₪]|\d\s?(?:usd|aud|cad|jpy|inr|zar|isk|try|uah|円|元)(?![\p{L}])|(?:usd|aud|cad|jpy|inr|zar|isk|try|uah|rs\.?)\s?\d/iu
+/** The same with the currency in words, and the dash that stands for no cents: 120 euros, 1 290,- Kč, 750,-. */
+const WORDED_AMOUNT =
+  /\d\s?(?:euros?|eur[aáo]|z[łl]o?t\p{L}{0,4}|zł|forint\p{L}{0,3}|kor[uú]n\p{L}{0,2}|kron(?:or|er)|franken|francs|pounds|dollars|lei)(?!\p{L})|\d\s?[.,]\s?(?:--?|–|—)/iu
+/** A number that may be a price without its currency ("Room 120 / night"): no year, no part of a phone number. */
+const PLAIN_NUMBER = /(?<![\d+./-]\s?)(?!(?:19|20)\d\d(?!\d))\d{2,5}(?!\s?[\d/-]|\p{L})/u
 /** A price list that says its prices are asked for or agreed. */
 const ON_REQUEST =
   /on request|upon request|request a quote|get a quote|contact sales|custom pricing|auf anfrage|na vyžiadanie|na dopyt|na požiadanie|cenov[áúé] ponuk|dohodou|na vyžádání|na dotaz|na zapytanie|wycen[ay]|sur (?:demande|devis)|bajo (?:petición|consulta)|su richiesta|sob consulta|op aanvraag|efter aftale|på förfrågan|egyedi ajánlat|la cerere/iu
 /** A price only the page's scripts hold. */
-const SCRIPTED_PRICE = /"(?:price|unit_?amount|monthly_?price|price_?monthly)"\s{0,5}:\s{0,5}"?[\d.]{0,8}[1-9]/i
+const SCRIPTED_PRICE = /"(?:price|unit_?amount|monthly_?price|price_?monthly)"\s{0,5}:\s{0,5}"?(\d[\d.]{0,9})/gi
 
 const OFFERS = ['Offer', 'AggregateOffer']
 
@@ -28,7 +33,8 @@ const ALL_AMOUNTS = new RegExp(AMOUNT, `g${AMOUNT.flags}`)
 const hasAmount = (text: string) =>
   // a currency written first is found with one digit: read on to the end of its amount
   [...text.matchAll(ALL_AMOUNTS)].some(found => /[1-9]/.test(found[0] + (/^[\d.,]{1,12}/.exec(text.slice(found.index + found[0].length))?.[0] ?? ''))) ||
-  OTHER_AMOUNT.test(text)
+  OTHER_AMOUNT.test(text) ||
+  WORDED_AMOUNT.test(text)
 
 /** The number a price in the data says: `1290`, "1290.00", "1 290,00". */
 export function numberOf(price: unknown): number | undefined {
@@ -84,6 +90,23 @@ export function pricedOffers(nodes: JsonLdNode[]): Priced[] {
   })
 }
 
+/** The prices a page's scripts hold, its JSON-LD aside. */
+async function scriptedPrices(html: string) {
+  const parts: string[] = []
+  let data = false
+  await new HTMLRewriter()
+    .on('script', {
+      element: element => void (data = /ld\+json/i.test(element.getAttribute('type') ?? '')),
+      text: chunk => void (data || parts.push(chunk.text)),
+    })
+    .transform(new Response(html))
+    .text()
+  return [...parts.join('').matchAll(SCRIPTED_PRICE)]
+    .slice(0, 50)
+    .map(([, price]) => Number(price))
+    .filter(price => price > 0)
+}
+
 /** What the data of a page's offers says wrongly (a price without a currency), and the prices it names that weren't found on the page. */
 export async function offerFaults(html: string) {
   const offers = pricedOffers((await jsonLdNodes(html)).nodes)
@@ -95,8 +118,10 @@ export async function offerFaults(html: string) {
     if (value === undefined) wrong.push(`for ${short(name)}, search engines are given the price "${short(String(price), 30)}", which is no number`)
     // what is free is said in words
     else if (value === 0) continue
-    else if (typeof currency !== 'string' || !/^[A-Z]{3}$/i.test(currency.trim()))
+    else if (typeof currency !== 'string' || !currency.trim())
       wrong.push(`for ${short(name)}, search engines are given the price ${String(price)} without a currency`)
+    else if (!/^[A-Z]{3}$/i.test(currency.trim()))
+      wrong.push(`for ${short(name)}, the currency search engines are given is "${short(currency, 20)}": they read only its three letters, such as EUR`)
     else if (!writes(written, value)) unseen.push(`for ${short(name)}, search engines are given the price ${String(price)} ${currency}`)
   }
   return { offers: offers.length, wrong, unseen }
@@ -165,10 +190,17 @@ export default async function prices(ctx: Context): Promise<Outcome> {
   if (body !== html) await readOffers(page.final, body)
   const own = await ownText(body)
   if (hasAmount(own)) return settled({ state: 'pass', evidence: `the prices on ${path} are text that AI assistants can read` })
-  const asks = ON_REQUEST.test(own)
-  const scripted = SCRIPTED_PRICE.test(body)
-  if (await rendersInBrowser(body)) hold(page.final, 'the page is empty until its scripts run, so an AI assistant that runs none finds no prices')
-  else if (scripted && !asks) hold(page.final, 'the prices appear only once scripts run, so an AI assistant that runs none finds no prices')
-  else if (scripted || !asks) unsure.push(`${path}: no price was found in the text; it may be in a picture, or appear only once scripts run`)
+  if (/<script\b/i.test(body) && (await rendersInBrowser(body))) {
+    hold(page.final, 'the page is empty until its scripts run, and many AI assistants run none, so they find no prices')
+    return settled({ state: 'na', evidence: '' })
+  }
+  const scripted = await scriptedPrices(body)
+  const written = await writtenText(body)
+  // a price in a panel that opens, or in a spelling not known here: it is there, for a person to judge
+  const somewhere = hasAmount(written) || PLAIN_NUMBER.test(own) || scripted.some(price => writes(written, price))
+  if (scripted.length && !somewhere && !ON_REQUEST.test(own))
+    hold(page.final, "its prices are only in the page's scripts, which many AI assistants don't run, and not in its text")
+  else if (somewhere || !ON_REQUEST.test(own))
+    unsure.push(`${path}: no price was found in the text visitors see at first; it may be in a picture, or in a part that opens`)
   return settled({ state: 'pass', evidence: `${path} says that prices are on request` })
 }

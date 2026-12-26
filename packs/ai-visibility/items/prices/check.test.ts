@@ -54,6 +54,31 @@ test('a site without a price list owes none', async () => {
     (await run({ '/': page('<a href="/preise-und-auszeichnungen">Preise &amp; Auszeichnungen</a><a href="https://other.example/pricing">Pricing</a>') })).state,
   ).toBe('na')
 })
+describe('prices in the ways shops write them are met, whatever a tracker holds', () => {
+  const tracker = '<script>dataLayer.push({"price":"120"})</script>'
+  test.each(['1 290,- Kč', '750,-', '120 Euro', '95 euros', '120 złotych', '6500 forint', '12.000,-Ft', '350 korún', '1.290,– €'])('%s', async written =>
+    expect((await run({ '/': home, '/pricing': page(`<p>Izba ${written}</p>${tracker}`) })).state).toBe('pass'),
+  )
+  test('a number without its currency goes to a person', async () =>
+    expect((await run({ '/': home, '/pricing': page(`<p>Double room 135 per night</p>${tracker}`) })).state).toBe('manual'))
+  test('a list in panels that open goes to a person', async () =>
+    expect((await run({ '/': home, '/pricing': page(`<div style="display:none">Izba 120 €</div>${tracker}`) })).state).toBe('manual'))
+  test('a list outside <main>', async () =>
+    expect(
+      (
+        await run({
+          '/': home,
+          '/pricing': html('<title>Ceny</title>', `<main><h1>Naše ceny pre rok 2027 a všetky izby</h1></main><section>Izba 120 €</section>${tracker}`),
+        })
+      ).state,
+    ).toBe('pass'))
+  test('the data of an offer is no script', async () =>
+    expect((await run({ '/': home, '/pricing': page(`<img src="/a.png" alt="">${offer({ price: 30, priceCurrency: 'EUR' })}`) })).state).toBe('manual'))
+  test('a picture alone', async () =>
+    expect((await run({ '/': home, '/pricing': html('<title>Ceny</title>', '<img src="/a.png" alt="">') })).state).toBe('manual'))
+  test('a currency as a sign is named as such', async () =>
+    expect((await run({ '/': home, '/pricing': page(`<p>29 €</p>${offer({ price: 29, priceCurrency: '€' })}`) })).evidence).toContain('such as EUR'))
+})
 test('what is said outside the price list itself settles nothing', async () => {
   const around = (body: string) =>
     html(

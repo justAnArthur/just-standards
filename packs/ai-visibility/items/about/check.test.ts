@@ -14,6 +14,16 @@ const home = (body: string, lang = 'en') =>
   html('<title>Acme</title>', `<nav><a href="/fleet">Fleet</a></nav><main><h1>Cars for hire</h1><p>Book today.</p>${body}</main>`, lang)
 afterAll(() => sites.forEach(({ server }) => server.stop(true)))
 
+test('a page whose text stands beside <main> is not empty', async () =>
+  expect(
+    (
+      await run({
+        '/': home('<a href="/o-nas">O nás</a>', 'sk'),
+        '/o-nas': html('<title>O nás</title>', `<main><h1>O nás – rodinný penzión v Tatrách od 1998</h1></main><section>${story}</section>`, 'sk'),
+      })
+    ).state,
+  ).toBe('pass'))
+
 describe('a page or a section about the site is met', () => {
   test('a page', async () => expect((await run({ '/': home('<a href="/about-us">About us</a>'), '/about-us': home(`<p>${story}</p>`) })).state).toBe('pass'))
   test('a Slovak page', async () =>

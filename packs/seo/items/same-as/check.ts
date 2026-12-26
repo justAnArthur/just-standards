@@ -58,15 +58,22 @@ export async function ownProfiles(html: string, home: string) {
   return own
 }
 
-/** Things a site's data is about that aren't who runs it: an article or its author, a product, the page itself. */
+/** Things a site's data is about that aren't who runs it: an article or its author, a product, the page and its parts. */
 const NOT_OPERATOR =
-  /^(?:Person|WebSite|WebPage|.*Page|.*Article|.*Posting|Product.*|Offer|.*Offer|ImageObject|VideoObject|BreadcrumbList|ListItem|Event|Review|Recipe|Course|SoftwareApplication|WebApplication|SearchAction|CreativeWork)$/
+  /^(?:Person|WebSite|WP\w+|\w*(?:Page|Article|Posting|Offer|Element|List|ListItem|Action|Object|Event|Review|Rating|Application|Specification)|Product\w*|Recipe|Course|CreativeWork|Question|Answer|Service|Brand|Place|PostalAddress|GeoCoordinates|ContactPoint|Country|City)$/
+/** Where a page's data keeps who runs the site, when not at its top. */
+const HOLDS_OPERATOR = ['publisher', 'about', 'mainEntity', 'isPartOf']
 
 const typesOf = (node: JsonLdNode) => [node['@type']].flat().filter((type): type is string => typeof type === 'string')
+const isNode = (value: unknown): value is JsonLdNode => typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /** The nodes of the home page's data that stand for who runs the site: an organisation of any type, else the person whose site it is. */
 export function operatorsOf(nodes: JsonLdNode[]) {
-  const all = [...nodes, ...nodes.flatMap(node => [node.publisher].flat().filter((value): value is JsonLdNode => !!value && typeof value === 'object'))]
+  const within = (node: JsonLdNode, depth = 0): JsonLdNode[] => [
+    node,
+    ...(depth < 3 ? HOLDS_OPERATOR.flatMap(key => [node[key]].flat().filter(isNode)).flatMap(held => within(held, depth + 1)) : []),
+  ]
+  const all = nodes.flatMap(node => within(node))
   const organisations = all.filter(node => typesOf(node).some(type => !NOT_OPERATOR.test(type)))
   if (organisations.length) return organisations
   // a personal site: the page says whom it is about
@@ -81,7 +88,10 @@ const letters = (text: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, '')
     .replace(/\p{M}+/gu, '')
 
-/** Whether a profile's address carries the site's name (its host, its operator's or its own), so it is no web studio's credit in the footer. */
+/**
+ * Whether a profile's address carries the whole name of the site (its host, its operator's or its own), so it is no web
+ * studio's credit in the footer. A short name is in too many others' ('Hotel') to tell.
+ */
 export function isNamedFor(key: string, names: string[]) {
   const handle = letters(
     key
@@ -90,7 +100,12 @@ export function isNamedFor(key: string, names: string[]) {
       .filter(part => !['company', 'in', 'c', 'channel', 'user', 'pages', 'school', 'profile'].includes(part))
       .join(''),
   )
-  return handle.length >= 3 && names.map(letters).some(name => name.length >= 3 && (handle.includes(name) || name.includes(handle)))
+  return names
+    .map(letters)
+    .some(
+      name =>
+        handle === name || (name.length >= 6 && handle.includes(name)) || (handle.length >= 6 && handle.length * 2 >= name.length && name.includes(handle)),
+    )
 }
 
 /** What is wrong with one `sameAs` value: it is no address of a page about the organisation elsewhere. */
@@ -113,13 +128,15 @@ export default async function sameAs(ctx: Context): Promise<Outcome> {
   const home = response.url || (ctx.asset.url as string)
   const html = await response.text()
   const operators = operatorsOf(await ownJsonLdNodes(html))
-  const entries = operators.flatMap(node => [node.sameAs].flat().filter(value => value !== undefined && value !== null))
+  const microdata = (await select(html, '[itemprop~="sameAs"]')).map(({ attrs }) => attrs.href ?? attrs.content)
+  const entries = [...operators.flatMap(node => [node.sameAs].flat()), ...microdata].filter(value => value !== undefined && value !== null)
   const linked = await ownProfiles(html, home)
   if (!entries.length && !linked.size) return { state: 'na', evidence: "the home page's header and footer link no profile on another site" }
   const fail = (evidence: string): Outcome => ({ state: 'fail', evidence, ...pagesFound([{ page: { url: home } }]) })
   const wrong = [...new Set(entries.flatMap(entry => entryProblem(entry, home) ?? []))]
-  if (wrong.length) return fail(`the list of your profiles that the home page gives search engines ${some(wrong, 3)}`)
-  const named = new Set(entries.map(entry => profileKey(String(entry).trim())))
+  const usable = entries.filter(entry => !entryProblem(entry, home))
+  if (entries.length && !usable.length) return fail(`the list of your profiles that the home page gives search engines ${some(wrong, 3)}`)
+  const named = new Set(usable.map(entry => profileKey(String(entry).trim())))
   const missing = [...linked].filter(([key]) => !named.has(key))
   const shown = some(
     missing.map(([, url]) => url),
@@ -129,13 +146,12 @@ export default async function sameAs(ctx: Context): Promise<Outcome> {
   if (entries.length)
     return {
       state: 'pass',
-      evidence: `the home page tells search engines about ${entries.length} of your pages elsewhere${missing.length ? `; not about ${shown}` : ''}`,
+      evidence: `the home page tells search engines about ${usable.length} of your pages elsewhere${missing.length ? `; not about ${shown}` : ''}${wrong.length ? `; the list also ${some(wrong, 2)}` : ''}`,
     }
   const names = [
     new URL(home).hostname.replace(/^www\./, '').split('.')[0] ?? '',
     ...operators.map(node => propertyText(node.name) ?? ''),
     (await select(html, 'meta[property="og:site_name"]'))[0]?.attrs.content ?? '',
-    ...((await select(html, 'title'))[0]?.text ?? '').split(/\s[|–—·:-]\s/),
   ]
   const own = missing.filter(([key]) => isNamedFor(key, names)).map(([, url]) => url)
   if (own.length) return fail(`the home page links ${some(own, 4, ', ')}, but doesn't tell search engines that these are your profiles (sameAs)`)

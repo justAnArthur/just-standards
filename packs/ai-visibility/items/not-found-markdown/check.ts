@@ -10,13 +10,14 @@ const MIN_WORDS = 3
 
 const isMarkdown = (type: string) => /text\/markdown/.test(type)
 
+const LINK = /\[[^\][]{0,200}\]\([^()\s]{1,500}[^()]{0,200}\)|https?:\/\/[^\s<>()]{1,500}/g
+
 /** What a Markdown 404 lacks: words that say what happened, and a link that leads on. */
 export function bodyProblem(markdown: string) {
-  const links = [...markdown.matchAll(/\[[^\][]{0,200}\]\([^()\s]{1,500}[^()]{0,200}\)|https?:\/\/[^\s<>()]{1,500}/g)]
-  const words = links.reduce((text, [link]) => text.replace(link, ' '), markdown).match(/[\p{L}\p{N}]+/gu) ?? []
+  const words = markdown.replace(LINK, ' ').match(/[\p{L}\p{N}]+/gu) ?? []
   // a language written without spaces says it in one run
   if (words.length < MIN_WORDS && words.join('').length < 8) return 'says nothing of what happened'
-  if (links.length === 0) return 'links nowhere an agent could go on to (the home page, /llms.txt, the sitemap)'
+  if (markdown.search(LINK) < 0) return 'links nowhere an agent could go on to (the home page, /llms.txt, the sitemap)'
 }
 
 /**
