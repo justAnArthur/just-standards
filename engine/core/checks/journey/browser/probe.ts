@@ -2,7 +2,7 @@
 // The model has no part in it, and every click is one the model's rules allow.
 import type { Dialog, ElementHandle, Page } from 'playwright-core'
 import { type DomElement, keyOf, rankedLegalLinks } from '../../web/index.ts'
-import { coverOf, type CoverButton, type Look, scrollTo } from './cover.ts'
+import { coverOf, type CoverButton, type Look, scrollTo, unanswered } from './cover.ts'
 import { act, type Acted, leads, press, type Session, settle, type Snapshot, visibleTextOf } from './page.ts'
 import type { Control, Cover, LastPage, PressEffects, UsableField } from '../run.ts'
 
@@ -42,21 +42,23 @@ function waysPast(page: Page, { links }: Look) {
   return links.some(({ href, text }) => !legal.has(href) && !POLICY.test(text) && !POLICY.test(new URL(href).pathname))
 }
 
+/** All that was refused so far: by the gate, whatever it was, and by the form fence. */
+const refusals = ({ refused, refusedActions }: Session) => refused.length + refusedActions.length
+
 /** A click of the mouse at a point where no link or button is. False where the gate or the fence stopped something of it. */
 async function clickAt(session: Session, { x, y }: { x: number; y: number }) {
-  const before = session.refused.length + session.refusedActions.length
+  const before = refusals(session)
   await session.page.mouse.click(x, y)
   await settle(session.page)
-  return session.refused.length + session.refusedActions.length === before
+  return refusals(session) === before
 }
 
 /** Whether the click was not let do what it does: by the tools' rules, the form fence or the gate. */
 async function barredPress(session: Session, target: ElementHandle, button: CoverButton) {
-  const fenced = session.refusedActions.length
-  const hung = session.hung
+  const before = refusals(session)
   const acted = await press(session, target, { ref: '', role: 'button', name: button.name })
   if (!acted.refusal && !acted.failed) await settle(session.page)
-  return { barred: !!acted.refusal || session.refusedActions.length > fenced || session.hung > hung, failed: !!acted.failed }
+  return { barred: !!acted.refusal || refusals(session) > before, failed: !!acted.failed }
 }
 
 /** One hit test, for between the presses: a control found free needs no second opinion. */
@@ -70,7 +72,7 @@ async function glanceAt(page: Page, element: ElementHandle) {
  * dialog (through the cover at the control, and in a corner) were tried, and a moment more has passed. `unsure`
  * where that can't be proven: nothing measured, a cover whose way through can't be told, or the page went elsewhere.
  */
-export async function uncover(session: Session, ref: string): Promise<Omit<Cover, 'step' | 'frameRefused'>> {
+export async function uncover(session: Session, ref: string): Promise<Omit<Cover, 'step'>> {
   const { page } = session
   const element = await handleOf(page, ref)
   const unproven = (control: Control, barred: CoverButton[] = []) => ({ control, stillCovered: false, barred, unsure: true })
@@ -172,9 +174,10 @@ const focusLeft = (node: unknown) => {
   return !!activeElement && !pressed.contains(activeElement) && !(activeElement as typeof pressed).contains(node)
 }
 
-/** Whether a press that shows nothing is as it should be: in a form not filled in, or of a link to the page shown. */
+/** Whether a press that shows nothing is as it should be: with something left to fill in or choose, or of a link to the page shown. */
 async function idles(page: Page, element: ElementHandle, url?: string) {
   if (await element.evaluate(node => (node as unknown as DomElement).matches('form:invalid *, [form]'))) return true
+  if (await unanswered(element)) return true
   const to = url && URL.canParse(url, page.url()) ? new URL(url, page.url()).href : undefined
   return !!to && /^https?:/.test(to) && leads(to, page.url()) && keyOf(to) === keyOf(page.url())
 }
@@ -204,7 +207,7 @@ export async function pressEffects(session: Session, seen: Snapshot, ref: string
   await browser.send('Page.enable')
   browser.on('Page.frameRequestedNavigation', away)
   const gated = session.refused.length
-  const refused = gated + session.refusedActions.length
+  const refused = refusals(session)
   try {
     const acted = await act(session, seen, { tool: 'click', ref })
     if (acted.failed) return { acted }
@@ -220,7 +223,7 @@ export async function pressEffects(session: Session, seen: Snapshot, ref: string
       ...happened,
       // a window the gate kept shut raises no `popup`
       popup: happened.popup || session.refused.slice(gated).some(request => request.rule === 'new-window'),
-      refused: !!acted.refusal || session.refused.length + session.refusedActions.length > refused,
+      refused: !!acted.refusal || refusals(session) > refused,
       loading: !quiet || !settled,
     }
     return { acted, effects }

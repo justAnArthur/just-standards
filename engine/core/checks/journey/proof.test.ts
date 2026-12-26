@@ -60,6 +60,7 @@ const base = (run: 1 | 2, over: Partial<Run> = {}): Run => ({
   moved: false,
   robots: false,
   gated: false,
+  frameRefused: false,
   untried: [],
   ...over,
 })
@@ -78,11 +79,11 @@ const errored = (run: 1 | 2, status: number, again = status, over: Partial<Run> 
 const covered = (run: 1 | 2, over: Partial<Cover> = {}, page: Partial<LastPage> = {}) =>
   base(run, {
     last: last(page),
-    cover: { step: 2, control: { name: 'See prices', field: false }, stillCovered: true, barred: [], frameRefused: false, ...over },
+    cover: { step: 2, control: { name: 'See prices', field: false }, stillCovered: true, barred: [], ...over },
   })
 
 const unchanged = (run: 1 | 2, first: Partial<PressEffects> = {}, again: Partial<PressEffects> = {}, name = 'Show price') =>
-  base(run, { press: { step: 2, control: { name, field: false }, first: { ...quiet, ...first }, again: { ...quiet, ...again }, frameRefused: false } })
+  base(run, { press: { step: 2, control: { name, field: false }, first: { ...quiet, ...first }, again: { ...quiet, ...again } } })
 
 const both = (make: (run: 1 | 2) => Run) => [make(1), make(2)] as [Run, Run]
 const verdict = (make: (run: 1 | 2) => Run, task: 'booking' | 'price' | 'contact' = 'price') => verdictOf(task, both(make))
@@ -197,19 +198,15 @@ describe('unchanged', () => {
   })
 
   test('a form field only takes the focus', () => {
-    const field = base(1, { press: { step: 2, control: { name: 'Price', field: true }, first: quiet, again: quiet, frameRefused: false } })
+    const field = base(1, { press: { step: 2, control: { name: 'Price', field: true }, first: quiet, again: quiet } })
     expect(proofOf('price', field)).toBeUndefined()
   })
 
-  test('in a frame whose request we refused, neither a dead button nor a cover is the site’s', () => {
+  test('beside a frame we refused something, neither a dead button nor a cover is the site’s, but an error page is', () => {
     const refused = { state: 'unclear', reason: 'request_refused' } as never
-    expect(
-      verdict(run => {
-        const dead = unchanged(run)
-        return { ...dead, press: { ...dead.press!, frameRefused: true } }
-      }),
-    ).toEqual(refused)
-    expect(verdict(run => covered(run, { frameRefused: true }))).toEqual(refused)
+    expect(verdict(run => ({ ...unchanged(run), frameRefused: true }))).toEqual(refused)
+    expect(verdict(run => ({ ...covered(run), frameRefused: true }))).toEqual(refused)
+    expect(verdict(run => errored(run, 404, 404, { frameRefused: true }))).toMatchObject({ state: 'stopped', proof: { kind: 'status' } })
   })
 
   test('a control not of the task', () => {

@@ -72,7 +72,7 @@ function statusProof(task: Task, { record, errorPage }: Run): Proof | undefined 
 }
 
 function coveredProof(task: Task, { record, last, cover }: Run): Proof | undefined {
-  if (!cover?.stillCovered || cover.unsure || cover.frameRefused || cover.barred.some(button => !button.asksData) || !ofTask(task, cover.control, last)) return
+  if (!cover?.stillCovered || cover.unsure || cover.barred.some(button => !button.asksData) || !ofTask(task, cover.control, last)) return
   return {
     kind: 'covered',
     url: cleanAddress(last.url),
@@ -89,7 +89,6 @@ function unchangedProof(task: Task, { record, last, press, moved }: Run): Proof 
     moved ||
     !press ||
     press.control.field ||
-    press.frameRefused ||
     [press.first, press.again].some(effects => Object.values(effects).some(Boolean)) ||
     !ofTask(task, press.control, last)
   )
@@ -103,7 +102,8 @@ export function proofOf(task: Task, run: Run): Proof | undefined {
   if (outcome === 'reached') return quoteProof(task, run)
   // a way of the task nobody tried may be the site's way
   if (outcome !== 'not-reachable' || run.robots || run.gated || run.untried.length) return
-  return statusProof(task, run) ?? coveredProof(task, run) ?? unchangedProof(task, run)
+  const status = statusProof(task, run)
+  return status || run.frameRefused ? status : (coveredProof(task, run) ?? unchangedProof(task, run))
 }
 
 /** What two proofs must share to be one finding: their kind, their page and what on it. */
@@ -114,18 +114,15 @@ function likeness(proof: Proof) {
 
 type Unclear = Extract<Journey, { state: 'unclear' }>['reason']
 
+/** The run gave up on a page with a frame we kept something from: what the page did not do may have waited for that frame. */
+const besideRefused = ({ frameRefused, errorPage, record }: Run) => frameRefused && !errorPage && record.result.outcome === 'not-reachable'
+
 /** The most telling reason two runs give no finding. */
 function reasonOf(runs: [Run, Run], proofs: (Proof | undefined)[]): Unclear {
   const some = (of: (run: Run) => boolean) => runs.some(of)
   if (some(run => run.robots)) return 'robots'
   if (runs.some((run, i) => run.moved && !proofs[i] && (!!run.press || run.ended === 'moves'))) return 'page_moves'
-  if (
-    some(
-      run =>
-        run.gated || run.cover?.frameRefused || run.press?.frameRefused || (!!run.cover?.stillCovered && run.cover.barred.some(button => !button.asksData)),
-    )
-  )
-    return 'request_refused'
+  if (some(run => run.gated || besideRefused(run) || (!!run.cover?.stillCovered && run.cover.barred.some(button => !button.asksData)))) return 'request_refused'
   if (some(run => run.ended === 'refused' || (!!run.errorPage && (run.errorPage.wall || turnedAway(run.errorPage.again))))) return 'refused'
   if (some(run => run.ended === 'budget')) return 'budget'
   if (some(run => run.ended === 'time')) return 'time'

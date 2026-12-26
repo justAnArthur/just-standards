@@ -28,6 +28,14 @@ const site = testSite({
   '/widget-dead': '<h1>Rooms</h1><iframe src="/slots-none"></iframe>',
   '/widget-covered': '<h1>Rooms</h1><iframe src="/slots-covered"></iframe>',
   '/beside': '<h1>Rooms</h1><button type="button">Book</button><iframe src="/map"></iframe>',
+  '/tells': `<h1>Rooms</h1><button type="button" onclick="document.querySelector('iframe').contentWindow.postMessage('open', '*')">Book</button><iframe src="/settings"></iframe>`,
+  '/waits': `<h1>Rooms</h1><button type="button">Book</button><iframe src="/settings"></iframe>
+    <div id="w" style="position:fixed;inset:0;background:#fff">Loading</div><script>addEventListener('message', () => document.getElementById('w').remove())</script>`,
+  '/gone': `<h1>Rooms</h1><button type="button">Book</button><iframe src="/map"></iframe><script>setTimeout(() => document.querySelector('iframe').remove(), 400)</script>`,
+  '/settings': `<script>fetch('/slots', { method: 'POST' }).then(() => {
+    parent.postMessage('ready', '*')
+    addEventListener('message', () => (document.body.textContent = 'Choose a day'))
+  }).catch(() => {})</script>`,
   '/slots-by-post': `<button type="button">Book</button>${POSTS}`,
   '/holds-slots': '<button type="button">Book</button><iframe src="/map"></iframe>',
   '/slots-none': '<button type="button">Book</button>',
@@ -212,7 +220,10 @@ describe.skipIf(!canRun)('walk', () => {
     ['a frame in it refused', '/widget-nested', [click('Book', 'button'), stuck], { state: 'unclear', reason: 'request_refused' }],
     ['its slots refused under a cover', '/widget-covered', [stuck], { state: 'unclear', reason: 'request_refused' }],
     ['nothing refused', '/widget-dead', [click('Book', 'button'), stuck], { state: 'stopped', proof: { kind: 'unchanged', control: 'Book' } }],
-    ['only another frame refused', '/beside', [click('Book', 'button'), stuck], { state: 'stopped', proof: { kind: 'unchanged', control: 'Book' } }],
+    ['another frame refused', '/beside', [click('Book', 'button'), stuck], { state: 'unclear', reason: 'request_refused' }],
+    ['a word it posts to a frame refused', '/tells', [click('Book', 'button'), stuck], { state: 'unclear', reason: 'request_refused' }],
+    ['a cover that waits for a frame refused', '/waits', [stuck], { state: 'unclear', reason: 'request_refused' }],
+    ['a frame refused that is gone since', '/gone', [click('Book', 'button'), stuck], { state: 'stopped', proof: { kind: 'unchanged', control: 'Book' } }],
   ])(
     'a dead booking button with %s',
     async (_, path, steps, verdict) => {

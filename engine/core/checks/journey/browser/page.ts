@@ -6,6 +6,7 @@ import { challengedBy } from '../../expect.ts'
 import { type DomDocument, type DomElement, trackerOf } from '../../web/index.ts'
 import { coverOf, registerCover } from './cover.ts'
 import { type RefusedAction, stopForms, wouldPost } from './forms.ts'
+import { stopWorkers } from './workers.ts'
 import { mayOpen, type Rule, rulesOf } from './robots.ts'
 import { type Action, forbiddenAddress, forbiddenButton, forbiddenLink, words } from '../tools.ts'
 
@@ -50,7 +51,7 @@ export interface Session {
   loads: Load[]
   /** requests of its main frame, or whose frame can't be told, that the page's own content may hang on and that were refused: a run that gives up after one says nothing of the site */
   hung: number
-  /** the page's frames where one was, and the frames that hold them */
+  /** the page's frames where one was: the page may wait for a word of theirs */
   hungFrames: Set<Frame>
 }
 
@@ -122,47 +123,8 @@ const CONTENT = new Set(['document', 'script', 'stylesheet', 'fetch', 'xhr'])
  */
 const hangsOn = (url: string, type: string) => CONTENT.has(type) && (type === 'document' || !trackerOf(url))
 
-/** `frame` and the frames that hold it, without the page itself. */
-function framesUp(frame: Frame) {
-  const frames: Frame[] = []
-  for (let at = frame, parent = at.parentFrame(); parent; at = parent, parent = at.parentFrame()) frames.push(at)
-  return frames
-}
-
-/** The frames that hold `element`, the page itself not among them; every one of the page where its own can't be told. */
-export async function framesOf(page: Page, element: ElementHandle) {
-  if (page.frames().length === 1) return []
-  const frame = await element.ownerFrame()
-  return frame ? framesUp(frame) : page.frames().filter(one => one !== page.mainFrame())
-}
-
-/** Whether a shared worker is the site's own: a page starts one of its own origin only. */
-function ofSite(site: URL, worker: string) {
-  const { origin } = new URL(worker)
-  return URL.canParse(origin) && hostKey(new URL(origin)) === hostKey(site)
-}
-
 /** Whether the request is for the page's own document: not a frame's, a script's or a picture's. */
 const isDocument = (request: Request, main: Frame) => request.isNavigationRequest() && request.frame() === main
-
-/**
- * No route sees what a shared worker sends, so none runs: each is held as it starts, through the browser's own session, and
- * closed. One of another context is let go.
- */
-async function closeSharedWorkers(context: BrowserContext, page: Page, refuse: (url: string) => void) {
-  const own = await context.newCDPSession(page)
-  const contextId = (await own.send('Target.getTargetInfo')).targetInfo.browserContextId
-  const browser = await context.browser()!.newBrowserCDPSession()
-  browser.on('Target.attachedToTarget', ({ sessionId, targetInfo }) => {
-    const ours = targetInfo.browserContextId === contextId
-    if (ours) refuse(targetInfo.url)
-    void (ours ? browser.send('Target.closeTarget', { targetId: targetInfo.targetId }) : browser.send('Target.detachFromTarget', { sessionId })).catch(() => {
-      // gone by itself: one left held sends nothing
-    })
-  })
-  await browser.send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true, filter: [{ type: 'shared_worker' }] })
-  context.on('close', () => void browser.detach().catch(() => {}))
-}
 
 /**
  * A page in `context` behind the gate. The context must block service workers, whose requests no route sees, and accept
@@ -173,6 +135,11 @@ export async function openSession(context: BrowserContext, site: URL, goal: stri
   const refused: Refused[] = []
   const refusedActions: RefusedAction[] = []
   await stopForms(context, action => refusedActions.push(action))
+  await stopWorkers(context, (frame, url) => {
+    // what the page would have loaded through it stays unread
+    if (!trackerOf(url)) hangs(frame)
+    refuseRequest('WORKER', url, false, { rule: 'worker', why: 'a worker sends past the gate' })
+  })
   const page = await context.newPage()
   const browser = await context.newCDPSession(page)
   const opened: Session = {
@@ -187,6 +154,10 @@ export async function openSession(context: BrowserContext, site: URL, goal: stri
     loads: [],
     hung: 0,
     hungFrames: new Set(),
+  }
+  const hangs = (frame: Frame) => {
+    if (frame === page.mainFrame()) opened.hung++
+    else opened.hungFrames.add(frame)
   }
   const refuseRequest = (method: string, url: string, document: boolean, barred: Barred) => refused.push({ method, url, document, ...barred })
   const own = (request: Request) => {
@@ -203,10 +174,7 @@ export async function openSession(context: BrowserContext, site: URL, goal: stri
     const document = ours && isDocument(request, page.mainFrame())
     const why = ours ? await gate(opened, request.method(), request.url(), document) : { rule: 'new-window', why: 'it would open a new window' }
     if (!why) return route.continue()
-    if (ours && hangsOn(request.url(), request.resourceType())) {
-      if (request.frame() === page.mainFrame()) opened.hung++
-      else for (const frame of framesUp(request.frame())) opened.hungFrames.add(frame)
-    }
+    if (ours && hangsOn(request.url(), request.resourceType())) hangs(request.frame())
     refuseRequest(request.method(), request.url(), document, why)
     return route.abort('aborted')
   })
@@ -214,11 +182,6 @@ export async function openSession(context: BrowserContext, site: URL, goal: stri
   await context.routeWebSocket(/.*/, socket => {
     if (!trackerOf(socket.url().replace(/^ws/, 'http'))) opened.hung++
     refuseRequest('WEBSOCKET', socket.url(), false, unsent)
-  })
-  await closeSharedWorkers(context, page, url => {
-    // what the page would have loaded through it stays unread
-    if (ofSite(site, url)) opened.hung++
-    refuseRequest('SHARED_WORKER', url, false, { rule: 'shared-worker', why: 'a shared worker sends past the gate' })
   })
   // A route sees the first address of a redirect chain only: each further hop of the page's document is held here.
   const main = (await browser.send('Page.getFrameTree')).frameTree.frame.id
