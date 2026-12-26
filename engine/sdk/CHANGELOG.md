@@ -2,7 +2,7 @@
 
 What changed for pack authors, newest first. The SDK ships in the `just-standards` package; its version is the package's.
 
-## Unreleased
+## 0.20.0
 
 ### For hosts
 
