@@ -196,17 +196,20 @@ export const forgetLookups = () => lookups.clear()
  * connection could pick it). A host in STANDARDS_PRIVATE_HOSTS is let through. Only http and https are fetched. A host to leave
  * alone throws ExcludedHostError before its name is looked up.
  */
-export async function publicAddress(url: string): Promise<string> {
+export const publicAddress = async (url: string): Promise<string> => (await publicAddresses(url))[0]!
+
+/** All of them, each checked. */
+async function publicAddresses(url: string): Promise<string[]> {
   const parsed = new URL(url)
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw new Error(`${url} can't be checked: only http and https URLs are fetched`)
   const host = hostnameOf(parsed)
   if (isExcluded(host)) throw new ExcludedHostError()
   const allowed = allowedHosts()
   const addresses = await addressesOf(host)
-  if (allowed.has('*') || allowed.has(host)) return addresses[0]!
+  if (allowed.has('*') || allowed.has(host)) return addresses
   const refused = addresses.find(isPrivateAddress)
   if (refused !== undefined || addresses.length === 0) throw new PrivateAddressError(host, refused ?? 'no address')
-  return addresses[0]!
+  return addresses
 }
 
 /**
@@ -270,10 +273,8 @@ const KNOCK_TIMEOUT_MS = 5000
  */
 export async function nothingListens(url: string): Promise<boolean> {
   try {
-    await publicAddress(url)
-    const { protocol, port, hostname } = new URL(url)
-    const addresses = await addressesOf(hostname.replace(/^\[(.*)\]$/, '$1'))
-    const refused = addresses.map(host => knockRefused(host, Number(port || (protocol === 'https:' ? 443 : 80))))
+    const { protocol, port } = new URL(url)
+    const refused = (await publicAddresses(url)).map(host => knockRefused(host, Number(port || (protocol === 'https:' ? 443 : 80))))
     return (await Promise.all(refused)).every(Boolean)
   } catch {
     return false

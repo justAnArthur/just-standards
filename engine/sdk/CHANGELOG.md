@@ -25,8 +25,8 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
   - It costs one more load of the page in our browser for each page and strategy of PageSpeed Insights, with 5 to 15 s more at its end.
   - Limits. What a page asks for later than that, or serves to such a service and not to us, isn't known to us: the service may then meet such a host. A firewall that
     resets our connections alone looks as if nothing listened.
-  - A walk that misses a script, a frame or data from such a host says nothing of the site's want of a page (`request_refused`), and its pictures lack what the host would
-    have shown. A link to such a host that is also dead or private is refused as one to another host; without a list, as one that can't be reached.
+  - A walk that misses a script, a frame or data from such a host says nothing of the site's want of a page (`request_refused`), also where only a picture
+    was led there by a redirect, and its pictures lack what the host would have shown. A link to such a host that is also dead or private is refused as one to another host; without a list, as one that can't be reached.
   - For packs: `clearToVisit(url)` (`{ clear, reason }`) is asked before an address is handed to such a service; `leftAlone(url)` is for a check whose evidence would say
     which host was left out.
 
