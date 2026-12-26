@@ -2,7 +2,7 @@ import { afterAll, expect, test } from 'bun:test'
 import { bilingual, monolingual } from '../../fixture.ts'
 import { fakeJudge } from 'just-standards/sdk/testing/judge'
 import { localesOf } from '../../locales.ts'
-import copyLanguage, { mismatchesOf, samplesOf } from './check.ts'
+import copyLanguage, { mismatchesOf, reasonAmong, samplesOf } from './check.ts'
 
 // Which pages the AI reads per language is tested here; its verdict is a stand-in judge's (fakeJudge).
 test('each language gets its home and a crawled page in that language', async () => {
@@ -58,4 +58,12 @@ test('every language the judge reads as written in it passes', async () => {
 
 test('a site in one language is not applicable', async () => {
   expect((await copyLanguage(single.ctx('/', { dir: import.meta.dir, cost: 'model' }))).state).toBe('na')
+})
+
+test('a pause for the budget doesn’t hide why another language couldn’t be read', () => {
+  const among = (...reasons: Parameters<typeof reasonAmong>[0][number]['reason'][]) => reasonAmong(reasons.map(reason => ({ reason })))
+  expect(among('budget', 'budget')).toBe('budget')
+  expect(among('budget', 'refused')).toBe('refused')
+  expect(among('refused', 'unavailable')).toBeUndefined()
+  expect(among('budget', undefined)).toBeUndefined()
 })

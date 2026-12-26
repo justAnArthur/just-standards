@@ -4,6 +4,11 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
 
 ## Unreleased
 
+### Changed
+
+- `i18n/copy-language` says `budget` only when every language it couldn't read was paused for the budget; before, one paused language hid why another couldn't be read.
+  Reasons that agree are now said, and ones that differ give none.
+
 ### For hosts
 
 - **`standards scan --journey <dir>`** (`journey: { dir }` of `scan`) has a model walk the site toward one task after the checks, and only read it. The v1
