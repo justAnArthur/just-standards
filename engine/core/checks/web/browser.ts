@@ -17,7 +17,7 @@ import {
 } from 'playwright-core'
 import { CHECK_HEADER, challengedBy, headersFor, local, pageTurn, rewriting, staysWith, withChecker } from '../expect.ts'
 import { siteOf, trackerOf, trackingCookie } from './privacy/index.ts'
-import { assertPublic, guarding, guardProxy, isExcluded, LEFT_ALONE, REFUSED_HEADER, refusedByGuard } from '../../guard/index.ts'
+import { assertPublic, excluding, guarding, guardProxy, isExcluded, LEFT_ALONE, REFUSED_HEADER, refusedByGuard, watchedProxy } from '../../guard/index.ts'
 import { browserEnv, env } from '../../env/index.ts'
 import { blanker, bypassNow, carrier, detector, splitDetector } from '../bypass.ts'
 import { noteExcluded, ASKS, scanRun } from '../scan-run.ts'
@@ -242,7 +242,7 @@ const SEEN_MAX_PX = 50_000
 
 /**
  * A probe that has the page load what waits to be seen (lazy pictures and frames): the window is made as high as the page, again while the
- * page grows with it, until it asks for nothing more.
+ * page grows with it, until it asks for nothing more. Whether it came to that: one that never does may ask for anything yet.
  */
 export async function seeWhole(page: Page) {
   const until = Date.now() + SEEN_MAX_MS
@@ -254,9 +254,10 @@ export async function seeWhole(page: Page) {
     if (whole > height) {
       await page.setViewportSize({ width, height: whole })
       last = Date.now()
-    } else if (Date.now() - last >= SEEN_QUIET_MS) return
+    } else if (Date.now() - last >= SEEN_QUIET_MS) return true
     await Bun.sleep(100)
   }
+  return false
 }
 
 /** Closes the shared browser now; the next check launches another. */
@@ -732,8 +733,14 @@ async function visitNow(url: string, options: VisitOptions, { asked = 0, anyway 
   /** Gives back what the visit holds at the site: its turn, and the quiet. */
   let loaded: (() => void) | undefined
   let settled: (() => void) | undefined
-  return withContext(
-    shared => ({ ...device, userAgent: userAgent(shared.version(), options.viewport), reducedMotion: options.reducedMotion ? 'reduce' : 'no-preference' }),
+  const watch = excluding() ? await watchedProxy() : undefined
+  const seen = await withContext(
+    shared => ({
+      ...device,
+      userAgent: userAgent(shared.version(), options.viewport),
+      reducedMotion: options.reducedMotion ? 'reduce' : 'no-preference',
+      ...(watch ? { proxy: { server: watch.url } } : {}),
+    }),
     async context => {
       const result: Visit = { url, final: url, status: 0, viewport: options.viewport, dpr: device.deviceScaleFactor, requests: [], cookies: [], console: [] }
       // On a preview check: production URLs are read from the preview, and the preview gets its bypass header. With
@@ -796,12 +803,10 @@ async function visitNow(url: string, options: VisitOptions, { asked = 0, anyway 
         )
       }
       await carryBypass(context, carries, (address, error) => lose(address, error))
-      // of the context, so a tab a probe or the page opens counts too; a socket is no request there
-      const meet = (address: string) => {
-        if (URL.canParse(address) && isExcluded(new URL(address).hostname)) result.excluded = true
-      }
-      context.on('request', request => meet(request.url()))
-      context.on('page', opened => void opened.on('websocket', socket => meet(socket.url())))
+      // one a route stops here never comes to the proxy, which counts the others (`watch`)
+      context.on('request', request => {
+        if (URL.canParse(request.url()) && isExcluded(new URL(request.url()).hostname)) result.excluded = true
+      })
       const page = await context.newPage()
       /** What the visit was doing, for a visit the deadline cuts off. */
       let phase = 'loading the page'
@@ -940,7 +945,10 @@ async function visitNow(url: string, options: VisitOptions, { asked = 0, anyway 
   ).finally(() => {
     loaded?.()
     settled?.()
+    watch?.close()
   })
+  if (watch?.met()) seen.excluded = true
+  return seen
 }
 
 // --- axe ----------------------------------------------------------------------------------------------------------

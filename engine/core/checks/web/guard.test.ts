@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test'
-import { connect } from 'node:net'
+import { type AddressInfo, connect, createServer } from 'node:net'
 import { join } from 'node:path'
 import { setEnv } from '../../env/index.ts'
 import { clearToVisit, get, refused, refusedByTheGuard, whyUnanswered } from '../expect.ts'
@@ -7,7 +7,7 @@ import { runCheck } from '../kinds/index.ts'
 import { type Business, Check, type LoadedItem } from '../../workspace/index.ts'
 import { loopback } from 'just-standards/sdk/testing/loopback'
 import { canLaunch, closeBrowser, visit } from './browser.ts'
-import { excludeHosts, forgetLookups, guardProxy, isPrivateAddress, publicAddress, REFUSED_HEADER, refusedByGuard } from '../../guard/index.ts'
+import { excludeHosts, forgetLookups, guardProxy, isPrivateAddress, nothingListens, publicAddress, REFUSED_HEADER, refusedByGuard } from '../../guard/index.ts'
 
 describe('isPrivateAddress', () => {
   test.each([
@@ -61,6 +61,8 @@ describe('the guard on get', () => {
       if (pathname === '/to-private') return Response.redirect(`http://127.0.0.1:${port}/secret`, 302)
       if (pathname === '/to-metadata') return Response.redirect('http://169.254.169.254/latest/meta-data/', 302)
       if (pathname === '/to-listed') return Response.redirect('https://www.left-alone.example/', 302)
+      if (pathname === '/gone') return new Response('gone', { status: 404 })
+      if (pathname === '/shut') return new Response('no', { status: 403 })
       if (pathname === '/down') return new Response('down', { status: 503 })
       if (pathname === '/to-self') return Response.redirect(`http://localhost:${port}/ok`, 302)
       return new Response(`${pathname} served`)
@@ -132,18 +134,40 @@ describe('the guard on get', () => {
 
   test('a service that visits a page itself is given it only when the page led us to no host to leave alone; without such hosts nothing is asked', async () => {
     const clear = (path: string) => clearToVisit(`http://localhost:${server.port}${path}`)
-    expect(await clear('/to-private')).toBe(true)
+    expect(await clear('/to-private')).toEqual({ clear: true })
     expect(hits).toEqual([])
     excludeHosts(['left-alone.example'])
     try {
-      expect(await clear('/ok')).toBe(true)
-      expect(await clear('/to-listed')).toBe(false)
-      expect(await clear('/down')).toBe(false)
-      expect(await clearToVisit('http://localhost:1/')).toBe(false)
+      expect(await clear('/ok')).toEqual({ clear: true })
+      expect(await clear('/gone')).toEqual({ clear: true })
+      expect(await clear('/to-listed')).toEqual({ clear: false, reason: 'excluded' })
+      expect(await clear('/down')).toEqual({ clear: false, reason: 'unavailable' })
+      expect(await clear('/shut')).toEqual({ clear: false, reason: 'refused' })
+      // nothing listens there to lead anywhere
+      expect(await clearToVisit('http://localhost:1/')).toEqual({ clear: true })
       expect(whyUnanswered(await get(`http://localhost:${server.port}/to-listed`).catch((error: unknown) => error))).toBe('excluded')
     } finally {
       excludeHosts([])
     }
+  })
+
+  test('behind the proxy, a port nothing listens on is told from a connection cut off', async () => {
+    const through = async (target: string) => {
+      const { hostname, port } = new URL(await guardProxy())
+      const ended = Promise.withResolvers<void>()
+      const socket = connect(Number(port), hostname, () => socket.write(`GET ${target} HTTP/1.1\r\nhost: x\r\n\r\n`))
+      socket.on('error', () => {}).on('close', () => ended.resolve())
+      await ended.promise
+    }
+    const cut = createServer(socket => socket.destroy())
+    await new Promise<void>(up => cut.listen(0, 'localhost', up))
+    const since = Date.now()
+    const cutOff = `http://localhost:${(cut.address() as AddressInfo).port}/`
+    await through('http://localhost:1/')
+    await through(cutOff)
+    cut.close()
+    expect([nothingListens('http://localhost:1/x', since), nothingListens(cutOff, since)]).toEqual([true, false])
+    expect(nothingListens('http://localhost:1/x', Date.now() + 1)).toBe(false)
   })
 
   test('a request that handles its own redirects is refused at the private hop too', async () => {

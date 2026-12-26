@@ -92,8 +92,15 @@ export default async function observatory({ asset }: Context): Promise<Outcome> 
   const min = minGrade()
 
   // it visits the host's root over both, and follows where they lead
-  for (const root of [`http://${host}/`, `https://${host}/`])
-    if (!(await clearToVisit(root))) return { state: 'error', evidence: `Observatory wasn't asked: ${root} didn't answer the checker with a page first` }
+  for (const root of [`http://${host}/`, `https://${host}/`]) {
+    const { clear, reason } = await clearToVisit(root)
+    if (!clear)
+      return {
+        state: 'error',
+        ...(reason ? { reason } : {}),
+        evidence: `Observatory wasn't asked: where ${root} leads isn't known, as it didn't answer the checker`,
+      }
+  }
 
   let result: Scan
   try {

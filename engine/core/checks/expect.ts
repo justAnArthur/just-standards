@@ -8,6 +8,7 @@ import {
   guardProxy,
   imageSize,
   KIND_OF,
+  nothingListens,
   PrivateAddressError,
   REFUSED_HEADER,
   refusedByGuard,
@@ -589,21 +590,38 @@ export async function leadsToExcluded(url: string): Promise<boolean> {
 /** Whether `url` is of a host the checker was told to leave alone. */
 export const leftAlone = (url: string) => URL.canParse(url) && isExcluded(new URL(url).hostname)
 
+/** Whether a service may be given an address; `reason` where it may not, and why is known. */
+export interface Clear {
+  clear: boolean
+  reason?: CouldntMeasureReason
+}
+
 /**
  * Whether a service that visits `url` itself, and follows it anywhere, may be asked: always without hosts to leave alone; with them, only
- * once `url` has answered us with a page, all its redirects followed here. An address that didn't may
- * lead anywhere.
+ * once `url` has answered us, all its redirects followed here, or nothing listens there. One that refused us, failed or didn't answer may
+ * lead others anywhere.
  */
-export async function clearToVisit(url: string): Promise<boolean> {
-  if (!excluding()) return true
+export async function clearToVisit(url: string): Promise<Clear> {
+  if (!excluding()) return { clear: true }
+  const asked = Date.now()
   try {
-    const response = await get(url)
-    await response.body?.cancel()
-    return response.status < 400
-  } catch {
-    return false
+    const { status, headers, body } = await get(url)
+    await body?.cancel()
+    return clearOf(status, headers)
+  } catch (error) {
+    if (connectionRefused(error) || nothingListens(url, asked)) return { clear: true }
+    return { clear: false, ...reasonOf(whyUnanswered(error)) }
   }
 }
+
+/** What an answer to us says of where others are led: the site's own page, one that isn't there included, says it all. */
+export function clearOf(status: number, headers?: Pick<Headers, 'get'>): Clear {
+  const answer = answerOf(status, headers)
+  return answer === 'page' || answer === 'missing' ? { clear: true } : { clear: false, ...unreadReason({ status, headers }) }
+}
+
+/** Whether no server is there, said by the connection itself; behind the guard's proxy, `nothingListens` says it. */
+const connectionRefused = (error: unknown) => ['ConnectionRefused', 'ECONNREFUSED'].includes(String((error as { code?: unknown } | null)?.code))
 
 async function reading(url: string, { cache, ...init }: RequestInit, page: boolean, signal?: AbortSignal) {
   const read = cache === 'no-store' ? undefined : readOf(url, init)

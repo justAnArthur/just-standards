@@ -23,14 +23,17 @@ from it, and `standards scan <url> --json` (row 7) outputs exactly this shape.
     Vercel's sign-in.
   - `unavailable`: the site didn't serve the page: no answer to a request (a network error, a timeout, a name that doesn't
     exist, endless redirects), a server error (5xx), or another error status that isn't a refusal (400, 402, 404, 410, 451 and the like).
+    This and `refused` are also said of a check whose service (PageSpeed Insights, Observatory) wasn't asked, because the site answered the
+    checker so and hosts are to be left alone (`--excluded-hosts`): where the service would be led isn't known then.
   - `prerequisite`: something the check needs is missing on the checker's side (an asset's url, repo or checkout; a secret;
     Claude Code; a PageSpeed Insights key; an incomplete item, such as an AI-judged one without `cost: model`).
   - `error`: the check itself failed while measuring: it threw, a service it asks (GitHub, PageSpeed Insights, DNS over HTTPS)
-    failed, or the AI judge's answer couldn't be relied on.
+    failed, or the AI judge's answer couldn't be relied on. Where hosts are to be left alone, also a page that PageSpeed Insights wasn't
+    asked for because it never stopped loading in the checker's own browser.
   - `time`: the scan's time limit (`--max-seconds`) ran out before the check finished; the checker's limit, not the site, and
     not a check that broke. Only a scan given a limit has it.
   - `excluded`: the check would have had to read a host the checker was told to leave alone (`--excluded-hosts`): the scanned page
-    leads there, or a page the check opens in a browser asks it for something. Nothing was asked of that host. The evidence is always the same sentence, and names no host.
+    leads there, or a page the check opens in a browser asks it for something. The checker asked nothing of that host. The evidence is always the same sentence, and names no host.
     Only a scan given such hosts has it. Upgrade step: a reader whose schema lists the reasons itself rejects such a scan's result until it
     knows `excluded`; add it before you pass `--excluded-hosts`.
     A page that moves there by a script or a meta refresh answers 200 itself: the checks that open it in a browser are `excluded`, and the

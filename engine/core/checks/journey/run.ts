@@ -4,7 +4,7 @@ import { rename, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import type { ElementHandle, Page } from 'playwright-core'
-import { isExcluded, REFUSED_HEADER } from '../../guard/index.ts'
+import { REFUSED_HEADER } from '../../guard/index.ts'
 import { JOURNEY_QUOTE_MAX } from '../../workspace/index.ts'
 import { blankedAll, splitDetector } from '../bypass.ts'
 import { answerOf, challengedBy } from '../expect.ts'
@@ -16,6 +16,7 @@ import { type EvidenceStep, type RunRecord, writeEvidence } from './evidence.ts'
 import type { RefusedAction } from './browser/forms.ts'
 import { Halt, type Model, type Step, type Usage } from './model.ts'
 import {
+  LEFT_OUT,
   act,
   type Acted,
   aim,
@@ -260,8 +261,7 @@ function recorder(session: Session, gathered: Gathered) {
       // no line leads from a click or a link that loaded nothing
       const via = step.via === 'typed' ? step.via : loaded && step.via && (loaded.redirected ? 'redirect' : step.via)
       const taken = await picture(name(n))
-      // one to a host to leave alone isn't written down: nothing else the guard refuses would be told from it
-      const told = refused.filter(({ url }) => !URL.canParse(url) || !isExcluded(new URL(url).hostname))
+      const told = refused.filter(({ rule }) => rule !== LEFT_OUT.rule)
       gathered.refusedRequests.push(...told.map(({ method, url }) => ({ method, url, atStep: n })))
       gathered.record.push({
         n,

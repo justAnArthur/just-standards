@@ -1,7 +1,7 @@
 // The browser side of a run: the gate every request of the page passes, what the model sees of the page, and what an
 // action does to it.
 import type { BrowserContext, CDPSession, ElementHandle, Frame, Locator, Page, Request } from 'playwright-core'
-import { assertPublic, PrivateAddressError } from '../../../guard/index.ts'
+import { assertPublic, ExcludedHostError, PrivateAddressError } from '../../../guard/index.ts'
 import { challengedBy } from '../../expect.ts'
 import { type DomDocument, type DomElement, trackerOf } from '../../web/index.ts'
 import { coverOf, registerCover } from './cover.ts'
@@ -76,12 +76,16 @@ export interface Snapshot {
 const SENT = new Set(['GET', 'HEAD'])
 export const hostKey = (url: URL) => `${url.hostname.replace(/^www\./, '')}:${url.port}`
 
+/** What a page asked of a host to leave alone: no record names it, since without the list it would have been sent. */
+export const LEFT_OUT: Barred = { rule: 'left-out', why: "couldn't be looked up" }
+
 /** Why the guard won't have `url` reached, or undefined. */
 async function guarded(url: string): Promise<Barred | undefined> {
   try {
     await assertPublic(url)
   } catch (error) {
-    // no host and no address: this is said to the model. A host to leave alone is said as one that wasn't found: which it is, is nobody's to read
+    // no host and no address: this is said to the model
+    if (error instanceof ExcludedHostError) return LEFT_OUT
     return { rule: 'private-address', why: error instanceof PrivateAddressError ? 'a private or reserved address' : "couldn't be looked up" }
   }
 }
@@ -94,8 +98,10 @@ async function barred(session: Session, url: URL): Promise<Barred | undefined> {
   const { site, robots } = session
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return { rule: 'not-a-page', why: 'not a web page' }
   const unsafe = await guarded(url.href)
-  if (unsafe) return unsafe
+  // another host is another host, to be left alone or not: a rule of its own would say which the list holds
+  if (unsafe && unsafe !== LEFT_OUT) return unsafe
   if (hostKey(url) !== hostKey(site)) return { rule: 'other-host', why: 'a page of another host' }
+  if (unsafe) return { ...unsafe, rule: 'private-address' }
   const word = forbiddenAddress(url)
   if (word) return { rule: 'address', why: `its address says "${word}"` }
   if (!mayOpen(robots, url)) {

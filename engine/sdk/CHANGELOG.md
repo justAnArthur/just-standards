@@ -7,20 +7,24 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
 ### For hosts
 
 - **`--excluded-hosts <file>`** of `standards scan` and `standards check` (`excludeHosts(domains)` of `just-standards/guard`, for the whole process) names domains the
-  checker leaves alone, one a line, each with everything under it. No request goes to them: not where a page redirects, not for a file of a page in the browser. A check
-  that would have had to, a browser's of a page that asks them for anything, is couldn't measure with the new reason `excluded` and one fixed sentence, which names no host. Where the asset's own page leads there, every
-  check that reads the site is; with a list, that page is therefore asked first, one more request a site in `standards check`. A crawled page that leads there is left
-  out of the sample. A site that only links to such a host loses nothing: no check asks the link, or says anything of it. Without a list nothing is different.
-  - Upgrade step, before you give a list: a strict reader of `reason` adds `excluded` (`CouldntMeasureReason` in `just-standards/schema`).
+  checker leaves alone, one a line, each with everything under it. A line that is no domain, an address included, stops the run and is named by its number. Without a list
+  nothing is different.
+  - The checker asks nothing of them: not where a page redirects, not for a file of a page in the browser. A check that would have had to, a browser's of a page that asks
+    them for anything, couldn't be measured, with the new reason `excluded` and one fixed sentence, which names no host.
+  - Where the asset's own page leads there, every check that reads the site is `excluded`: with a list, that page is asked first, one more request a site in
+    `standards check`. A crawled page that leads there is left out of the sample, and the evidence says how many were.
+  - A site's own link to such a host is asked by no check and changes no verdict. It stands in evidence as it does without a list, but for a chain of redirects, which is
+    left out. A walk (`--journey`) refuses such a link as it does any to another host.
   - A page that moves on by a script or a meta refresh is stopped in the browser, so the browser's checks are `excluded`; the checks that read only its HTML judge the
-    page as it is, so such a result still has findings, of the page before the move.
-  - A service that visits the page itself is asked only once the page answered us and met no such host: PageSpeed Insights after a load of the page's whole height in our own browser, Observatory
-    after the host's root over http and https. Else its check couldn't be measured. Packs ask `clearToVisit(url)` of the SDK before they hand an address to one.
-    What such a service is served and we aren't, or a page asks for more than 5 s after all else, stays unknown to us. A site that doesn't answer over plain http isn't
-    given to Observatory.
-  - A site's own link to such a host stands in evidence as it does without a list, and nothing marks it. `leftAlone(url)` of the SDK is for a check whose evidence would.
-- `i18n/copy-language` says `budget` only when every language it couldn't read was paused for the budget; before, one paused language hid why another couldn't be read.
-  Reasons that agree are now said, and ones that differ give none.
+    page as served, so such a result still has findings.
+  - Upgrade step, before you give a list: a strict reader of `reason` adds `excluded` (`CouldntMeasureReason` in `just-standards/schema`).
+  - **With any list, a service that visits pages itself is asked for fewer of them**, whatever the site has to do with the list. PageSpeed Insights gets a page only after our
+    own browser loaded all its height, until it asked for nothing for 5 s, and met no such host; Observatory gets a host only after its root answered us over http and https,
+    or nothing listens there. Else the check couldn't be measured: `refused` or `unavailable` as the site answered us, `error` for a page that never stopped loading within
+    15 s, no reason for one that didn't load and the cause isn't known. This costs up to 20 s for each page and strategy.
+  - What a page asks for later than that, or serves to such a service and not to us, isn't known to us: the service may then meet such a host.
+  - For packs: `clearToVisit(url)` (`{ clear, reason }`) is asked before an address is handed to such a service; `leftAlone(url)` is for a check whose evidence would say
+    which host was left out.
 
 ## 0.19.0
 

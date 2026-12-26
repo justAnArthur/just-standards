@@ -4,6 +4,7 @@ import type { Context } from '../context.ts'
 import { resolve } from '../web/index.ts'
 import { env } from '../../env/index.ts'
 import { excluding } from '../../guard/index.ts'
+import { type Clear, clearOf, reasonOf } from '../expect.ts'
 import { runMemory } from '../scan-run.ts'
 
 type PsiCheck = Extract<Check, { kind: 'psi' }>
@@ -61,27 +62,33 @@ async function ask(query: URLSearchParams) {
 
 const ms = (value: number) => (value >= 1000 ? `${(value / 1000).toFixed(1)} s` : `${Math.round(value)} ms`)
 
-const loaded = runMemory<boolean>()
+const loaded = runMemory<Clear & { why?: string }>()
 
 /**
  * Whether PageSpeed Insights, whose Chrome loads the page with all it asks for, may be given it: with hosts to leave alone, only once our own
- * browser has loaded it, all its height as Lighthouse does, and met none (one it met makes the check `excluded`). A page that didn't load
- * for us may lead anywhere.
+ * browser has loaded it, all its height as Lighthouse does, until it asked for nothing more, and met none (one it met makes the check
+ * `excluded`). A page that didn't load for us, or never stops asking, may lead anywhere. No reason where the engine can't tell the cause.
  */
-async function clearToLoad(page: string, viewport: PsiCheck['strategy']) {
-  if (!excluding()) return true
+async function clearToLoad(page: string, viewport: PsiCheck['strategy']): Promise<Clear & { why?: string }> {
+  if (!excluding()) return { clear: true }
   return loaded(JSON.stringify([page, viewport]), async () => {
     const { seeWhole, visit } = await import('../web/index.ts')
-    const { status, error, challenged } = await visit(page, { viewport, probe: seeWhole })
-    return !error && !challenged && status > 0 && status < 400
+    const { status, error, challenged, withheld, guarded, lost, probe } = await visit(page, { viewport, probe: seeWhole })
+    const no = (why: string, reason?: Clear['reason']) => ({ clear: false, why, ...reasonOf(reason) })
+    if (withheld || challenged) return no("the site didn't let the checker's own browser load it first", 'refused')
+    if (guarded || status === 0) return no("it didn't load in the checker's own browser first", lost === 'ours' ? 'error' : undefined)
+    const answered = clearOf(status)
+    if (!answered.clear) return no(`it answered the checker's own browser ${status}`, answered.reason)
+    if (error) return no("the checker's own browser couldn't see it to its end first", 'error')
+    return probe === true ? answered : no("it never stopped loading in the checker's own browser, so what it still asks for isn't known", 'error')
   })
 }
 
 export async function psi(check: PsiCheck, { asset, wsDir }: Context): Promise<Outcome> {
   if (!asset.url) return { state: 'error', reason: 'prerequisite', evidence: `asset ${asset.id} has no url` }
   const page = resolve(check.path, asset.url)
-  if (!(await clearToLoad(page, check.strategy)))
-    return { state: 'error', evidence: `PageSpeed Insights wasn't asked for ${page}: the page didn't load in the checker's own browser first` }
+  const { clear, why, reason } = await clearToLoad(page, check.strategy)
+  if (!clear) return { state: 'error', ...reasonOf(reason), evidence: `PageSpeed Insights wasn't asked for ${page}: ${why}` }
   const query = new URLSearchParams({ url: page, strategy: check.strategy, category: 'performance' })
   const key = await keyOf(wsDir)
   if (key) query.set('key', key)

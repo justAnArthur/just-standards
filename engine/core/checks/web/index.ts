@@ -8,6 +8,7 @@ export {
   guardProxy,
   isPrivateAddress,
   LEFT_ALONE,
+  nothingListens,
   PrivateAddressError,
   publicAddress,
   REFUSED_HEADER,

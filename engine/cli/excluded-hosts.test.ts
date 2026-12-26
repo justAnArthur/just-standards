@@ -10,8 +10,8 @@ import type { Result } from '../core/workspace/index.ts'
 
 const CLI = join(import.meta.dir, 'standards.ts')
 const LEFT_ALONE = 'Not read: it leads to a site the checker was told to leave alone.'
-/** 127.0.0.1 is the site to leave alone; localhost, the same server, is the one that is checked. */
-const LISTED = '127.0.0.1'
+/** localhost is the site to leave alone; 127.0.0.1, the same server, is the one that is checked. */
+const LISTED = 'localhost'
 
 const html = (body: string) =>
   new Response(`<!doctype html><html lang="en"><head><title>Acme rents cars</title></head><body><h1>Cars</h1>${body}</body></html>`, {
@@ -36,6 +36,10 @@ const site = loopback({
     if (pathname === '/down/') return new Response('down', { status: 503 })
     if (pathname === '/lazy/') return html(`<div style="height:9000px"></div><iframe loading="lazy" title="Map" src="${there}/map"></iframe>`)
     if (pathname === '/late/') return html(`<script>setTimeout(() => (new Image().src = '${there}/chat.png'), 4000)</script>`)
+    if (pathname === '/worker/') return html('<script>new SharedWorker("/worker.js")</script>')
+    if (pathname === '/worker.js')
+      return new Response(`fetch('${there}/data', { mode: 'no-cors' }).catch(() => {})`, { headers: { 'content-type': 'text/javascript' } })
+    if (pathname === '/busy/') return html(`<script>setInterval(() => fetch('/tick'), 500)</script>`)
     if (pathname === '/links/') return html(`<a href="${there}/shop">Our partner</a>`)
     if (pathname === '/says/') return html(`<img src="${there}/a.png" alt="A car" onerror="throw new Error('no picture at ' + this.src)">`)
     if (pathname === '/partner') return Response.redirect(`${there}/partner`, 302)
@@ -46,7 +50,7 @@ const site = loopback({
     return new Response('nothing here', { status: 404 })
   },
 })
-const at = (path: string) => `http://localhost:${site.port}${path}`
+const at = (path: string) => `http://127.0.0.1:${site.port}${path}`
 
 let dir = ''
 beforeAll(async () => {
@@ -65,7 +69,7 @@ afterAll(async () => {
 async function run(...args: string[]) {
   const env = {
     ...process.env,
-    STANDARDS_PRIVATE_HOSTS: `localhost,${LISTED}`,
+    STANDARDS_PRIVATE_HOSTS: `127.0.0.1,${LISTED}`,
     STANDARDS_AI_DAILY_USD: '',
     STANDARDS_AI_LEDGER: '',
     STANDARDS_SITE_GAP_MS: '0',
@@ -109,7 +113,7 @@ test('a page of the site that leads there is left out of the sample, unnamed, an
 }, 60_000)
 
 test('`standards check` keeps to it: a page that leads there, or asks it for anything, is judged by no browser and given to no service', async () => {
-  const pages = ['moved', 'script-move/', 'needs/', 'shows/', 'says/', 'down/', 'plain/', 'lazy/', 'late/']
+  const pages = ['moved', 'script-move/', 'needs/', 'shows/', 'says/', 'down/', 'plain/', 'lazy/', 'late/', 'worker/', 'busy/', 'gone/']
   const assets = [
     ...pages.map((path, i) => `  - { id: a${i}, kind: website, url: "${at(`/${path}`)}" }\n`),
     // code that names a site is no check of that site
@@ -134,13 +138,22 @@ test('`standards check` keeps to it: a page that leads there, or asks it for any
   expect(of('a0')).toEqual({ ...all('excluded'), 'seo/one-h1': 'excluded' })
   for (const asset of ['a1', 'a2', 'a3', 'a4']) expect([asset, of(asset)]).toEqual([asset, { ...all('excluded'), 'seo/one-h1': 'pass' }])
   // where it leads isn't known: no service is asked to find out
-  expect(of('a5')['performance/lighthouse']).toBe('error')
+  expect(of('a5')['performance/lighthouse']).toBe('unavailable')
   expect(of('a6')).toMatchObject({ 'seo/one-h1': 'pass', 'content/no-console-errors': 'pass', 'performance/page-weight': 'pass' })
   // met only once the page is seen to its end, as these and PageSpeed Insights do
   expect(of('a7')).toEqual({ ...all('excluded'), 'seo/one-h1': 'pass' })
   // a chat that starts on a timer: only the visit made for the service waits for it
   expect(of('a8')['performance/lighthouse']).toBe('excluded')
-  expect(new Set(services.map(service => new URL(`http://x${service}`).searchParams.get('url')))).toEqual(new Set([at('/plain/')]))
+  // a shared worker's request is none of the page's: only the proxy sees it
+  expect(of('a9')).toEqual({ ...all('excluded'), 'seo/one-h1': 'pass' })
+  // one that never stops asking may yet ask for anything
+  const busy = results.find(({ item, asset }) => asset === 'a10' && item === 'performance/lighthouse')!
+  expect(busy).toMatchObject({ state: 'error', reason: 'error' })
+  expect(busy.evidence).toContain('never stopped loading')
+  expect(new Set(services.map(service => new URL(`http://x${service}`).searchParams.get('url')))).toEqual(
+    // a page that isn't there leads nowhere: the service says so itself
+    new Set([at('/plain/'), at('/gone/')]),
+  )
   // run, and stopped only by what the folder lacks
   expect(of('code')).toEqual({ 'code-quality/gitignore': 'prerequisite' })
   const saved = await Bun.file(join(ws, '.state/results/acme.json')).text()

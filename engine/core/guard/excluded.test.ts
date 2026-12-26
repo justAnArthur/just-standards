@@ -6,12 +6,11 @@ afterEach(() => excludeHosts([]))
 
 describe('hosts to leave alone', () => {
   test('a domain and everything under it, however either is written; no other', () => {
-    excludeHosts(['Shop.Example', '', 'www.other.example', 'žltý.example', '192.0.2.7'])
-    for (const host of ['shop.example', 'SHOP.example.', 'www.shop.example', 'a.b.shop.example', 'other.example', 'www.other.example', '192.0.2.7'])
+    excludeHosts(['Shop.Example', '', 'www.other.example', 'žltý.example'])
+    for (const host of ['shop.example', 'SHOP.example.', 'www.shop.example', 'a.b.shop.example', 'other.example', 'www.other.example'])
       expect([host, isExcluded(host)]).toEqual([host, true])
     expect(isExcluded(new URL('https://www.žltý.example/').hostname)).toBe(true)
-    for (const host of ['example', 'workshop.example', 'shop.example.net', 'shop.example.evil.test', '192.0.2.8'])
-      expect([host, isExcluded(host)]).toEqual([host, false])
+    for (const host of ['example', 'workshop.example', 'shop.example.net', 'shop.example.evil.test']) expect([host, isExcluded(host)]).toEqual([host, false])
   })
 
   test('www. is taken off a name, never leaving a whole ending', () => {
@@ -29,7 +28,20 @@ describe('hosts to leave alone', () => {
 
   test('an entry that is no domain is refused by its place, never its text, and the list before stays', () => {
     excludeHosts(['shop.example'])
-    for (const bad of ['https://secret.example', 'secret.example/path', 'secret.example:443', 'me@secret.example', 'secret example', '*.', '# secret']) {
+    for (const bad of [
+      'https://secret.example',
+      'secret.example/path',
+      'secret.example:443',
+      'me@secret.example',
+      'secret example',
+      '*.',
+      '# secret',
+      '192.0.2.7',
+      '3221225991',
+      '0xc0.0.2.7',
+      '::ffff:192.0.2.7',
+      '[::1]',
+    ]) {
       const thrown = (() => {
         try {
           excludeHosts(['fine.example', '', bad])
