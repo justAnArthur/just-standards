@@ -1,7 +1,7 @@
 #!/usr/bin/env -S bun --no-install --config=/dev/null --no-env-file --tsconfig-override=/dev/null
 // The command is standards.sh beside this, which starts Bun away from the folder it is given in.
 import '../core/env/started-in.ts'
-import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -99,6 +99,7 @@ import {
   type Scored,
   visible,
 } from '../core/shortcuts/index.ts'
+import { excludeHosts } from '../core/guard/index.ts'
 import { env, secretFromEnv, secretVar, tokenVars } from '../core/env/index.ts'
 
 const USAGE = `standards <command> [options]
@@ -108,6 +109,8 @@ const USAGE = `standards <command> [options]
         --repo-code skip|only            leave out the items that run the repo's own programs (its linter, tsc), or check
                                          those alone, which refuses to start with a GitHub or packages token in its environment
                                      (AI-judged items within STANDARDS_AI_RUN_USD, one budget for the whole command; no limit without it)
+        --excluded-hosts <file>      ask nothing of these hosts, one domain a line, each with all under it: a check that would
+                                     have to couldn't be measured (excluded), and nothing says which. For scan too
   baseline <business> <asset>        record the ratchet items' findings in the asset's .standards/baseline.json
         --item <pack/item>…          (default: every ratchet item the asset has)
   review-pr <owner/repo> <number>    review a pull request for shortcuts: finders quote the change, a refuter tries to
@@ -204,6 +207,7 @@ const { values: flags, positionals } = parseArgs({
     workspace: { type: 'string' },
     json: { type: 'boolean' },
     item: { type: 'string', multiple: true },
+    'excluded-hosts': { type: 'string' },
     asset: { type: 'string' },
     branch: { type: 'string' },
     worker: { type: 'string' },
@@ -308,6 +312,19 @@ const runsRepoCode = ({ check }: LoadedItem) => check.kind === 'script' && !!che
 function warnOfTokens(what: string, how: string) {
   const held = tokenVars()
   if (held.length) console.error(`warning: ${what} beside ${held.join(', ')}, which they can read. ${how}`)
+}
+
+/** Takes the hosts to leave alone from a file, before anything is asked: the list isn't in the command, which other users of the machine can read. */
+async function leaveAlone(file: string) {
+  if (!file) throw new RunError('--excluded-hosts needs a file')
+  const text = await readFile(file, 'utf8').catch((error: NodeJS.ErrnoException) => {
+    throw new RunError(`--excluded-hosts can't be read (${error.code})`)
+  })
+  try {
+    excludeHosts(text.split('\n').map(line => line.trim()))
+  } catch (error) {
+    throw new RunError(`--excluded-hosts, by line: ${(error as Error).message}`)
+  }
 }
 
 async function check(ws: Workspace, ids: string[]) {
@@ -445,6 +462,10 @@ async function main() {
   // an option that does nothing here would leave its caller thinking it did
   const misplaced = command === 'scan' ? undefined : SCAN_ONLY.find(name => flags[name] !== undefined)
   if (misplaced) throw new RunError(`--${misplaced} is for standards scan, not standards ${command}`)
+  if (flags['excluded-hosts'] !== undefined) {
+    if (command !== 'scan' && command !== 'check') throw new RunError(`--excluded-hosts is for standards check and scan, not standards ${command}`)
+    await leaveAlone(flags['excluded-hosts'])
+  }
   if (flags['dry-run'] && command !== 'fix') throw new RunError(`--dry-run is for standards fix, not standards ${command}`)
   if (flags.spent !== undefined && command !== 'fix') throw new RunError(`--spent is for standards fix, not standards ${command}`)
   if (flags['hand-over'] !== undefined && command !== 'fix') throw new RunError(`--hand-over is for standards fix, not standards ${command}`)
@@ -832,7 +853,7 @@ function scanBypass() {
 async function scanUrl(url: string | undefined) {
   if (!url)
     throw new RunError(
-      'usage: standards scan <url> [--json] [--stream] [--screenshot <dir>] [--max-seconds <n>] [--item <pack/item>…] [--interval <interval>…] [--without <pack/item>…] [--owner-agreed] [--check-bypass] [--journey <dir>]',
+      'usage: standards scan <url> [--json] [--stream] [--screenshot <dir>] [--max-seconds <n>] [--item <pack/item>…] [--interval <interval>…] [--without <pack/item>…] [--excluded-hosts <file>] [--owner-agreed] [--check-bypass] [--journey <dir>]',
     )
   if (flags.journey === '') throw new RunError('--journey needs a folder')
   const selection = scanSelection()

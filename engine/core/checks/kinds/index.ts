@@ -1,5 +1,5 @@
 import { ConfigError, type Outcome, secretOf, settingsOf } from '../../workspace/index.ts'
-import { checkedSite, refusedByTheGuard, whyUnanswered } from '../expect.ts'
+import { checkedSite, leadsToExcluded, refusedByTheGuard, whyUnanswered } from '../expect.ts'
 import { ai } from './ai.ts'
 import { browserCheck } from './browser.ts'
 import type { Context } from '../context.ts'
@@ -12,7 +12,7 @@ import { repo } from './repo.ts'
 import { script } from './script.ts'
 import { AiBudgetSpent, AiNotDeclared } from '../budget.ts'
 import { noteLeftOut } from '../web/index.ts'
-import { inRun } from '../scan-run.ts'
+import { inRun, LEFT_ALONE_OUTCOME } from '../scan-run.ts'
 
 export type { Context } from '../context.ts'
 
@@ -29,6 +29,7 @@ async function dispatch(given: Context): Promise<Outcome> {
     if (settings !== undefined) ctx = { ...ctx, settings }
     // the site's own origin gets its asset's bypass secret, for its firewall's bypass rule; no other host does
     if (ctx.asset.url) checkedSite(ctx.asset.url, ctx.asset.check_bypass ? await secretOf(ctx.wsDir, ctx.asset.check_bypass) : undefined)
+    if (ctx.asset.url && (await leadsToExcluded(ctx.asset.url))) return LEFT_ALONE_OUTCOME
     if (check.kind === 'http') return await http(check, ctx)
     if (check.kind === 'repo') return await repo(check, ctx)
     if (check.kind === 'github') return await github(check, ctx)

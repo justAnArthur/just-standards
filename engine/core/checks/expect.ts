@@ -1,6 +1,8 @@
 import type { CouldntMeasureReason, Follow, ValueAssertion } from '../workspace/index.ts'
 import {
   assertPublic,
+  ExcludedHostError,
+  excluding,
   guarding,
   guardProxy,
   imageSize,
@@ -15,7 +17,7 @@ import {
 } from './web/index.ts'
 import { env } from '../env/index.ts'
 import { blanked, blankedResponse, bypassFor, bypassNow, carrier, hasCarried, inBypass, twin } from './bypass.ts'
-import { ASKS, jittered, noteLimited, noteWithheld, pause, quietly, scanRun } from './scan-run.ts'
+import { ASKS, jittered, noteExcluded, noteLimited, noteWithheld, pause, quietly, runMemory, scanRun } from './scan-run.ts'
 
 /** The name every request of the checker sends (env `STANDARDS_CHECKER`): a host lets it through, or keeps it out, by this text. */
 export const checker = () => env().STANDARDS_CHECKER
@@ -388,6 +390,7 @@ async function request(url: string, init: RequestInit, { ahead = false, page = f
       try {
         response = await send(target, init)
       } catch (error) {
+        if (error instanceof ExcludedHostError) noteExcluded()
         // the site's own doing, never the scan's time running out
         if (backoff && !run?.signal?.aborted) {
           if ((error as { name?: string }).name === 'TimeoutError') run!.site.timedOut()
@@ -465,6 +468,7 @@ function marked<E>(error: E, reason: CouldntMeasureReason): E {
  * Why `get` or `timed` threw, as a couldn't-measure reason: `unavailable` when the site didn't answer (fetch failed: a
  * network error, a timeout; endless redirects; a name that doesn't exist), `refused` for a deployment behind Vercel's
  * sign-in and for what a scan didn't ask the site for again (`Withheld`); an error's `cause` is followed. Undefined for
+ * a request that led to a host the checker was told to leave alone is `excluded`. Undefined for
  * anything else the engine can't pin on the site: the guard refusing a private address (by its lookup or its proxy) and
  * our own resolver failing for a moment included.
  */
@@ -472,6 +476,7 @@ export function whyUnanswered(error: unknown): CouldntMeasureReason | undefined 
   // an error that wraps another (`new Error(…, { cause })`) says why its cause does: followed a few levels, no further
   for (let depth = 0; depth < 5 && typeof error === 'object' && error !== null; depth++) {
     if (error instanceof PrivateAddressError) return error.address === 'no address' ? 'unavailable' : undefined
+    if (error instanceof ExcludedHostError) return 'excluded'
     const reason = unanswered.get(error)
     if (reason) return reason
     error = (error as { cause?: unknown }).cause
@@ -558,6 +563,24 @@ export const get = (url: string, init: RequestInit = {}) => reading(url, init, f
  */
 export const getPage = (url: string, signal?: AbortSignal) => reading(url, {}, true, signal)
 
+const led = runMemory<boolean>()
+
+/**
+ * Whether the page at `url` leads to a host the checker was told to leave alone, asked once per run: before a service that visits the
+ * page itself (PageSpeed Insights, Observatory) is asked, which would follow where our guard doesn't. Nothing is asked without such hosts.
+ */
+export async function leadsToExcluded(url: string): Promise<boolean> {
+  if (!excluding()) return false
+  return led(url, async () => {
+    try {
+      await (await get(url)).body?.cancel()
+    } catch (error) {
+      return whyUnanswered(error) === 'excluded'
+    }
+    return false
+  })
+}
+
 async function reading(url: string, { cache, ...init }: RequestInit, page: boolean, signal?: AbortSignal) {
   const read = cache === 'no-store' ? undefined : readOf(url, init)
   const run = scanRun()
@@ -613,7 +636,9 @@ async function guardedHop(url: string) {
 
 /** A refusal from the guard's proxy (the host answered differently on its second lookup), thrown as the error it is. */
 async function guardRefusal(response: Response) {
-  if (response.status !== 403 || !response.headers.get(REFUSED_HEADER)) return response
+  const rule = response.headers.get(REFUSED_HEADER)
+  if (response.status !== 403 || !rule) return response
+  if (rule === 'excluded') throw new ExcludedHostError()
   throw guarded(new Error((await response.text()).trim()))
 }
 

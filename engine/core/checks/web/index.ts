@@ -1,9 +1,12 @@
 export {
   assertPublic,
+  ExcludedHostError,
+  excluding,
   forgetLookups,
   guarding,
   guardProxy,
   isPrivateAddress,
+  LEFT_ALONE,
   PrivateAddressError,
   publicAddress,
   REFUSED_HEADER,

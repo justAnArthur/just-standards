@@ -767,8 +767,10 @@ export type State = 'pass' | 'fail' | 'error' | 'manual' | 'na'
  * - `error`: the check itself failed while measuring: it threw, a service it asks (GitHub, PageSpeed Insights, DNS over
  *   HTTPS) failed, or the AI judge's answer can't be relied on.
  * - `time`: the scan's time limit (`maxSeconds`) ran out before the check finished; our limit, neither the site nor the check.
+ * - `excluded`: the check would have had to read a host the checker was told to leave alone (`excludeHosts`), where the site or one of
+ *   its files leads; only where such a list was given. Its evidence never says which.
  */
-export const CouldntMeasureReason = z.enum(['budget', 'refused', 'unavailable', 'prerequisite', 'error', 'time'])
+export const CouldntMeasureReason = z.enum(['budget', 'refused', 'unavailable', 'prerequisite', 'error', 'time', 'excluded'])
 export type CouldntMeasureReason = z.infer<typeof CouldntMeasureReason>
 
 const tally = z.number().int().nonnegative()

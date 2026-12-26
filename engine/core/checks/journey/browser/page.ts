@@ -1,7 +1,7 @@
 // The browser side of a run: the gate every request of the page passes, what the model sees of the page, and what an
 // action does to it.
 import type { BrowserContext, CDPSession, ElementHandle, Frame, Locator, Page, Request } from 'playwright-core'
-import { assertPublic, PrivateAddressError } from '../../../guard/index.ts'
+import { assertPublic, ExcludedHostError, PrivateAddressError } from '../../../guard/index.ts'
 import { challengedBy } from '../../expect.ts'
 import { type DomDocument, type DomElement, trackerOf } from '../../web/index.ts'
 import { coverOf, registerCover } from './cover.ts'
@@ -82,6 +82,8 @@ async function guarded(url: string): Promise<Barred | undefined> {
     await assertPublic(url)
   } catch (error) {
     // no host and no address: this is said to the model
+    // which hosts it was told to leave alone is said to nobody: the run's record names the address
+    if (error instanceof ExcludedHostError) return { rule: 'private-address', why: 'an address the checker does not open' }
     return { rule: 'private-address', why: error instanceof PrivateAddressError ? 'a private or reserved address' : "couldn't be looked up" }
   }
 }

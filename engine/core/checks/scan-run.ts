@@ -4,6 +4,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type { Outcome, SiteTiming } from '../workspace/index.ts'
 import { env } from '../env/index.ts'
+import { excluding, LEFT_ALONE } from '../guard/index.ts'
 import { SharedAnswers } from './answers.ts'
 
 export class ScanRun {
@@ -396,6 +397,8 @@ interface Note {
   withheld?: string
   /** an answer of 429, after the waits */
   limited?: true
+  /** it led to a host the checker was told to leave alone, which wasn't asked */
+  excluded?: true
 }
 const notes = new AsyncLocalStorage<Note>()
 
@@ -411,6 +414,15 @@ export function noteLimited() {
   if (note) note.limited = true
 }
 
+/** Notes that what the check this code runs in wanted is at a host to leave alone. */
+export function noteExcluded() {
+  const note = notes.getStore()
+  if (note) note.excluded = true
+}
+
+/** The outcome of a check that would have had to read a host to leave alone. */
+export const LEFT_ALONE_OUTCOME: Outcome = { state: 'error', reason: 'excluded', evidence: LEFT_ALONE }
+
 /**
  * Runs `fn`, whose answers the check can do without (which pages to sample, one link of many): what it was kept from asking
  * isn't the check's. A check that reads this way says in its evidence what it didn't read.
@@ -421,12 +433,14 @@ export const aside = <T>(fn: () => Promise<T>): Promise<T> => (notes.getStore() 
  * `measure`'s outcome, held to what it could read: a check that was kept from asking the site for something measured
  * nothing, whatever it made of the error, which many take for a page that doesn't answer. A reason it gave itself is kept
  * (an AI judge paused for its budget). One that says none, and was answered 429, couldn't measure for that: which check meets
- * the 429 itself, and which is only kept from asking after it, is a matter of their order.
+ * the 429 itself, and which is only kept from asking after it, is a matter of their order. One that met a host to leave alone
+ * measured nothing either, in a scan or not, and says nothing of what it met.
  */
 export async function heard(measure: () => Promise<Outcome>): Promise<Outcome> {
-  if (!scanRun()) return measure()
+  if (!scanRun() && !excluding()) return measure()
   const note: Note = {}
   const outcome = await notes.run(note, measure)
+  if (note.excluded) return { ...LEFT_ALONE_OUTCOME, ...(outcome.cost_usd ? { cost_usd: outcome.cost_usd } : {}) }
   if (note.limited && outcome.state === 'error' && !outcome.reason) return { ...outcome, reason: 'refused' }
   if (!note.withheld || outcome.reason === 'jurisdiction') return outcome
   if (outcome.state === 'error') return { ...outcome, reason: outcome.reason ?? 'refused' }
@@ -469,6 +483,7 @@ export function runMemory<V>({ scanOnly = false, keeps = () => true }: { scanOnl
     kept.had = { value }
     if (kept.note.withheld) noteWithheld(kept.note.withheld)
     if (kept.note.limited) noteLimited()
+    if (kept.note.excluded) noteExcluded()
     if (!keeps(value) && memory.get(key) === kept) memory.delete(key)
     return value
   }

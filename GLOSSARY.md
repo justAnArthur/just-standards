@@ -83,7 +83,7 @@ What a **Site**'s owner gave their firewall to let the checker through for. It g
 _Avoid_: token, key, pass (a check's state)
 
 **Couldn't measure**:
-A **Check** that ended in error: nothing was read to say met or not met. Where the engine knows why, it says so in a reason: budget (AI checks paused, or a check left out of the scan on purpose), refused (the host turned the checker away), unavailable (the site didn't serve the page), prerequisite (something the check needs is missing on our side) or error (the check itself failed).
+A **Check** that ended in error: nothing was read to say met or not met. Where the engine knows why, it says so in a reason: budget (AI checks paused, or a check left out of the scan on purpose), refused (the host turned the checker away), unavailable (the site didn't serve the page), prerequisite (something the check needs is missing on our side), error (the check itself failed), time (the scan's time ran out) or excluded (it leads to a host the checker was told to leave alone).
 _Avoid_: failed, broken (for the site)
 
 **Recipe**:

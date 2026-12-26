@@ -17,10 +17,10 @@ import {
 } from 'playwright-core'
 import { CHECK_HEADER, challengedBy, headersFor, local, pageTurn, rewriting, staysWith, withChecker } from '../expect.ts'
 import { siteOf, trackerOf, trackingCookie } from './privacy/index.ts'
-import { assertPublic, guarding, guardProxy, REFUSED_HEADER, refusedByGuard } from '../../guard/index.ts'
+import { assertPublic, excluding, guarding, guardProxy, isExcluded, LEFT_ALONE, REFUSED_HEADER, refusedByGuard } from '../../guard/index.ts'
 import { browserEnv, env } from '../../env/index.ts'
 import { blanker, bypassNow, carrier, detector, splitDetector } from '../bypass.ts'
-import { ASKS, scanRun } from '../scan-run.ts'
+import { noteExcluded, ASKS, scanRun } from '../scan-run.ts'
 import type { ComputedStyleOf, DomDocument, DomElement, DomField, StyleSheetConstructor } from './dom.ts'
 
 // The functions handed to `page.evaluate` run in the page. The project's lib has no DOM (it would clash with Bun's
@@ -352,6 +352,11 @@ export interface Visit {
   /** the checker's own private-address guard refused the page (its proxy's 403, or a tunnel it refused): not the site's answer */
   guarded?: true
   /**
+   * the page leads to a host the checker was told to leave alone, or needs a script, a style or data from one: it wasn't read, and
+   * `error` says so without naming the host
+   */
+  excluded?: true
+  /**
    * a request of the page that goes through the checker wasn't passed on (`error` says which and how), so what the page lacks
    * says nothing of the site: the mistake is `ours`, or its cause `unknown`
    */
@@ -469,6 +474,21 @@ async function visitPatiently(url: string, options: VisitOptions) {
 
 /** Loads `url` in a fresh context and collects what `options` asks for. Never throws: a page that fails to load has `error`. */
 export async function visit(url: string, options: VisitOptions): Promise<Visit> {
+  const seen = await visitTwice(url, options)
+  if (!seen.excluded) return seen
+  noteExcluded()
+  const { viewport, dpr } = seen
+  return { url, final: url, status: 0, viewport, dpr, requests: [], cookies: [], console: [], error: LEFT_ALONE, excluded: true }
+}
+
+/** What a page can't be judged without: a picture, a font or a frame from a host to leave alone only leaves its own place empty. */
+const NEEDED = new Set(['script', 'stylesheet', 'fetch', 'xhr'])
+
+/** Whether `url`, or an address in `text`, is at a host to leave alone. */
+const atExcluded = (text: string) =>
+  excluding() && [...text.matchAll(/\b(?:https?|wss?):\/\/[^\s'"<>)]+/gi)].some(([url]) => URL.canParse(url) && isExcluded(new URL(url).hostname))
+
+async function visitTwice(url: string, options: VisitOptions): Promise<Visit> {
   const first = await visitPatiently(url, options)
   if (!first.error?.startsWith(CUT)) return first
   // A visit cut off by the deadline is tried once more: a page or a shared browser busy for a moment says nothing about
@@ -774,10 +794,13 @@ async function visitNow(url: string, options: VisitOptions, { asked = 0, anyway 
       const pending = new Set<Promise<void>>()
       // whether the request was sent after the first interaction: judged when it starts, not when it ends
       const late = new WeakSet<PlaywrightRequest>()
-      page.on('request', request => void (interacted && late.add(request)))
+      page.on('request', request => {
+        if (interacted) late.add(request)
+        if (atExcluded(request.url()) && (loadsIn(request, page) || NEEDED.has(request.resourceType()))) result.excluded = true
+      })
       const record = (request: PlaywrightRequest, failure?: string) => {
         const address = request.url()
-        if (!/^https?:/.test(address) || PREVIEW_ONLY.test(address)) return
+        if (!/^https?:/.test(address) || PREVIEW_ONLY.test(address) || atExcluded(address)) return
         const done = (async () => {
           const response = failure ? null : await request.response().catch(() => null)
           const sizes = await request.sizes().catch(() => undefined)
@@ -813,6 +836,7 @@ async function visitNow(url: string, options: VisitOptions, { asked = 0, anyway 
       page.on('requestfailed', request => record(request, request.failure()?.errorText ?? 'failed'))
       page.on('console', message => {
         if (message.type() !== 'error' || PREVIEW_ONLY.test(message.location().url)) return
+        if (atExcluded(`${message.location().url} ${message.text()}`)) return
         // Chromium's own line for a failed load doesn't say what failed
         const where = /^Failed to load resource/.test(message.text()) ? ` (${message.location().url})` : ''
         result.console.push(clean(`${message.text()}${where}`).slice(0, 300))
